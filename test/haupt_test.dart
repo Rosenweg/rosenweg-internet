@@ -207,19 +207,12 @@ void main() {
     expect(a.anfragen.last.pfad, '/api/isp/mailbox-requests');
   });
 
-  testWidgets('Geteiltes Telefon: nur Uebersicht und Gast-QR, nichts zum Aendern', (t) async {
-    final a = await zeigen(t, const Size(412, 1600), geteilt: true);
-    expect(find.text('VPN'), findsNothing);
-    expect(find.text('Mail'), findsNothing);
-    expect(find.textContaining('MAC'), findsWidgets); // Anzeige ja
-    expect(find.textContaining('MAC ändern'), findsNothing);
-    expect(find.text('Messen'), findsNothing);
-    await t.tap(find.text('WLAN').last);
-    await t.pumpAndSettle();
-    expect(find.text('Gast-WLAN'), findsOneWidget);
-    expect(find.text('Zeigen'), findsNothing);
-    expect(a.anfragen.any((r) => r.pfad == '/api/wifi'), isFalse); // kein Haus-Passwort geladen
-    expect(a.anfragen.any((r) => r.pfad.contains('vpn')), isFalse);
+  testWidgets('Geteiltes Telefon: dieselben Bereiche und Rechte wie am eigenen Geraet', (t) async {
+    await zeigen(t, const Size(412, 1600), geteilt: true);
+    expect(find.text('VPN'), findsWidgets);
+    expect(find.text('Mail'), findsWidgets);
+    expect(find.textContaining('MAC ändern'), findsWidgets);
+    expect(find.text('Messen'), findsWidgets);
   });
 
   testWidgets('Ohne Wohnung: kein Anschluss, kein Haus-WLAN, kein VPN, nur Gast', (t) async {

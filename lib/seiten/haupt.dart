@@ -13,8 +13,6 @@ import 'wlan.dart';
 /// Handy unten und am Desktop (ab 840 px, Stationen, Laptops) links ab.
 ///
 /// Fuer Bewohner, immer rot: nur Eigenes, keine Verwaltung (die bleibt in der ISP-Verwaltung).
-/// Auf geteilten Telefonen nur lesend: Uebersicht (Lage, Anschluss, Stoerung melden) und
-/// das Gast-WLAN; kein Haus-Passwort, kein VPN, keine MAC, keine Mailboxen.
 class Haupt extends StatefulWidget {
   const Haupt({super.key, required this.sitzung, this.dienste});
   final RosenwegSitzung sitzung;
@@ -31,7 +29,6 @@ class _HauptState extends State<Haupt> {
   @override
   Widget build(BuildContext context) {
     final sitzung = widget.sitzung;
-    final geteilt = sitzung.geteiltesTelefon;
     return RosenwegGeruest(
       titel: Text(sitzung.app.name),
       logo: Padding(
@@ -44,15 +41,15 @@ class _HauptState extends State<Haupt> {
           titel: 'Übersicht',
           symbol: Icons.home_outlined,
           gewaehltSymbol: Icons.home,
-          seite: (_) => UebersichtSeite(api: _api, dienste: _dienste, nurLesen: geteilt),
+          seite: (_) => UebersichtSeite(api: _api, dienste: _dienste),
         ),
         GeruestZiel(
           titel: 'WLAN',
           symbol: Icons.wifi_outlined,
           gewaehltSymbol: Icons.wifi,
-          seite: (_) => WlanSeite(api: _api, dienste: _dienste, nurGast: geteilt),
+          seite: (_) => WlanSeite(api: _api, dienste: _dienste),
         ),
-        if (!geteilt) ...[
+        ...[
           GeruestZiel(
             titel: 'VPN',
             symbol: Icons.vpn_key_outlined,

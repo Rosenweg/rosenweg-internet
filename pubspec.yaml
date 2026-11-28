@@ -28,8 +28,7 @@ dependencies:
   rosenweg_basis:
     git:
       url: https://github.com/Rosenweg/rosenweg-basis.git
-      # fester Tag; neue Basis = neuer Tag (vergibt der Integrator)
-      ref: v0.8.1
+      ref: v0.8.8
 
 dev_dependencies:
   flutter_test:

@@ -11,6 +11,6 @@ import 'seiten/haupt.dart';
 /// (aus auf Rosenweg-Stationen, Android, iOS). Erst danach kommt [Haupt].
 void main() => rosenwegStarten(
       appAngaben,
-      (sitzung) => Haupt(sitzung: sitzung),
+      (sitzung) => Haupt(sitzung: sitzung, dienste: attrappe ? attrappeDienste() : null),
       sitzung: attrappe ? RosenwegSitzung(appAngaben, transport: Attrappe()) : null,
     );

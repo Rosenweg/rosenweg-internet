@@ -2,26 +2,38 @@
 import 'package:flutter/material.dart';
 import 'package:rosenweg_basis/rosenweg_basis.dart';
 
-import 'eintraege.dart';
+import '../daten.dart';
+import '../dienste.dart';
+import 'mail.dart';
+import 'uebersicht.dart';
+import 'vpn.dart';
+import 'wlan.dart';
 
-/// Die App nach der Anmeldung. Das Geruest aus rosenweg_basis legt die
-/// Bereiche ([GeruestZiel]) auf dem Handy unten und am Desktop (ab 840 px,
-/// Stationen, Laptops) links als Leiste ab; der Inhalt bleibt am Desktop
-/// mittig begrenzt.
+/// Die App nach der Anmeldung. Das Geruest aus rosenweg_basis legt die Bereiche auf dem
+/// Handy unten und am Desktop (ab 840 px, Stationen, Laptops) links ab.
 ///
-/// Hier die eigenen Bereiche eintragen. Die Vorlage zeigt drei: eine
-/// Uebersicht, "Einträge" (Bausteine Liste, Formular, Rechte – siehe
-/// eintraege.dart) und "Mein Konto" (GET /api/auth/me, als Beispiel fuer
-/// einen API-Aufruf mit Laden, Fehler und Nochmals).
-class Haupt extends StatelessWidget {
-  const Haupt({super.key, required this.sitzung});
+/// Fuer Bewohner, immer rot: nur Eigenes, keine Verwaltung (die bleibt in der ISP-Verwaltung).
+/// Auf geteilten Telefonen nur lesend: Uebersicht (Lage, Anschluss, Stoerung melden) und
+/// das Gast-WLAN; kein Haus-Passwort, kein VPN, keine MAC, keine Mailboxen.
+class Haupt extends StatefulWidget {
+  const Haupt({super.key, required this.sitzung, this.dienste});
   final RosenwegSitzung sitzung;
+  final Dienste? dienste;
+
+  @override
+  State<Haupt> createState() => _HauptState();
+}
+
+class _HauptState extends State<Haupt> {
+  late final Dienste _dienste = widget.dienste ?? Dienste();
+  late final InternetApi _api = InternetApi(widget.sitzung.api);
 
   @override
   Widget build(BuildContext context) {
-    final app = sitzung.app;
+    final sitzung = widget.sitzung;
+    final geteilt = sitzung.geteiltesTelefon;
     return RosenwegGeruest(
-      titel: Text(app.name),
+      titel: Text(sitzung.app.name),
       logo: Padding(
         padding: const EdgeInsets.all(10),
         child: Image.asset('assets/logo/rosenweg-internet-klein.png', semanticLabel: 'Logo'),
@@ -32,20 +44,28 @@ class Haupt extends StatelessWidget {
           titel: 'Übersicht',
           symbol: Icons.home_outlined,
           gewaehltSymbol: Icons.home,
-          seite: (_) => UebersichtSeite(sitzung: sitzung),
+          seite: (_) => UebersichtSeite(api: _api, dienste: _dienste, nurLesen: geteilt),
         ),
         GeruestZiel(
-          titel: 'Einträge',
-          symbol: Icons.list_alt_outlined,
-          gewaehltSymbol: Icons.list_alt,
-          seite: (_) => EintraegeSeite(sitzung: sitzung),
+          titel: 'WLAN',
+          symbol: Icons.wifi_outlined,
+          gewaehltSymbol: Icons.wifi,
+          seite: (_) => WlanSeite(api: _api, dienste: _dienste, nurGast: geteilt),
         ),
-        GeruestZiel(
-          titel: 'Mein Konto',
-          symbol: Icons.person_outline,
-          gewaehltSymbol: Icons.person,
-          seite: (_) => KontoSeite(api: sitzung.api),
-        ),
+        if (!geteilt) ...[
+          GeruestZiel(
+            titel: 'VPN',
+            symbol: Icons.vpn_key_outlined,
+            gewaehltSymbol: Icons.vpn_key,
+            seite: (_) => VpnSeite(api: _api, dienste: _dienste),
+          ),
+          GeruestZiel(
+            titel: 'Mail',
+            symbol: Icons.mail_outline,
+            gewaehltSymbol: Icons.mail,
+            seite: (_) => MailSeite(api: _api, dienste: _dienste),
+          ),
+        ],
       ],
     );
   }
@@ -78,84 +98,4 @@ class _Menue extends StatelessWidget {
           if (!sitzung.geteiltesTelefon) const PopupMenuItem(value: 'abmelden', child: Text('Abmelden')),
         ],
       );
-}
-
-class UebersichtSeite extends StatelessWidget {
-  const UebersichtSeite({super.key, required this.sitzung});
-  final RosenwegSitzung sitzung;
-
-  @override
-  Widget build(BuildContext context) => ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Text('Willkommen${sitzung.name != null ? ', ${sitzung.name}' : ''}',
-              style: Theme.of(context).textTheme.headlineSmall),
-          const SizedBox(height: 8),
-          Text(sitzung.app.beschreibung),
-          const SizedBox(height: 16),
-          const Hinweis('Hier kommt der Inhalt der App hin. Seiten in lib/seiten/, '
-              'API-Aufrufe über sitzung.api, Vorführdaten in lib/attrappe.dart.'),
-        ],
-      );
-}
-
-/// Beispiel fuer einen API-Aufruf: laden, Fehler mit "Nochmals", Inhalt.
-class KontoSeite extends StatefulWidget {
-  const KontoSeite({super.key, required this.api});
-  final RosenwegApi api;
-
-  @override
-  State<KontoSeite> createState() => _KontoSeiteState();
-}
-
-class _KontoSeiteState extends State<KontoSeite> {
-  Map<String, dynamic>? _ich;
-  Object? _fehler;
-
-  @override
-  void initState() {
-    super.initState();
-    _laden();
-  }
-
-  Future<void> _laden() async {
-    setState(() {
-      _fehler = null;
-      _ich = null;
-    });
-    try {
-      final j = await widget.api.objekt('/api/auth/me');
-      final u = j['user'];
-      if (mounted) setState(() => _ich = u is Map<String, dynamic> ? u : j);
-    } catch (e) {
-      if (mounted) setState(() => _fehler = e);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (_fehler != null) return FehlerAnzeige(text: '$_fehler', nochmals: _laden);
-    final ich = _ich;
-    if (ich == null) return const LadeAnzeige();
-    final gruppen = (ich['groups'] as List?)?.join(', ') ?? '';
-    return RefreshIndicator(
-      onRefresh: _laden,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Abschnitt(
-            titel: 'Angemeldet als',
-            symbol: Icons.badge_outlined,
-            kind: Column(
-              children: [
-                ListTile(title: const Text('Name'), subtitle: Text('${ich['name'] ?? '–'}')),
-                ListTile(title: const Text('E-Mail'), subtitle: Text('${ich['email'] ?? '–'}')),
-                if (gruppen.isNotEmpty) ListTile(title: const Text('Gruppen'), subtitle: Text(gruppen)),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }

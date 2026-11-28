@@ -20,6 +20,47 @@ eigen macht.
 
 Herunterladen: [www.rosenweg4303.ch/apps](https://www.rosenweg4303.ch/apps).
 
+## Was die App kann
+
+Für Bewohner mit einer Wohnung im Rosenweg (ab dem Einzug), immer rot. Die
+Verwaltungsteile (alle WLAN-Passwörter, VPN für andere, Freigaben) bleiben in der
+ISP-Verwaltung (Welle 4). Alle Listen sind „nur meine“ (`?nur=meine`), auch für
+Technik und Präsident.
+
+| Reiter | Inhalt | API |
+|---|---|---|
+| Übersicht | Lage im eigenen Haus (Wartungen, Störungen), Mein Anschluss mit Geräte-MAC, Störung melden, Speedtest | `GET /api/isp/stoerungen/meine`, `/api/isp/status-summary`, `/api/isp/subscribers/me`, `PUT …/me/:id/mac` |
+| WLAN | Haus-WLAN: Passwort erst nach „Zeigen“, QR nur zum Scannen, nichts zum Teilen. Gast-WLAN: QR gross und teilbar | `GET /api/wifi` |
+| VPN | WireGuard-Profile; der Schlüssel entsteht auf dem Gerät, QR und Datei zum Import in die WireGuard-App | `/api/isp/vpn-accounts?nur=meine`, `…/options`, `POST` mit `public_key` |
+| Mail | Meine Mailboxen: ansehen, beantragen, Anfangspasswort einmal, neues Passwort | `/api/isp/mailbox-requests?nur=meine` |
+
+Auf geteilten Telefonen nur lesend: Übersicht (ohne MAC-Änderung und Speedtest) und das Gast-WLAN.
+Web-Routing und Mail-Relays gibt es nicht in der App (weiter auf isp.rosenweg4303.ch).
+
+### Störung melden
+
+Der Knopf öffnet Rosenweg Reparatur (`https://pwa.rosenweg4303.ch/reparatur/?kategorie=netzwerk&text=…`,
+auf Android/iOS die App, sonst die Web-Seite) mit Anschluss, Zustand und der letzten Messung im
+Text. Läuft im Haus gerade eine Wartung, fragt die App vorher, ob wirklich gemeldet werden soll.
+
+### VPN-Schlüssel
+
+`lib/wireguard.dart` erzeugt das Schlüsselpaar (X25519, RFC 7748, getestet gegen die Vektoren
+des RFC). An die API geht nur `public_key`. Die Antwort enthält die Vorlage mit
+`%PRIVATKEY%`; die App setzt den eigenen Schlüssel ein und legt die fertige Konfiguration im
+Schlüsselbund des Geräts ab (`lib/dienste.dart`). Auf Android sind Bildschirmfotos und
+die App-Vorschau gesperrt, solange QR oder Passwort zu sehen sind (`MainActivity.kt`,
+`FLAG_SECURE`). Profile, die auf einem anderen Gerät angelegt wurden, zeigen hier keinen
+Schlüssel.
+
+### Speedtest
+
+LibreSpeed-Server im Haus, Adresse beim Bauen mit `--dart-define=RW_SPEEDTEST=https://…/backend/`
+(Vorgabe `https://speedtest.rosenweg4303.ch/backend/`, Dateien `empty.php` und `garbage.php`).
+**Den Server gibt es noch nicht.** Ohne ihn meldet die App „Der Speedtest-Server im Haus ist gerade
+nicht erreichbar“; der Rest läuft. Das Ergebnis trägt „WLAN“ oder „Kabel“; für das Internet
+verweist die App auf den Init7-Speedtest.
+
 ## Bedienung
 
 Siehe [docs/anleitung.md](docs/anleitung.md).
@@ -43,6 +84,9 @@ Vor dem Commit `pubspec_overrides.yaml` entfernen und `flutter pub get` laufen l
 |---|---|
 | `lib/app.dart` | `RosenwegApp`: Kennung `ch.rosenweg4303.internet`, Name, Logo |
 | `lib/seiten/` | die Seiten der App (`RosenwegGeruest`: Handy unten, Desktop links) |
+| `lib/daten.dart` | Datenklassen und `InternetApi` (nur „meine“) |
+| `lib/wireguard.dart` | Schlüsselpaar auf dem Gerät (X25519), Konfiguration |
+| `lib/speedtest.dart`, `lib/stoerung.dart` | Messung (LibreSpeed), Link zu Rosenweg Reparatur |
 | `lib/attrappe.dart` | Vorführdaten statt der API (Tests, Bildschirmfotos) |
 | `assets/logo/` | Logo aus dem Baukasten der Basis: `sh assets/logo/erzeugen.sh ../rosenweg-basis` |
 | `linux/paket/` | Debian-Paket (`bauen.sh`, im Bau-Container `im-container.sh`), `paket.conf` = Vorlage für os-stationen |

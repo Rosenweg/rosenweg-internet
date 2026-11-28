@@ -47,6 +47,9 @@ jobs:
       app: rosenweg-internet
       paket: ch.rosenweg4303.internet
       titel: Rosenweg Internet
+      # Web-Seite der Stationen, die diese App ersetzt (Rosenweg/rosenweg-basis#37). Erst einschalten,
+      # wenn #37 gemergt ist, sonst lehnt der Workflow die unbekannte Eingabe ab:
+      # stationen_seite: rosenweg-isp-mein-zugang
       veroeffentlichen: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     # nur bei Push auf main; bei pull_request leer (Debug-Signatur)
     secrets:

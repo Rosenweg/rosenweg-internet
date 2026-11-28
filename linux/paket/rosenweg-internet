@@ -1,0 +1,4 @@
+#!/bin/sh
+# Startet Rosenweg Internet aus /opt/rosenweg-internet (Flutter-Buendel sucht data/
+# und lib/ neben der echten Programmdatei; wie rosenweg-profil, rosenweg-vm).
+exec /opt/rosenweg-internet/rosenweg_internet "$@"

@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Rosenweg Internet
+Comment=WLAN, VPN, Anschluss und Störungen im Rosenweg-Netz.
+Exec=rosenweg-internet
+# Name im Symbol-Thema (hicolor), kein Pfad.
+Icon=rosenweg-internet
+Terminal=false
+# Dateiname = GTK-Anwendungskennung (APPLICATION_ID in linux/CMakeLists.txt).
+StartupWMClass=ch.rosenweg4303.internet
+# Kategorie "Rosenweg" im Startmenue der Stationen (os-stationen 60-programme.sh)
+Categories=Office;Utility;
+Keywords=Rosenweg;

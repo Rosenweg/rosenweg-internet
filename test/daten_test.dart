@@ -1,0 +1,135 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:rosenweg_basis/rosenweg_basis.dart';
+import 'package:rosenweg_internet/daten.dart';
+import 'package:rosenweg_internet/seiten/uebersicht.dart';
+import 'package:rosenweg_internet/speedtest.dart';
+import 'package:rosenweg_internet/stoerung.dart';
+
+void main() {
+  setUpAll(() => Protokoll.nurKonsole = true);
+
+  test('WLAN-QR: Sonderzeichen werden maskiert, Gast ohne Passwort', () {
+    expect(wlanQrText('Rosenweg', 'abc'), 'WIFI:T:WPA;S:Rosenweg;P:abc;;');
+    expect(wlanQrText('Ro;se', r'a\b;c,d"e:f'), r'WIFI:T:WPA;S:Ro\;se;P:a\\b\;c\,d\"e\:f;;');
+    expect(wlanQrText('Rosenweg-Guest', null), 'WIFI:T:nopass;S:Rosenweg-Guest;;');
+    expect(wlanQrText('Rosenweg-Guest', ''), 'WIFI:T:nopass;S:Rosenweg-Guest;;');
+  });
+
+  test('WLAN-Karten: Art aus den Feldern der API (Haus, Kooperation, eigenes Netz)', () {
+    final d = WlanDaten.aus({
+      'ssid': 'Rosenweg',
+      'wlans': [
+        {'hausNr': 13, 'password': 'p1', 'network': 'RW13-Clients', 'vlan': 139, 'rolle': 'bewohner'},
+        {'hausNr': null, 'isRkClients': true, 'password': 'p2', 'network': 'RK-Clients', 'vlan': 9},
+        {'hausNr': null, 'isUserVlan': true, 'password': 'p3', 'network': 'Werkstatt', 'vlan': 1001, 'rolle': 'mitnutzer', 'ownerEmail': 'a@example.org'},
+      ],
+      'guest': {'ssid': 'Rosenweg-Guest', 'password': null},
+    });
+    expect(d.karten.map((k) => k.art), [WlanArt.haus, WlanArt.kooperation, WlanArt.eigenesNetz]);
+    expect(d.karten[0].titel, 'Rosenweg 13');
+    expect(d.karten[2].antragsteller, isFalse);
+    expect(d.karten[2].hinweis, contains('a@example.org'));
+    expect(d.gastSsid, 'Rosenweg-Guest');
+  });
+
+  test('VPN-Konto: VLAN aus den Notizen, Name, gesperrt', () {
+    final k = VpnKonto.aus({'id': 4, 'bezeichnung': 'Handy', 'notizen': 'vlan=99 name=Handy', 'assigned_ip': '100.64.99.9', 'gesperrt': true, 'gesperrt_grund': 'ausgezogen', 'schluessel': 'geraet'});
+    expect(k.vlan, 99);
+    expect(k.gesperrt, isTrue);
+    expect(k.bezeichnung, 'Handy');
+    expect(vpnNameFuerApi('Handy von Max (Büro)'), 'Handy von Max -B-ro-');
+    expect(vpnNameFuerApi('   '), 'Profil');
+    expect(vpnNameFuerApi('x' * 100).length, 80);
+  });
+
+  test('MAC: Eingabeformen, Gruppen-Adresse und Sonderfaelle wie die API', () {
+    expect(macNormal('94:2A:6F:1C:3B:AF'), '94:2a:6f:1c:3b:af');
+    expect(macNormal('94-2a-6f-1c-3b-af'), '94:2a:6f:1c:3b:af');
+    expect(macNormal('942a.6f1c.3baf'), '94:2a:6f:1c:3b:af');
+    expect(macNormal('zz'), isNull);
+    expect(macFehler('94:2a:6f:1c:3b:af'), isNull);
+    expect(macFehler('01:00:5e:00:00:01'), isNotNull);
+    expect(macFehler('00:00:00:00:00:00'), isNotNull);
+    expect(macFehler('ff:ff:ff:ff:ff:ff'), isNotNull);
+  });
+
+  test('Stoerungsmeldung: Kategorie netzwerk, Anschluss und Messung, ohne MAC', () {
+    final a = Anschluss.aus({'id': 1, 'label': 'RW9-3.OG', 'vlan': 99, 'zustand': 'fehler', 'mac': '94:2a:6f:1c:3b:af', 'grund': 'fremde MAC auf 100.64.99.50'});
+    final u = stoerungsUri(anschluss: a, messung: Messung(zeit: DateTime(2026, 11, 28, 14, 5), downMbps: 412.3, upMbps: 8.25, pingMs: 3.4, verbindung: 'WLAN'));
+    expect(u.host, 'pwa.rosenweg4303.ch');
+    expect(u.path, '/reparatur/');
+    expect(u.queryParameters['kategorie'], 'netzwerk');
+    final t = u.queryParameters['text']!;
+    expect(t, contains('RW9-3.OG (VLAN 99)'));
+    expect(t, contains('Zustand: Fehler'));
+    expect(t, contains('28.11. 14:05 (WLAN): 412 Mbit/s runter, 8,3 rauf, Ping 3,4 ms'));
+    expect(t, isNot(contains('94:2a')));
+    expect(t, isNot(contains('fremde MAC')));
+    expect(u.toString().length, lessThan(1000));
+    expect(stoerungsUri().queryParameters['text'], startsWith('Internet-Störung.'));
+  });
+
+  group('Speedtest gegen einen LibreSpeed-Nachbau auf dem eigenen Rechner', () {
+    late HttpServer server;
+    final pfade = <String>[];
+
+    setUp(() async {
+      pfade.clear();
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((r) async {
+        pfade.add('${r.method} ${r.uri.path}');
+        if (r.uri.path.endsWith('garbage.php')) {
+          r.response.headers.contentType = ContentType.binary;
+          for (var i = 0; i < 200; i++) {
+            r.response.add(List.filled(64 * 1024, 7));
+          }
+          await r.response.close().catchError((_) {});
+        } else {
+          await r.drain<void>();
+          r.response.statusCode = 200;
+          await r.response.close();
+        }
+      });
+    });
+    tearDown(() => server.close(force: true));
+
+    test('misst Ping, Download und Upload', () async {
+      final st = Speedtest(
+          adresse: 'http://127.0.0.1:${server.port}/backend', dauer: const Duration(milliseconds: 500), parallel: 2, verbindung: () async => 'Kabel');
+      final phasen = <String>[];
+      final m = await st.messen(stand: (p, w) => phasen.add(p));
+      expect(m.pingMs, greaterThan(0));
+      expect(m.downMbps, greaterThan(1));
+      expect(m.upMbps, greaterThan(1));
+      expect(m.verbindung, 'Kabel');
+      expect(phasen.first, 'Ping');
+      expect(pfade.where((p) => p == 'GET /backend/empty.php'), hasLength(8));
+      expect(pfade.where((p) => p == 'POST /backend/empty.php'), isNotEmpty);
+      expect(pfade.where((p) => p == 'GET /backend/garbage.php'), isNotEmpty);
+    });
+
+    test('Server weg: ein Satz, keine Ausnahme der Netzschicht', () async {
+      final port = server.port;
+      await server.close(force: true);
+      final st = Speedtest(adresse: 'http://127.0.0.1:$port/backend/', dauer: const Duration(milliseconds: 200));
+      await expectLater(st.messen(), throwsA(isA<SpeedtestFehler>().having((e) => e.text, 'text', contains('nicht erreichbar'))));
+    });
+
+    test('falsche Antwort des Servers wird gemeldet', () async {
+      final client = http.Client();
+      addTearDown(client.close);
+      final s2 = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => s2.close(force: true));
+      s2.listen((r) async {
+        r.response.statusCode = 404;
+        await r.response.close();
+      });
+      final st = Speedtest(adresse: 'http://127.0.0.1:${s2.port}/', client: client);
+      await expectLater(st.messen(), throwsA(isA<SpeedtestFehler>().having((e) => e.text, 'text', contains('404'))));
+    });
+  });
+}

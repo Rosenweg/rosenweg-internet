@@ -55,7 +55,7 @@ void main() {
     final s = RosenwegSitzung(appAngaben, transport: Attrappe());
     await s.starten();
     if (phase != null) s.phase = phase;
-    await t.pumpWidget(RepaintBoundary(child: RosenwegRahmen(sitzung: s, inhalt: (_) => Haupt(sitzung: s))));
+    await t.pumpWidget(RepaintBoundary(child: RosenwegRahmen(sitzung: s, inhalt: (_) => Haupt(sitzung: s, dienste: attrappeDienste()))));
     await t.runAsync(() => precacheImage(appAngaben.logo!, t.element(find.byType(MaterialApp))));
     await t.runAsync(() => precacheImage(const AssetImage('assets/logo/rosenweg-internet-klein.png'), t.element(find.byType(MaterialApp))));
     await t.pumpAndSettle();
@@ -63,7 +63,12 @@ void main() {
 
   testWidgets('Fotos', (t) async {
     await zeigen(t, const Size(412, 860));
-    await foto(t, 'rosenweg-internet-handy.png');
+    await foto(t, 'rosenweg-internet-uebersicht.png');
+    for (final (name, datei) in [('WLAN', 'wlan'), ('VPN', 'vpn'), ('Mail', 'mail')]) {
+      await t.tap(find.text(name).last);
+      await t.pumpAndSettle();
+      await foto(t, 'rosenweg-internet-$datei.png');
+    }
     await zeigen(t, const Size(1200, 800));
     await foto(t, 'rosenweg-internet-station.png');
     await zeigen(t, const Size(412, 860), phase: Phase.abgemeldet);

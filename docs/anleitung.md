@@ -1,6 +1,6 @@
 # Rosenweg Internet – Anleitung
 
-WLAN, VPN, Anschluss und Störungen im Rosenweg-Netz.
+Dein Anschluss und das Rosenweg-Netz: Störungen im Haus, WLAN, VPN, Speedtest, Mailboxen.
 
 ## Installieren
 
@@ -15,9 +15,56 @@ halten oder den QR-Code mit dem Handy bestätigen. An den Stationen geht es ohne
 Eingabe (Domänenanmeldung). Auf den geteilten Telefonen meldet die Karte am
 Telefon an – in der App gibt es dann kein „Abmelden“.
 
-## Bedienung
+## Wer was sieht
 
-*(Hier beschreiben, was die App kann – Bereiche, wichtigste Abläufe, wer was darf.)*
+Die App ist für Bewohner: wer in einer Wohnung im Rosenweg wohnt, ab dem Einzug. Eigentümer
+einer vermieteten Wohnung und Verwalter sehen kein Haus-WLAN, keinen Anschluss und kein VPN.
+Alle Listen zeigen nur das, was zu dir gehört, auch für Technik und Präsident.
+
+## Übersicht
+
+- **Lage:** Wartungen und Störungen, die dein Haus betreffen. Zuerst hier nachsehen.
+- **Mein Anschluss:** Zustand, Geschwindigkeit, Anschlusspunkt und die Geräte-MAC. Neuer Router?
+  „MAC ändern“ und die neue MAC eintragen (steht auf dem Router).
+- **Störung melden:** öffnet Rosenweg Reparatur mit Kategorie „Netzwerk“. Dein Anschluss und die
+  letzte Messung stehen schon im Text, du ergänzt nur, was nicht geht. Läuft gerade eine Wartung,
+  fragt die App vorher nach.
+- **Geschwindigkeit:** „Messen“ misst bis zum Server im Rosenweg (Ping, Download, Upload). Im WLAN
+  begrenzt oft die Funkstrecke, nicht der Anschluss: zum Vergleich mit dem Kabel messen. Ins
+  Internet misst die Init7-Seite („Ins Internet messen“).
+
+## WLAN
+
+- **Haus-WLAN:** Das Passwort gilt für alle Bewohner deines Hauses und öffnet das ganze Hausnetz.
+  Es steht erst nach „Zeigen“ da. Der QR-Code ist zum Scannen mit deinem eigenen zweiten Gerät,
+  die App bietet ihn nicht zum Teilen an. Auf dem Handy sind Bildschirmfotos währenddessen gesperrt.
+- **Gast-WLAN:** Für Besuch. Offen, ohne Passwort. Den QR-Code kannst du zeigen oder mit
+  „QR-Code teilen“ als Bild schicken.
+- Ein eigenes Netz (beantragt oder mitgenutzt) erscheint als weitere Karte.
+
+## VPN
+
+Mit dem VPN bist du unterwegs im Netz deines Hauses. Du brauchst die WireGuard-App.
+
+1. „Neues VPN-Profil“, Namen des Geräts eintragen, „Profil anlegen“.
+2. Die App erzeugt den Schlüssel auf diesem Gerät. Rosenweg bekommt nur den öffentlichen Teil.
+3. Handy oder Tablet: in der WireGuard-App „+“, „QR-Code scannen“. Computer: „Als Datei sichern“
+   und in der WireGuard-App importieren (Linux: `nmcli connection import type wireguard file <Datei>`).
+
+Der QR-Code und die Datei enthalten deinen privaten Schlüssel; gib sie nicht weiter. Profile, die
+auf einem anderen Gerät angelegt wurden, kannst du hier umbenennen und löschen, aber nicht
+anzeigen. Wer auszieht, dessen Profile werden gesperrt.
+
+## Mail
+
+Deine Mailboxen bei Rosenweg. „Neue Mailbox“ richtet sie sofort ein und zeigt das Passwort
+**einmal**. Speichere es in deinem Passwortmanager und lösche das Anfangspasswort dann beim Server.
+Adressen wie info@ oder technik@ prüft die Technik zuerst. „Webmail“ öffnet das Postfach im Browser.
+
+## Geteilte Telefone
+
+Nur lesend: Übersicht (Lage, Anschluss, Störung melden) und das Gast-WLAN. Kein Haus-Passwort
+(das WLAN setzt Rosenweg Gerät selbst), kein VPN, keine MAC-Änderung, keine Mailboxen.
 
 ## Aktualisieren
 

@@ -1,91 +1,256 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import 'dart:io';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:rosenweg_basis/rosenweg_basis.dart';
 import 'package:rosenweg_internet/app.dart';
 import 'package:rosenweg_internet/attrappe.dart';
+import 'package:rosenweg_internet/dienste.dart';
+import 'package:rosenweg_internet/qr_bild.dart';
 import 'package:rosenweg_internet/seiten/haupt.dart';
+import 'package:rosenweg_internet/speedtest.dart';
+import 'package:rosenweg_internet/wireguard.dart';
 
 void main() {
   setUpAll(() => Protokoll.nurKonsole = true);
 
-  Future<Attrappe> zeigen(WidgetTester t, Size groesse) async {
+  late List<Uri> geoeffnet;
+  late SpeicherVpnSpeicher vpn;
+
+  Future<Attrappe> zeigen(WidgetTester t, Size groesse, {bool geteilt = false, bool ohneWohnung = false, WgSchluessel? schluessel}) async {
     t.view.physicalSize = groesse;
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
-    final a = Attrappe();
+    geoeffnet = [];
+    vpn = SpeicherVpnSpeicher();
+    final a = Attrappe()..ohneWohnung = ohneWohnung;
     final s = RosenwegSitzung(appAngaben, transport: a);
     await s.starten();
-    await t.pumpWidget(RosenwegRahmen(sitzung: s, inhalt: (_) => Haupt(sitzung: s)));
+    s.geteiltesTelefon = geteilt;
+    final dienste = Dienste(
+      vpn: vpn,
+      speedtest: Speedtest(client: speedtestAttrappe(), dauer: const Duration(milliseconds: 300), verbindung: () async => 'Kabel'),
+      oeffnen: (u) async {
+        geoeffnet.add(u);
+        return true;
+      },
+    );
+    await t.pumpWidget(RosenwegRahmen(sitzung: s, inhalt: (_) => Haupt(sitzung: s, dienste: dienste)));
     await t.pumpAndSettle();
     return a;
   }
 
-  testWidgets('Handy: Navigation unten, Konto laedt /api/auth/me', (t) async {
-    final a = await zeigen(t, const Size(412, 860));
+  testWidgets('Handy: vier Reiter, Uebersicht mit Lage, Anschluss und Stoerung melden', (t) async {
+    await zeigen(t, const Size(412, 1600));
     expect(find.byType(NavigationBar), findsOneWidget);
-    expect(find.byType(NavigationRail), findsNothing);
-    expect(find.textContaining('Willkommen'), findsOneWidget);
-    await t.tap(find.text('Mein Konto'));
-    await t.pumpAndSettle();
-    expect(find.text('erika.muster@example.org'), findsOneWidget);
-    expect(a.anfragen.any((r) => r.pfad == '/api/auth/me'), isTrue);
+    for (final n in ['Übersicht', 'WLAN', 'VPN', 'Mail']) {
+      expect(find.text(n), findsWidgets);
+    }
+    expect(find.text('Lage in Rosenweg 9'), findsOneWidget);
+    expect(find.text('Switch-Tausch im Keller'), findsOneWidget);
+    expect(find.text('In Betrieb'), findsOneWidget);
+    expect(find.text('1000/1000 Mbit/s'), findsOneWidget);
   });
 
-  testWidgets('Einträge: Liste mit Suche, Neu nur mit Schreibrecht, Fehler der API am Feld', (t) async {
-    final a = await zeigen(t, const Size(412, 860));
-    await t.tap(find.text('Einträge'));
+  testWidgets('Stoerung melden: Reparatur, Kategorie netzwerk, Anschluss im Text', (t) async {
+    await zeigen(t, const Size(412, 1600));
+    await t.dragUntilVisible(find.text('Störung melden').last, find.byType(ListView).first, const Offset(0, -200));
+    await t.tap(find.widgetWithText(FilledButton, 'Störung melden'));
     await t.pumpAndSettle();
-    expect(find.text('Velokeller aufräumen'), findsOneWidget);
-    await t.enterText(find.byType(TextField).first, 'Lampe');
-    await t.pumpAndSettle();
-    expect(find.text('Velokeller aufräumen'), findsNothing);
-    expect(find.text('Lampe im Treppenhaus ersetzen'), findsOneWidget);
-
-    await t.tap(find.text('Neu'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Speichern'));
-    await t.pumpAndSettle();
-    expect(find.text('Bitte die markierten Felder prüfen.'), findsWidgets);
-    await t.enterText(find.byType(TextFormField), 'Velokeller aufräumen');
-    await t.tap(find.text('Speichern'));
-    await t.pumpAndSettle();
-    expect(find.text('Diesen Eintrag gibt es schon.'), findsOneWidget);
-    await t.enterText(find.byType(TextFormField), 'Neue Glühbirne');
-    await t.pump();
-    await t.tap(find.text('Speichern'));
-    await t.pumpAndSettle();
-    expect(find.text('Neuer Eintrag'), findsNothing);
-    expect(a.anfragen.where((r) => r.methode == 'POST').length, 2);
-    // neu geladen; die Suche "Lampe" gilt noch
-    await t.enterText(find.byType(TextField).first, 'Glüh');
-    await t.pumpAndSettle();
-    expect(find.text('Neue Glühbirne'), findsOneWidget);
+    expect(geoeffnet, hasLength(1));
+    final u = geoeffnet.single;
+    expect('${u.scheme}://${u.host}${u.path}', 'https://pwa.rosenweg4303.ch/reparatur/');
+    expect(u.queryParameters['kategorie'], 'netzwerk');
+    expect(u.queryParameters['text'], contains('RW9-3.OG'));
+    expect(u.queryParameters['text'], contains('In Betrieb'));
+    // MAC und Passwoerter gehoeren nicht in die Meldung
+    expect(u.toString(), isNot(contains('942a6f')));
+    expect(u.toString(), isNot(contains('94%3A2a')));
   });
 
-  testWidgets('Desktop (Station): Leiste links', (t) async {
-    await zeigen(t, const Size(1280, 800));
-    expect(find.byType(NavigationRail), findsOneWidget);
-    expect(find.byType(NavigationBar), findsNothing);
+  testWidgets('Speedtest: misst gegen den Server im Haus und haengt das Ergebnis an die Meldung', (t) async {
+    await zeigen(t, const Size(412, 1600));
+    await t.dragUntilVisible(find.text('Messen'), find.byType(ListView).first, const Offset(0, -200));
+    await t.runAsync(() async {
+      await t.tap(find.text('Messen'));
+      await Future<void>.delayed(const Duration(seconds: 2));
+    });
+    await t.pumpAndSettle();
+    expect(find.text('Nochmals messen'), findsOneWidget);
+    expect(find.textContaining('Gemessen im Kabel'), findsOneWidget);
+    await t.tap(find.widgetWithText(FilledButton, 'Störung melden'));
+    await t.pumpAndSettle();
+    expect(geoeffnet.last.queryParameters['text'], contains('Messung'));
+    expect(geoeffnet.last.queryParameters['text'], contains('(Kabel)'));
   });
 
-  testWidgets('Fehler zeigt Nochmals und laedt neu', (t) async {
-    final a = await zeigen(t, const Size(412, 860));
-    a.erzwungen['GET /api/auth/me'] = (status: 503, json: {'error': 'Wartung'});
-    await t.tap(find.text('Mein Konto'));
+  testWidgets('MAC aendern: prueft vorher, schickt sie normalisiert', (t) async {
+    final a = await zeigen(t, const Size(412, 1600));
+    await t.dragUntilVisible(find.textContaining('MAC ändern'), find.byType(ListView).first, const Offset(0, -200));
+    await t.tap(find.textContaining('MAC ändern'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'xyz');
+    await t.tap(find.text('Speichern'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('12 Zeichen'), findsOneWidget);
+    await t.enterText(find.byType(TextField), '01:00:5E:00:00:01'); // Gruppen-Adresse
+    await t.tap(find.text('Speichern'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Gruppen-Adresse'), findsOneWidget);
+    await t.enterText(find.byType(TextField), 'AA-BB-CC-DD-EE-02');
+    await t.tap(find.text('Speichern'));
+    await t.pumpAndSettle();
+    final put = a.anfragen.lastWhere((r) => r.methode == 'PUT');
+    expect(put.pfad, '/api/isp/subscribers/me/1/mac');
+    expect((put.koerper as Map)['mac'], 'aa:bb:cc:dd:ee:02');
+  });
+
+  testWidgets('WLAN: Haus-Passwort erst nach Zeigen, kein Teilen; Gast-QR teilbar', (t) async {
+    await zeigen(t, const Size(412, 1400));
+    await t.tap(find.text('WLAN').last);
+    await t.pumpAndSettle();
+    expect(find.text('Rosenweg 9'), findsOneWidget);
+    expect(find.text('Beispiel-Haus9-Passwort'), findsNothing);
+    await t.tap(find.text('Zeigen'));
+    await t.pumpAndSettle();
+    expect(find.text('Beispiel-Haus9-Passwort'), findsOneWidget);
+    // Haus-QR: erst auf Wunsch, mit dem WLAN-Text; kein Teilen-Knopf an der Haus-Karte
+    expect(find.byType(QrBild), findsOneWidget); // nur der Gast-QR
+    await t.tap(find.text('QR-Code zeigen'));
+    await t.pumpAndSettle();
+    final qr = t.widgetList<QrBild>(find.byType(QrBild)).map((q) => q.data).toList();
+    expect(qr, contains('WIFI:T:WPA;S:Rosenweg;P:Beispiel-Haus9-Passwort;;'));
+    expect(qr, contains('WIFI:T:nopass;S:Rosenweg-Guest;;'));
+    expect(find.text('QR-Code teilen'), findsOneWidget); // nur beim Gast
+  });
+
+  testWidgets('VPN: Schluessel entsteht auf dem Geraet, an die API geht nur der oeffentliche', (t) async {
+    final a = await zeigen(t, const Size(412, 1600));
+    await t.tap(find.text('VPN').last);
+    await t.pumpAndSettle();
+    expect(find.text('Handy von Erika'), findsOneWidget);
+    expect(find.textContaining('Schlüssel nicht auf diesem Gerät'), findsNWidgets(2));
+    await t.tap(find.text('Neues VPN-Profil'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'Tablet');
+    await t.tap(find.text('Profil anlegen'));
+    await t.pumpAndSettle();
+
+    final post = a.anfragen.singleWhere((r) => r.methode == 'POST' && r.pfad == '/api/isp/vpn-accounts');
+    final body = post.koerper as Map;
+    expect(wgOeffentlichGueltig('${body['public_key']}'), isTrue);
+    expect(body['bezeichnung'], 'Tablet');
+    expect(body['vlan'], 99);
+    expect(body.keys, isNot(contains('private_key')));
+    // Der private Schluessel liegt nur im Speicher des Geraets und passt zum oeffentlichen
+    final konfig = vpn.daten[3]!;
+    final privat = RegExp(r'PrivateKey = (\S+)').firstMatch(konfig)!.group(1)!;
+    expect(base64.decode(privat).length, 32);
+    expect(base64.encode(wgOeffentlichAus(base64.decode(privat))), body['public_key']);
+    expect(jsonEncode(a.anfragen.map((r) => r.koerper).toList()), isNot(contains(privat)));
+    expect(konfig, isNot(contains('%PRIVATKEY%')));
+    // Danach: Profil mit QR zum Import
+    expect(find.text('Tablet'), findsWidgets);
+    expect(t.widget<QrBild>(find.byType(QrBild)).data, konfig);
+  });
+
+  testWidgets('VPN: Profil auf anderem Geraet zeigt keinen Schluessel; Loeschen entfernt auch lokal', (t) async {
+    final a = await zeigen(t, const Size(412, 1600));
+    vpn.daten[1] = '[Interface]\nPrivateKey = lokal\n';
+    await t.tap(find.text('VPN').last);
+    await t.pumpAndSettle();
+    expect(find.text('Schlüssel auf diesem Gerät', findRichText: true), findsNothing); // steht in der Zeile mit weiterem Text
+    await t.tap(find.text('Laptop'));
+    await t.pumpAndSettle();
+    expect(find.byType(QrBild), findsNothing);
+    expect(find.textContaining('nicht auf diesem Gerät'), findsOneWidget);
+    await t.tap(find.byTooltip('Löschen'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Löschen').last);
+    await t.pumpAndSettle();
+    expect(a.anfragen.any((r) => r.methode == 'DELETE' && r.pfad == '/api/isp/vpn-accounts/2'), isTrue);
+    expect(find.text('Laptop'), findsNothing);
+  });
+
+  testWidgets('Mail: nur meine, Passwort erst nach Zeigen, Anfangspasswort loeschen', (t) async {
+    final a = await zeigen(t, const Size(412, 1600));
+    await t.tap(find.text('Mail').last);
+    await t.pumpAndSettle();
+    expect(find.text('erika@beispiel.example'), findsOneWidget);
+    expect(a.anfragen.any((r) => r.pfad == '/api/isp/mailbox-requests?nur=meine'), isTrue);
+    expect(find.text('Beispiel-Anfang-1234'), findsNothing);
+    await t.tap(find.text('Zeigen'));
+    await t.pumpAndSettle();
+    expect(find.text('Beispiel-Anfang-1234'), findsOneWidget);
+    await t.tap(find.text('Anfangspasswort löschen'));
+    await t.pumpAndSettle();
+    expect(a.anfragen.any((r) => r.pfad == '/api/isp/mailbox-requests/11/clear-password'), isTrue);
+    expect(find.text('Anfangspasswort löschen'), findsNothing);
+  });
+
+  testWidgets('Mail: neue Mailbox zeigt das Passwort einmal', (t) async {
+    final a = await zeigen(t, const Size(412, 1600));
+    await t.tap(find.text('Mail').last);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Neue Mailbox'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).first, 'Ab..c');
+    await t.tap(find.text('Mailbox beantragen'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Nur Buchstaben'), findsOneWidget);
+    await t.enterText(find.byType(TextField).first, 'erika.privat');
+    await t.tap(find.text('Mailbox beantragen'));
+    await t.pumpAndSettle();
+    expect(find.text('erika.privat@beispiel.example'), findsOneWidget);
+    expect(find.text('Beispiel-Neu-5678'), findsOneWidget);
+    expect(a.anfragen.last.pfad, '/api/isp/mailbox-requests');
+  });
+
+  testWidgets('Geteiltes Telefon: nur Uebersicht und Gast-QR, nichts zum Aendern', (t) async {
+    final a = await zeigen(t, const Size(412, 1600), geteilt: true);
+    expect(find.text('VPN'), findsNothing);
+    expect(find.text('Mail'), findsNothing);
+    expect(find.textContaining('MAC'), findsWidgets); // Anzeige ja
+    expect(find.textContaining('MAC ändern'), findsNothing);
+    expect(find.text('Messen'), findsNothing);
+    await t.tap(find.text('WLAN').last);
+    await t.pumpAndSettle();
+    expect(find.text('Gast-WLAN'), findsOneWidget);
+    expect(find.text('Zeigen'), findsNothing);
+    expect(a.anfragen.any((r) => r.pfad == '/api/wifi'), isFalse); // kein Haus-Passwort geladen
+    expect(a.anfragen.any((r) => r.pfad.contains('vpn')), isFalse);
+  });
+
+  testWidgets('Ohne Wohnung: kein Anschluss, kein Haus-WLAN, kein VPN, nur Gast', (t) async {
+    await zeigen(t, const Size(412, 1600), ohneWohnung: true);
+    expect(find.textContaining('kein Anschluss erfasst'), findsOneWidget);
+    await t.tap(find.text('WLAN').last);
+    await t.pumpAndSettle();
+    expect(find.textContaining('kein Haus-WLAN hinterlegt'), findsOneWidget);
+    expect(find.text('Gast-WLAN'), findsOneWidget);
+    await t.tap(find.text('VPN').last);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Neues VPN-Profil'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Bewohner mit einer Wohnung'), findsOneWidget);
+  });
+
+  testWidgets('Fehler der API: ganzer Satz mit Nochmals', (t) async {
+    t.view.physicalSize = const Size(412, 1600);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final a = Attrappe();
+    a.erzwungen['GET /api/isp/stoerungen/meine'] = (status: 500, json: {'error': 'Datenbank kaputt'});
+    final s = RosenwegSitzung(appAngaben, transport: a);
+    await s.starten();
+    await t.pumpWidget(RosenwegRahmen(sitzung: s, inhalt: (_) => Haupt(sitzung: s, dienste: Dienste(vpn: SpeicherVpnSpeicher()))));
     await t.pumpAndSettle();
     expect(find.text('Nochmals'), findsOneWidget);
-    await t.tap(find.text('Nochmals'));
-    await t.pumpAndSettle();
-    expect(find.text('erika.muster@example.org'), findsOneWidget);
   });
 
-  test('Kennung, Ordner und Logo passen zusammen', () {
-    expect(appAngaben.kennung, matches(RegExp(r'^ch\.rosenweg4303\.[a-z][a-z0-9]*$')));
-    expect(appAngaben.ordner, startsWith('rosenweg-'));
-    expect(File('assets/logo/${appAngaben.ordner}-512.png').existsSync(), isTrue);
-    expect(File('assets/logo/${appAngaben.ordner}-klein.png').existsSync(), isTrue);
+  testWidgets('Desktop: Navigation links', (t) async {
+    await zeigen(t, const Size(1200, 800));
+    expect(find.byType(NavigationRail), findsOneWidget);
   });
 }

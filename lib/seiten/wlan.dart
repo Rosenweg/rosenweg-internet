@@ -11,12 +11,11 @@ import '../qr_bild.dart';
 
 /// WLAN: das Haus-WLAN der Person (QR nur zum Scannen mit dem eigenen zweiten Geraet,
 /// Passwort erst nach "Zeigen", nichts zum Teilen) und das Gast-WLAN (QR gross, teilbar).
-/// Entscheid Stefan 28.11.2026. Auf geteilten Telefonen nur das Gast-WLAN.
+/// Entscheid Stefan 28.11.2026.
 class WlanSeite extends StatefulWidget {
-  const WlanSeite({super.key, required this.api, required this.dienste, required this.nurGast});
+  const WlanSeite({super.key, required this.api, required this.dienste});
   final InternetApi api;
   final Dienste dienste;
-  final bool nurGast;
 
   @override
   State<WlanSeite> createState() => _WlanSeiteState();
@@ -29,11 +28,7 @@ class _WlanSeiteState extends State<WlanSeite> {
   @override
   void initState() {
     super.initState();
-    if (widget.nurGast) {
-      _daten = const WlanDaten(ssid: 'Rosenweg', karten: [], gastSsid: 'Rosenweg-Guest');
-    } else {
-      _laden();
-    }
+    _laden();
   }
 
   Future<void> _laden() async {
@@ -52,11 +47,11 @@ class _WlanSeiteState extends State<WlanSeite> {
     final d = _daten;
     if (d == null) return const LadeAnzeige();
     return RefreshIndicator(
-      onRefresh: widget.nurGast ? () async {} : _laden,
+      onRefresh: _laden,
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          if (!widget.nurGast && d.karten.isEmpty)
+          if (d.karten.isEmpty)
             const Hinweis('Für dich ist kein Haus-WLAN hinterlegt. Das gibt es für Bewohner ab dem Einzug. '
                 'Besuch und alle anderen nehmen das Gast-WLAN unten.'),
           for (final k in d.karten) ...[

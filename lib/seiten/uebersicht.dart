@@ -11,12 +11,10 @@ import '../stoerung.dart';
 
 /// Zustand des eigenen Anschlusses, bekannte Stoerungen im Haus, "Stoerung melden"
 /// (Rosenweg Reparatur) und der Speedtest ins Haus.
-/// Auf geteilten Telefonen nur lesen: keine MAC-Aenderung, kein Speedtest.
 class UebersichtSeite extends StatefulWidget {
-  const UebersichtSeite({super.key, required this.api, required this.dienste, required this.nurLesen});
+  const UebersichtSeite({super.key, required this.api, required this.dienste});
   final InternetApi api;
   final Dienste dienste;
-  final bool nurLesen;
 
   @override
   State<UebersichtSeite> createState() => _UebersichtSeiteState();
@@ -80,7 +78,7 @@ class _UebersichtSeiteState extends State<UebersichtSeite> {
                   'Fehlt er trotzdem, melde dich bei der Technik.'),
             ),
           for (final a in anschluesse) ...[
-            _AnschlussKarte(anschluss: a, api: widget.api, nurLesen: widget.nurLesen, geaendert: _laden),
+            _AnschlussKarte(anschluss: a, api: widget.api, geaendert: _laden),
             const SizedBox(height: 8),
           ],
           Abschnitt(
@@ -96,10 +94,8 @@ class _UebersichtSeiteState extends State<UebersichtSeite> {
               ),
             ),
           ),
-          if (!widget.nurLesen) ...[
-            const SizedBox(height: 8),
-            _SpeedtestKarte(dienste: widget.dienste),
-          ],
+          const SizedBox(height: 8),
+          _SpeedtestKarte(dienste: widget.dienste),
         ],
       ),
     );
@@ -151,10 +147,9 @@ class _LageKarte extends StatelessWidget {
 }
 
 class _AnschlussKarte extends StatelessWidget {
-  const _AnschlussKarte({required this.anschluss, required this.api, required this.nurLesen, required this.geaendert});
+  const _AnschlussKarte({required this.anschluss, required this.api, required this.geaendert});
   final Anschluss anschluss;
   final InternetApi api;
-  final bool nurLesen;
   final Future<void> Function() geaendert;
 
   @override
@@ -189,15 +184,14 @@ class _AnschlussKarte extends StatelessWidget {
               _Zeile('DNS', (s['dns'] as List?)?.join(', ') ?? '–'),
             ],
           ),
-        if (!nurLesen)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: () => _macAendern(context),
-              icon: const Icon(Icons.edit_outlined),
-              label: Text(a.mac == null ? 'Geräte-MAC eintragen' : 'Router gewechselt? MAC ändern'),
-            ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: () => _macAendern(context),
+            icon: const Icon(Icons.edit_outlined),
+            label: Text(a.mac == null ? 'Geräte-MAC eintragen' : 'Router gewechselt? MAC ändern'),
           ),
+        ),
       ]),
     );
   }

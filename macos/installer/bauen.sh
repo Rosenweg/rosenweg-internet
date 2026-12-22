@@ -8,7 +8,7 @@
 #   macos/installer/bauen.sh [--ohne-flutter] [--ohne-dmg]
 #
 # Ergebnis in build/macos-installer/:
-#   Rosenweg Internet.app              signiert (Developer ID oder ad hoc)
+#   Rosenweg ISP.app              signiert (Developer ID oder ad hoc)
 #   Rosenweg-Internet-<version>.dmg    Installer (Hintergrund, Programme-Verknuepfung)
 #
 # Umgebung (alles optional, wie rosenweg-vm):
@@ -24,7 +24,7 @@ set -euo pipefail
 WURZEL="$(cd "$(dirname "$0")/../.." && pwd)"
 HIER="$WURZEL/macos/installer"
 AUS="$WURZEL/build/macos-installer"
-NAME="Rosenweg Internet"
+NAME="Rosenweg ISP"
 DATEINAME="Rosenweg-Internet"
 
 FLUTTER=1 DMG=1

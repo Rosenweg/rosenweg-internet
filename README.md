@@ -1,5 +1,5 @@
 <p align="center"><img src="assets/logo/rosenweg-internet-512.png" width="96" alt="Logo"></p>
-<h1 align="center">Rosenweg Internet</h1>
+<h1 align="center">Rosenweg ISP</h1>
 <p align="center">WLAN, VPN, Anschluss und Störungen im Rosenweg-Netz.</p>
 <p align="center"><a href="docs/anleitung.md">Anleitung</a> · <a href="https://www.rosenweg4303.ch/apps">Herunterladen</a></p>
 

@@ -10,7 +10,7 @@ import 'package:rosenweg_basis/rosenweg_basis.dart';
 /// bei rosenweg-apps eintragen) = Paket im App-Katalog (/apps, Updater).
 const appAngaben = RosenwegApp(
   kennung: 'ch.rosenweg4303.internet',
-  name: 'Rosenweg Internet',
+  name: 'Rosenweg ISP',
   ordner: 'rosenweg-internet',
   beschreibung: 'WLAN, VPN, Anschluss und Störungen im Rosenweg-Netz.',
   quelle: 'https://github.com/Rosenweg/rosenweg-internet',

@@ -1,11 +1,11 @@
 name: rosenweg_internet
-description: "Rosenweg Internet – Anschluss, Störungen im Haus, WLAN (Haus und Gast), WireGuard-VPN mit Schlüssel auf dem Gerät, Speedtest und Mailboxen."
+description: "Rosenweg ISP – Anschluss, Störungen im Haus, WLAN (Haus und Gast), WireGuard-VPN mit Schlüssel auf dem Gerät, Speedtest und Mailboxen."
 publish_to: 'none'
 
 # version: x.y.z+Baunummer. Ein Merge auf main mit einer NEUEN Version (Tag
 # vx.y.z gibt es noch nicht) baut alle Plattformen und veroeffentlicht sie
 # (GitHub-Release, /apps). Unveraenderte Version = nur CI, kein Release.
-version: 0.3.0+16
+version: 0.3.1+17
 
 environment:
   sdk: ^3.13.4

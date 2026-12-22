@@ -1,5 +1,5 @@
 ; SPDX-License-Identifier: GPL-3.0-or-later
-; Inno-Setup-Skript fuer Rosenweg Internet (Windows-Installer, .exe), aus der
+; Inno-Setup-Skript fuer Rosenweg ISP (Windows-Installer, .exe), aus der
 ; App-Vorlage von rosenweg-basis (Muster: rosenweg-salz, rosenweg-vm).
 ;
 ;   iscc /DVersion=1.0.0 /DQuelle=build\windows\x64\runner\Release windows\installer\rosenweg-internet.iss
@@ -25,12 +25,12 @@
 ; Feste Kennung je App (neue-app.sh setzt eine neue): Updates ersetzen die
 ; vorhandene Installation. Nie aendern, sonst liegen zwei Installationen nebeneinander.
 AppId={{423C63D2-CD24-4101-918E-4645129E1628}
-AppName=Rosenweg Internet
+AppName=Rosenweg ISP
 AppVersion={#Version}
-AppVerName=Rosenweg Internet {#Version}
+AppVerName=Rosenweg ISP {#Version}
 AppPublisher=Rosenweg
 AppPublisherURL=https://www.rosenweg4303.ch/apps
-DefaultDirName={autopf}\Rosenweg Internet
+DefaultDirName={autopf}\Rosenweg ISP
 DefaultGroupName=Rosenweg
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
@@ -56,8 +56,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "{#Quelle}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{autoprograms}\Rosenweg Internet"; Filename: "{app}\rosenweg_internet.exe"
-Name: "{autodesktop}\Rosenweg Internet"; Filename: "{app}\rosenweg_internet.exe"; Tasks: desktopicon
+Name: "{autoprograms}\Rosenweg ISP"; Filename: "{app}\rosenweg_internet.exe"
+Name: "{autodesktop}\Rosenweg ISP"; Filename: "{app}\rosenweg_internet.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\rosenweg_internet.exe"; Description: "{cm:LaunchProgram,Rosenweg Internet}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\rosenweg_internet.exe"; Description: "{cm:LaunchProgram,Rosenweg ISP}"; Flags: nowait postinstall skipifsilent

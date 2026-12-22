@@ -232,6 +232,7 @@ class Wartung {
     this.von,
     this.bis,
     this.nurHaus = false,
+    this.automatisch = false,
   });
 
   final int id;
@@ -243,6 +244,10 @@ class Wartung {
   final DateTime? bis;
   final bool nurHaus;
 
+  /// Automatisch erkannt (Geraet offline, Firmware-Update), nicht von der
+  /// Technik angelegt: steht in der Uebersicht, benachrichtigt aber nicht.
+  final bool automatisch;
+
   factory Wartung.aus(Map<String, dynamic> j) => Wartung(
         id: _zahl(j['id']) ?? 0,
         titel: _text(j['title']) ?? 'Wartung',
@@ -252,6 +257,7 @@ class Wartung {
         von: _zeit(j['start_at']),
         bis: _zeit(j['end_at']),
         nurHaus: j['betrifft'] == 'haus',
+        automatisch: j['automatisch'] == true,
       );
 }
 
@@ -333,6 +339,12 @@ class InternetApi {
   Future<void> macSetzen(int id, String mac) => api.put('/api/isp/subscribers/me/$id/mac', {'mac': mac});
 
   Future<WlanDaten> wlan() async => WlanDaten.aus(await api.objekt('/api/wifi'));
+
+  /// Nur die Wartungen und Stoerungen des eigenen Hauses (Abfrage im Hintergrund).
+  Future<List<Wartung>> wartungen() async {
+    final j = await api.objekt('/api/isp/stoerungen/meine');
+    return [for (final w in (j['wartungen'] as List? ?? const [])) if (w is Map<String, dynamic>) Wartung.aus(w)];
+  }
 
   /// Bekannte Wartungen und Stoerungen des eigenen Hauses plus Gesamtlage.
   Future<Lage> lage() async {

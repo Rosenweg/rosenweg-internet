@@ -4,6 +4,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:rosenweg_basis/rosenweg_basis.dart';
 
+import '../abfrage.dart';
+import '../app.dart';
 import '../daten.dart';
 import '../dienste.dart';
 import '../speedtest.dart';
@@ -12,9 +14,13 @@ import '../stoerung.dart';
 /// Zustand des eigenen Anschlusses, bekannte Stoerungen im Haus, "Stoerung melden"
 /// (Rosenweg Reparatur) und der Speedtest ins Haus.
 class UebersichtSeite extends StatefulWidget {
-  const UebersichtSeite({super.key, required this.api, required this.dienste});
+  const UebersichtSeite({super.key, required this.api, required this.dienste, this.meldungen = false});
   final InternetApi api;
   final Dienste dienste;
+
+  /// Am Computer nach dem Laden benachrichtigen (dort gibt es keine Abfrage
+  /// des Systems); false in Tests, in der Attrappe und auf geteilten Telefonen.
+  final bool meldungen;
 
   @override
   State<UebersichtSeite> createState() => _UebersichtSeiteState();
@@ -28,7 +34,14 @@ class _UebersichtSeiteState extends State<UebersichtSeite> {
   @override
   void initState() {
     super.initState();
+    neueDaten.addListener(_laden);
     _laden();
+  }
+
+  @override
+  void dispose() {
+    neueDaten.removeListener(_laden);
+    super.dispose();
   }
 
   Future<void> _laden() async {
@@ -40,6 +53,9 @@ class _UebersichtSeiteState extends State<UebersichtSeite> {
         _lage = r[0] as Lage;
         _anschluesse = r[1] as List<Anschluss>;
       });
+      if (widget.meldungen && !HintergrundAbfrage.vomSystem) {
+        await wartungenMelden(await AppSpeicher.app('hintergrund'), (r[0] as Lage).wartungen);
+      }
     } catch (e) {
       if (mounted) setState(() => _fehler = e);
     }

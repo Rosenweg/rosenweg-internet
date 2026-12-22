@@ -1,4 +1,4 @@
-# Rosenweg Internet – Anleitung
+# Rosenweg ISP – Anleitung
 
 Dein Anschluss und das Rosenweg-Netz: Störungen im Haus, WLAN, VPN, Speedtest, Mailboxen.
 

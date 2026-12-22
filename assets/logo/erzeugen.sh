@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Logo "Rosenweg Internet" aus dem Logo-Baukasten von rosenweg-basis: Wappen
+# Logo "Rosenweg ISP" aus dem Logo-Baukasten von rosenweg-basis: Wappen
 # (Turm, Weg, Rose) und rechts unten die Plakette mit dem Zeichen der App
 # (assets/logo/zeichen/internet.svg), Farbe des Zeichens nach Zielgruppe.
 # Schreibt alle Symbole: Android (adaptive, monochrom), iOS, macOS (+ .icns),
@@ -11,4 +11,4 @@
 set -eu
 BASIS="${1:-../rosenweg-basis}"
 GRUPPE=bewohner
-sh "$BASIS/werkzeug/logo/app-symbole.sh" . rosenweg-internet "Rosenweg Internet" assets/logo/zeichen/internet.svg "$GRUPPE"
+sh "$BASIS/werkzeug/logo/app-symbole.sh" . rosenweg-internet "Rosenweg ISP" assets/logo/zeichen/internet.svg "$GRUPPE"

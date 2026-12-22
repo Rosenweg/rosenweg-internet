@@ -14,9 +14,13 @@ import 'wlan.dart';
 ///
 /// Fuer Bewohner, immer rot: nur Eigenes, keine Verwaltung (die bleibt in der ISP-Verwaltung).
 class Haupt extends StatefulWidget {
-  const Haupt({super.key, required this.sitzung, this.dienste});
+  const Haupt({super.key, required this.sitzung, this.dienste, this.hintergrund});
   final RosenwegSitzung sitzung;
   final Dienste? dienste;
+
+  /// Abfrage im Hintergrund beim System anmelden (main.dart); null = nicht
+  /// (Attrappe, Tests).
+  final Future<void> Function()? hintergrund;
 
   @override
   State<Haupt> createState() => _HauptState();
@@ -25,6 +29,38 @@ class Haupt extends StatefulWidget {
 class _HauptState extends State<Haupt> {
   late final Dienste _dienste = widget.dienste ?? Dienste();
   late final InternetApi _api = InternetApi(widget.sitzung.api);
+
+  void Function()? _abmeldenAbmelden;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.hintergrund == null) return;
+    _abmeldenAbmelden = widget.sitzung.vorAbmelden(() => HintergrundAbfrage.abmelden(widget.sitzung.app));
+    WidgetsBinding.instance.addPostFrameCallback((_) => _benachrichtigungen());
+  }
+
+  /// Benachrichtigungen einrichten ("Läuft jetzt: …", "Geplant: …"), Abfrage
+  /// im Hintergrund anmelden, beim ersten Mal um Erlaubnis fragen.
+  Future<void> _benachrichtigungen() async {
+    try {
+      await Benachrichtigung.einrichten(widget.sitzung.app);
+      await widget.hintergrund?.call();
+      final sp = await AppSpeicher.app();
+      if (await sp.lesen('erlaubnis-gefragt') != true) {
+        await sp.schreiben('erlaubnis-gefragt', true);
+        await Benachrichtigung.erlaubnisFragen();
+      }
+    } catch (e) {
+      Protokoll.schreiben('Benachrichtigungen', e);
+    }
+  }
+
+  @override
+  void dispose() {
+    _abmeldenAbmelden?.call();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -41,7 +77,7 @@ class _HauptState extends State<Haupt> {
           titel: 'Übersicht',
           symbol: Icons.home_outlined,
           gewaehltSymbol: Icons.home,
-          seite: (_) => UebersichtSeite(api: _api, dienste: _dienste),
+          seite: (_) => UebersichtSeite(api: _api, dienste: _dienste, meldungen: widget.hintergrund != null && !widget.sitzung.geteiltesTelefon),
         ),
         GeruestZiel(
           titel: 'WLAN',

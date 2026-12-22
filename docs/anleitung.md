@@ -24,6 +24,10 @@ Alle Listen zeigen nur das, was zu dir gehört, auch für Technik und Präsident
 ## Übersicht
 
 - **Lage:** Wartungen und Störungen, die dein Haus betreffen. Zuerst hier nachsehen.
+  Legt die Technik eine Wartung oder Störung an, kommt eine Benachrichtigung („Geplant: …“,
+  „Läuft jetzt: …“) – auf Android sofort (Google FCM, sonst eigene Verbindung zum Rosenweg;
+  spätestens nach 15 Minuten), auch bei geschlossener App. Ist sie vorbei, verschwindet sie.
+  Automatisch erkannte Geräte-Ausfälle stehen nur in der Liste.
 - **Mein Anschluss:** Zustand, Geschwindigkeit, Anschlusspunkt und die Geräte-MAC. Neuer Router?
   „MAC ändern“ und die neue MAC eintragen (steht auf dem Router).
 - **Störung melden:** öffnet Rosenweg Reparatur mit Kategorie „Netzwerk“. Dein Anschluss und die

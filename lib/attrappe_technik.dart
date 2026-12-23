@@ -1,14 +1,100 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import 'package:rosenweg_basis/rosenweg_basis.dart';
 
-/// Nachbau der Technik-Endpunkte fuer Tests (Welle 8a): /api/isp/erschliessung und
-/// /api/isp/allgemeine-ports, mit erfundenen Daten. Regeln wie der Server, soweit es die App
+/// Nachbau der Technik-Endpunkte fuer Tests (Welle 8a/8b): /api/isp/erschliessung,
+/// /api/isp/allgemeine-ports, /api/isp/subscribers (Technik-Sicht), /api/isp/fixed-ips und die
+/// Auswahllisten, mit erfundenen Daten. Regeln wie der Server, soweit es die App
 /// betrifft; ohne die Rolle antwortet alles mit 403 «Nur Technik/Präsident».
 class TechnikAttrappe {
   static ApiAntwort _nein(int status, String text, [Map<String, dynamic> mehr = const {}]) => (status: status, json: {'error': text, ...mehr});
   static const ApiAntwort _ok = (status: 200, json: {'ok': true});
 
   var _naechsterPort = 4;
+  var _naechsterAnschluss = 10;
+  var _naechsteReservierung = 22;
+  var _naechsteFixIp = 7;
+
+  /// Naechstes Speichern eines Anschlusses: der Abgleich mit UniFi geht nicht (Status faellt auf «geplant»).
+  bool syncFehler = false;
+
+  final wohnungen = <Map<String, dynamic>>[
+    {'id': 40, 'bezeichnung': '13.2.1', 'stweg': 'RW13'},
+    {'id': 44, 'bezeichnung': 'Gemeinschaftsraum 13', 'stweg': 'RW13'},
+    {'id': 41, 'bezeichnung': 'Hobbyraum 9-U2', 'stweg': 'RW9'},
+    {'id': 43, 'bezeichnung': 'RW9-3.OG', 'stweg': 'RW9'},
+  ];
+
+  final unifi = <String, dynamic>{
+    'switches': [
+      {
+        'name': 'r9-wohnungen', 'model': 'CRS309', 'typ': 'routeros',
+        'ports': [
+          {'idx': 'sfp1-uplink', 'name': 'sfp1-uplink', 'uplink': true, 'running': true, 'speed': '10G', 'vlans': <Map<String, dynamic>>[]},
+          {
+            'idx': 'sfp6-9.EG.3', 'name': 'sfp6-9.EG.3', 'comment': 'Whg 9.EG.3', 'uplink': false, 'running': true, 'speed': '1G',
+            'vlans': [
+              {'vlan': 99, 'bridge': 'br-haus9', 'juro': false},
+            ],
+          },
+        ],
+      },
+      {
+        'name': 'sw-haus13', 'model': 'USW-48', 'typ': 'unifi', 'mac': '02:00:00:00:13:01',
+        'ports': [
+          {'idx': 7, 'name': 'Zivilschutz', 'media': 'GE'},
+          {'idx': 8, 'name': 'Port 8', 'media': 'GE'},
+        ],
+      },
+      {
+        'name': 'sw-haus9', 'model': 'USW-24', 'typ': 'unifi', 'mac': '02:00:00:00:09:01',
+        'ports': [
+          {'idx': 12, 'name': 'Port 12', 'media': 'GE'},
+          {'idx': 21, 'name': 'Veloraum', 'media': 'GE'},
+        ],
+      },
+    ],
+    'vlans': [
+      {'vlan': 8, 'name': 'Gast', 'purpose': 'guest', 'networkconf_id': 'n8'},
+      {'vlan': 99, 'name': 'Haus 9', 'purpose': 'corporate', 'networkconf_id': 'n99'},
+      {'vlan': 139, 'name': 'Haus 13', 'purpose': 'corporate', 'networkconf_id': 'n139'},
+    ],
+    'port_profiles': [
+      {'id': 'pp-haus9', 'name': 'Wohnung Haus 9', 'native_networkconf_id': 'n99'},
+    ],
+  };
+
+  final anschluesse = <Map<String, dynamic>>[
+    {
+      'id': 6, 'wohnung_id': 44, 'wohnung_bezeichnung': 'Gemeinschaftsraum 13', 'stweg': 'RW13', 'status': 'aktiv', 'anschluss_typ': 'lan',
+      'switch_name': 'sw-haus13', 'switch_port': '8', 'vlan': 139, 'port_profile_id': null, 'bandbreite_down_mbps': null, 'bandbreite_up_mbps': null,
+      'eigenleistung_chf': null, 'eigenleistung_datum': null, 'mac_dot1x': '02:aa:00:00:00:06', 'fixed_ip': '100.64.139.200', 'gastnetz': false, 'notizen': 'Beamer',
+      'live': {'checked': true, 'state': 'wrong_mac', 'port_up': true, 'connected_mac': '02:bb:00:00:00:01', 'mac_ok': false, 'ip_actual': null, 'ip_ok': null, 'mac_filter': true, 'dot1x_ctrl': 'force_authorized'},
+    },
+    {
+      'id': 9, 'wohnung_id': 41, 'wohnung_bezeichnung': 'Hobbyraum 9-U2', 'stweg': 'RW9', 'status': 'geplant', 'anschluss_typ': 'lan',
+      'switch_name': null, 'switch_port': null, 'vlan': null, 'port_profile_id': null, 'bandbreite_down_mbps': null, 'bandbreite_up_mbps': null,
+      'eigenleistung_chf': null, 'eigenleistung_datum': null, 'mac_dot1x': null, 'fixed_ip': null, 'gastnetz': false, 'notizen': null,
+    },
+    {
+      'id': 1, 'wohnung_id': 43, 'wohnung_bezeichnung': 'RW9-3.OG', 'stweg': 'RW9', 'status': 'aktiv', 'anschluss_typ': 'glasfaser',
+      'switch_name': 'sw-haus9', 'switch_port': '12', 'vlan': 99, 'port_profile_id': null, 'bandbreite_down_mbps': 1000, 'bandbreite_up_mbps': 1000,
+      'eigenleistung_chf': '450.00', 'eigenleistung_datum': '2026-03-01T00:00:00.000Z', 'mac_dot1x': null, 'fixed_ip': null, 'gastnetz': false, 'notizen': null,
+      'live': {'checked': true, 'state': 'ok', 'port_up': true, 'connected_mac': '94:2a:6f:1c:3b:af', 'mac_ok': true, 'ip_actual': '100.64.99.50', 'ip_ok': true, 'mac_filter': true, 'dot1x_ctrl': 'force_authorized'},
+    },
+  ];
+
+  /// Adressblock von Anschluss 1 (die anderen haben keinen).
+  final block = <Map<String, dynamic>>[
+    {'ip': '100.64.99.49', 'technik': true, 'zweck': 'Router der Technik', 'belegt': true, 'quelle': 'technik'},
+    {'ip': '100.64.99.50', 'belegt': true, 'quelle': 'client', 'mac': '94:2a:6f:1c:3b:af', 'name': 'Router am Anschluss', 'reserviert': false},
+    {'ip': '100.64.99.51', 'belegt': true, 'quelle': 'reservierung', 'mac': 'd8:3a:dd:10:20:31', 'name': 'Drucker Büro', 'reserviert': true, 'eigene_reservierung_id': 21},
+    {'ip': '100.64.99.52', 'belegt': false},
+  ];
+
+  final fixIps = <Map<String, dynamic>>[
+    {'id': 5, 'ip_address': '100.64.2.50', 'ip_typ': 'lan', 'wohnung_id': null, 'wohnung_bezeichnung': null, 'stweg': null, 'service_name': 'pmg', 'hostname': 'pmg.beispiel.example', 'zweck': 'Mailfilter'},
+    {'id': 6, 'ip_address': '203.0.113.9', 'ip_typ': 'public_v4', 'wohnung_id': 43, 'wohnung_bezeichnung': 'RW9-3.OG', 'stweg': 'RW9', 'service_name': null, 'hostname': null, 'zweck': 'Server im Büro'},
+  ];
 
   /// Wo «UniFi» das Geraet eines Antrags sieht: Port-ID, 'fremd' (Dose einer anderen Wohnung) oder null (nicht gesehen).
   final gesehenAn = <int, Object?>{81: 2};
@@ -83,21 +169,160 @@ class TechnikAttrappe {
     return (fremd: false, abweichung: true, passt: false, text: 'UniFi sieht das Gerät an einem anderen Port.');
   }
 
+  /// Wie der Server: zu einem offenen Antrag den Anschluss des Objekts nennen (noch nicht aktiv) oder «ist aktiv».
+  void _erschlAbgleichen() {
+    for (final e in erschl) {
+      final s = anschluesse.where((x) => x['wohnung_id'] == e['wohnung_id']).firstOrNull;
+      if (s == null) continue;
+      e['anschluss_aktiv'] = s['status'] == 'aktiv';
+      e['anschluss'] = s['status'] == 'aktiv' ? null : {'id': s['id'], 'status': s['status']};
+    }
+  }
+
+  /// Abgleich mit UniFi nach dem Speichern; bei Fehler faellt «aktiv» auf «geplant».
+  Map<String, dynamic> _sync(Map<String, dynamic> zeile) {
+    if (!syncFehler) return {'ok': true, 'steps': ['port_config'], 'errors': <Object>[]};
+    syncFehler = false;
+    if (zeile['status'] == 'aktiv') zeile['status'] = 'geplant';
+    return {
+      'ok': false,
+      'steps': <Object>[],
+      'errors': [
+        {'step': 'port_config', 'error': 'Switch nicht erreichbar'},
+      ],
+    };
+  }
+
+  static const _anschlussFelder = [
+    'status', 'anschluss_typ', 'switch_name', 'switch_port', 'vlan', 'bandbreite_down_mbps', 'bandbreite_up_mbps', 'mac_dot1x', //
+    'eigenleistung_chf', 'eigenleistung_datum', 'notizen', 'port_profile_id', 'fixed_ip', 'gastnetz',
+  ];
+
+  ApiAntwort _anschluss(String methode, String p, Map<dynamic, dynamic> k) {
+    if (p == '/api/isp/subscribers' && methode == 'GET') return (status: 200, json: {'subscribers': anschluesse});
+    if (p == '/api/isp/subscribers' && methode == 'POST') {
+      final w = wohnungen.where((x) => x['id'] == k['wohnung_id']).firstOrNull;
+      if (w == null) return _nein(400, 'wohnung_id Pflicht');
+      if (anschluesse.any((x) => x['wohnung_id'] == w['id'])) return _nein(409, 'Für dieses Objekt gibt es schon einen Anschluss — den bestehenden bearbeiten');
+      final zeile = <String, dynamic>{
+        'id': _naechsterAnschluss++, 'wohnung_id': w['id'], 'wohnung_bezeichnung': w['bezeichnung'], 'stweg': w['stweg'],
+        // wie der Server: das Gastnetz nimmt erst das Aendern an
+        for (final f in _anschlussFelder) f: f == 'gastnetz' ? false : (f == 'status' ? (k[f] ?? 'geplant') : k[f]),
+      };
+      anschluesse.add(zeile);
+      final abgleich = _sync(zeile);
+      return (status: 200, json: {...zeile, 'unifi_sync': abgleich});
+    }
+    final m = RegExp(r'^/api/isp/subscribers/(\d+)(/adressblock|/reservierungen(?:/(\d+))?)?$').firstMatch(p);
+    if (m == null) return _nein(404, 'Nicht gefunden: $methode $p');
+    final id = int.parse(m.group(1)!);
+    final zeile = anschluesse.where((x) => x['id'] == id).firstOrNull;
+    if (m.group(2) == null) {
+      if (methode == 'PUT') {
+        if (zeile == null) return _nein(404, 'Nicht gefunden');
+        for (final f in _anschlussFelder) {
+          if (k.containsKey(f)) zeile[f] = k[f] == '' ? null : k[f];
+        }
+        final abgleich = _sync(zeile);
+        return (status: 200, json: {...zeile, 'unifi_sync': abgleich});
+      }
+      if (methode == 'DELETE') {
+        if (antraege.any((a) => a['subscriber_id'] == id && a['status'] == 'aktiv')) {
+          return _nein(409, 'Anschluss hat noch aktive Geräte an allgemeinen Anschlüssen — zuerst dort entziehen');
+        }
+        anschluesse.removeWhere((x) => x['id'] == id);
+        return _ok;
+      }
+      return _nein(404, 'Nicht gefunden: $methode $p');
+    }
+    if (zeile == null) return _nein(404, 'Anschluss nicht gefunden');
+    if (m.group(2) == '/adressblock') {
+      return (
+        status: 200,
+        json: {
+          'anschluss': {
+            'id': id, 'label': zeile['wohnung_bezeichnung'], 'stweg': zeile['stweg'], 'status': zeile['status'], 'vlan': zeile['vlan'],
+            'adressblock': id == 1 ? {'einheit_nr': 3, 'vlan': 99, 'netz': '100.64.99.48/28', 'adressen': block} : null,
+            'adressblock_hinweis': id == 1 ? null : 'Kein Adressblock zugeteilt',
+          },
+        },
+      );
+    }
+    if (id != 1) return _nein(409, 'Kein Adressblock zugeteilt');
+    if (methode == 'POST') {
+      final mac = '${k['mac'] ?? ''}';
+      if (!RegExp(r'^[0-9a-f]{2}(:[0-9a-f]{2}){5}$').hasMatch(mac)) return _nein(400, 'Keine gültige MAC-Adresse');
+      if ('${k['bezeichnung'] ?? ''}'.trim().isEmpty) return _nein(400, 'Bezeichnung fehlt');
+      final a = block.where((x) => x['ip'] == k['ip']).firstOrNull;
+      if (a == null || a['technik'] == true) return _nein(400, 'Die Adresse liegt nicht im Block des Anschlusses');
+      if (a['reserviert'] == true || (a['belegt'] == true && a['mac'] != mac)) return _nein(409, 'Die Adresse ist schon vergeben');
+      if (block.any((x) => x['reserviert'] == true && x['mac'] == mac)) return _nein(409, 'Dieses Gerät hat schon eine Reservierung');
+      a.addAll({'belegt': true, 'quelle': 'reservierung', 'mac': mac, 'name': '${k['bezeichnung']}'.trim(), 'reserviert': true, 'eigene_reservierung_id': _naechsteReservierung++});
+      return _ok;
+    }
+    if (methode == 'DELETE') {
+      final a = block.where((x) => '${x['eigene_reservierung_id']}' == m.group(3)).firstOrNull;
+      if (a == null) return _nein(404, 'Reservierung nicht gefunden');
+      final ip = a['ip'];
+      a
+        ..clear()
+        ..addAll({'ip': ip, 'belegt': false});
+      return _ok;
+    }
+    return _nein(404, 'Nicht gefunden: $methode $p');
+  }
+
+  ApiAntwort _fixIp(String methode, String p, Map<dynamic, dynamic> k) {
+    if (p == '/api/isp/fixed-ips' && methode == 'GET') return (status: 200, json: {'fixed_ips': fixIps, 'is_admin': true});
+    if (p == '/api/isp/fixed-ips' && methode == 'POST') {
+      bool leer(Object? v) => v == null || '$v'.isEmpty;
+      if (leer(k['ip_address']) || leer(k['ip_typ'])) return _nein(400, 'ip_address + ip_typ Pflicht');
+      if (leer(k['wohnung_id']) && leer(k['service_name'])) return _nein(400, 'wohnung_id ODER service_name Pflicht');
+      final w = wohnungen.where((x) => x['id'] == k['wohnung_id']).firstOrNull;
+      fixIps.add({
+        'id': _naechsteFixIp++, 'ip_address': k['ip_address'], 'ip_typ': k['ip_typ'], 'wohnung_id': w?['id'], 'wohnung_bezeichnung': w?['bezeichnung'], 'stweg': w?['stweg'],
+        'service_name': k['service_name'], 'hostname': k['hostname'], 'zweck': k['zweck'],
+      });
+      return (status: 200, json: fixIps.last);
+    }
+    final m = RegExp(r'^/api/isp/fixed-ips/(\d+)$').firstMatch(p);
+    if (m != null && methode == 'DELETE') {
+      fixIps.removeWhere((x) => '${x['id']}' == m.group(1));
+      return _ok;
+    }
+    return _nein(404, 'Nicht gefunden: $methode $p');
+  }
+
   /// null: geht mich nichts an. [darf]: die Person ist Technik oder Praesident.
   ApiAntwort? anfrage(String methode, String pfad, Map<dynamic, dynamic> k, {required bool darf}) {
     final uri = Uri.parse(pfad);
     final p = uri.path;
-    final meins = p == '/api/isp/erschliessung' ||
+    final anschluss = p == '/api/isp/subscribers' || RegExp(r'^/api/isp/subscribers/\d+').hasMatch(p);
+    final fixIp = p == '/api/isp/fixed-ips' || RegExp(r'^/api/isp/fixed-ips/\d+$').hasMatch(p);
+    final listen = p == '/api/isp/wohnungen-options' || p == '/api/isp/unifi-options';
+    final meins = anschluss ||
+        fixIp ||
+        listen ||
+        p == '/api/isp/erschliessung' ||
         RegExp(r'^/api/isp/erschliessung/\d+/').hasMatch(p) ||
         p == '/api/isp/allgemeine-ports' ||
         RegExp(r'^/api/isp/allgemeine-ports/(\d+$|antraege/)').hasMatch(p);
     if (!meins) return null;
+    // Fix-IPs lesen duerfen alle: Bewohner sehen (hier: keine) eigenen
+    if (!darf && fixIp && methode == 'GET') return (status: 200, json: {'fixed_ips': <Object>[], 'is_admin': false});
     if (!darf) return _nein(403, 'Nur Technik/Präsident');
     if (methode != 'GET' && perEmail) {
       perEmail = false;
       return (status: 202, json: {'bestaetigung': 'email', 'id': 'kb_beispiel', 'email': 'e…@example.org', 'hinweis': 'Bitte den Link in der E-Mail bestätigen.', 'ablauf': '2026-12-24T12:00:00Z'});
     }
-    if (p == '/api/isp/erschliessung') return (status: 200, json: {'antraege': erschl});
+    if (p == '/api/isp/wohnungen-options') return (status: 200, json: {'wohnungen': wohnungen});
+    if (p == '/api/isp/unifi-options') return (status: 200, json: unifi);
+    if (anschluss) return _anschluss(methode, p, k);
+    if (fixIp) return _fixIp(methode, p, k);
+    if (p == '/api/isp/erschliessung') {
+      _erschlAbgleichen();
+      return (status: 200, json: {'antraege': erschl});
+    }
     final e = RegExp(r'^/api/isp/erschliessung/(\d+)/(erledigen|ablehnen)$').firstMatch(p);
     if (e != null && methode == 'POST') {
       final z = erschl.where((a) => '${a['id']}' == e.group(1)).firstOrNull;

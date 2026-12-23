@@ -4,10 +4,9 @@ import 'package:rosenweg_basis/rosenweg_basis.dart';
 
 import '../daten.dart';
 import '../daten_technik.dart';
+import '../daten_technik_anschluss.dart';
 import '../dienste.dart';
-
-/// Die Verwaltung im Web; solange ein Formular in der App noch fehlt, fuehrt der Knopf dorthin.
-const ispAdminAdresse = 'https://isp.rosenweg4303.ch/isp-admin.html';
+import 'technik_anschluss.dart';
 
 /// Technik-Sicht (wie isp-admin.html): Reiter wie im Web, je mit Zaehler der offenen Antraege.
 /// Der Reiter erscheint nur fuer Technik und Praesident (Haupt); die Rechte prueft allein der
@@ -49,11 +48,15 @@ class _TechnikSeiteState extends State<TechnikSeite> {
   Widget build(BuildContext context) => ReiterBereich(seiten: [
         ReiterSeite(
           reiter: ReiterEintrag(id: 'erschliessung', titel: 'Erschliessung', symbol: Icons.home_work_outlined, zaehler: _erschl),
-          seite: (_) => TkErschliessungSeite(api: widget.api, dienste: widget.dienste, offen: (n) => _zaehler(() => _erschl = n)),
+          seite: (_) => TkErschliessungSeite(api: widget.api, offen: (n) => _zaehler(() => _erschl = n)),
         ),
         ReiterSeite(
           reiter: ReiterEintrag(id: 'allgemein', titel: 'Allgemeine Ports', symbol: Icons.settings_ethernet, zaehler: _allg),
           seite: (_) => TkAllgemeinSeite(api: widget.api, offen: (n) => _zaehler(() => _allg = n)),
+        ),
+        ReiterSeite(
+          reiter: const ReiterEintrag(id: 'ips', titel: 'Fix-IPs', symbol: Icons.pin_drop_outlined),
+          seite: (_) => TkFixIpSeite(api: widget.api, fehlerAnzeige: (f, nochmals) => TkFehler(fehler: f, nochmals: nochmals)),
         ),
       ]);
 }
@@ -111,11 +114,12 @@ Future<bool> _tkAktion(
   }
 }
 
-/// Antraege auf Erschliessung (Thema ANSCHLUSS, kein Netzwerk-Antrag): ansehen, abschliessen, ablehnen.
+/// Reiter «Erschliessung» (Thema ANSCHLUSS, kein Netzwerk-Antrag): Antraege auf Erschliessung
+/// ansehen, abschliessen, ablehnen; darunter alle Anschluesse mit Live-Zustand, erfassen,
+/// bearbeiten (mit Adressblock und Reservierungen), loeschen.
 class TkErschliessungSeite extends StatefulWidget {
-  const TkErschliessungSeite({super.key, required this.api, required this.dienste, this.offen});
+  const TkErschliessungSeite({super.key, required this.api, this.offen});
   final IspApi api;
-  final Dienste dienste;
   final ValueChanged<int>? offen;
 
   @override
@@ -125,6 +129,8 @@ class TkErschliessungSeite extends StatefulWidget {
 class _TkErschliessungSeiteState extends State<TkErschliessungSeite> {
   List<TkErschlAntrag>? _antraege;
   Object? _fehler;
+  List<TkAnschluss>? _anschluesse;
+  Object? _anschlussFehler;
 
   @override
   void initState() {
@@ -141,7 +147,48 @@ class _TkErschliessungSeiteState extends State<TkErschliessungSeite> {
       widget.offen?.call(a.where((x) => x.offen).length);
     } catch (e) {
       if (mounted) setState(() => _fehler = e);
+      return;
     }
+    await _anschluesseLaden();
+  }
+
+  /// Eigene Anfrage wie im Web: faellt sie aus, bleiben die Antraege stehen.
+  Future<void> _anschluesseLaden() async {
+    try {
+      final s = await widget.api.tkAnschluesse();
+      if (!mounted) return;
+      setState(() {
+        _anschluesse = s;
+        _anschlussFehler = null;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _anschlussFehler = e);
+    }
+  }
+
+  Future<void> _anschlussOeffnen(TkAnschluss a) async {
+    if (await zeigeTkAnschluss(context, api: widget.api, anschluss: a) && mounted) await _laden();
+  }
+
+  /// «öffnen und aktiv setzen»: der Anschluss, den der Server zum Antrag nennt.
+  void _anschlussZuAntrag(TkErschlAntrag a) {
+    final s = _anschluesse?.where((x) => x.id == a.anschlussId).firstOrNull;
+    if (s == null) return zeigeMeldung(context, 'Der Anschluss #${a.anschlussId} steht nicht in der Liste. Bitte die Seite neu laden.', fehler: true);
+    _anschlussOeffnen(s);
+  }
+
+  Future<void> _anschlussLoeschen(TkAnschluss s) async {
+    final ok = await _tkAktion(context,
+        titel: 'Anschluss löschen?',
+        zusammenfassung: '${s.wohnung ?? '#${s.id}'} (STWEG ${s.stweg ?? '?'}) · ${s.ort}',
+        folgen: const [
+          'Der Switch-Port wird zurückgestellt (UniFi/MikroTik).',
+          'Reservierungen und weitere Einträge des Anschlusses fallen mit weg.',
+          'Geht nicht, solange aktive IPv6-Präfixe für eigene Router oder Geräte an allgemeinen Ports daran hängen.',
+        ],
+        ja: 'Löschen',
+        aktion: (_) => widget.api.tkAnschlussLoeschen(s.id!));
+    if (ok) await _laden();
   }
 
   Future<void> _erledigen(TkErschlAntrag a) async {
@@ -220,12 +267,13 @@ class _TkErschliessungSeiteState extends State<TkErschliessungSeite> {
                   Align(
                     alignment: Alignment.centerRight,
                     child: Wrap(spacing: 4, alignment: WrapAlignment.end, children: [
-                      // Das Anschluss-Formular kommt mit dem naechsten Teil in die App; bis dahin fuehrt der Knopf ins Web.
-                      if (!a.anschlussAktiv)
-                        TextButton.icon(
-                          onPressed: () => widget.dienste.oeffnen(Uri.parse(ispAdminAdresse)),
-                          icon: const Icon(Icons.open_in_new, size: 18),
-                          label: Text(a.anschlussId != null ? 'Anschluss im Web öffnen' : 'Anschluss im Web anlegen'),
+                      // Wie im Web: bestehenden Anschluss oeffnen, sonst das Formular mit Objekt und Art vorbelegt
+                      if (a.anschlussId != null)
+                        TextButton(onPressed: () => _anschlussZuAntrag(a), child: const Text('Öffnen und aktiv setzen …'))
+                      else if (!a.anschlussAktiv)
+                        TextButton(
+                          onPressed: () => _anschlussOeffnen(TkAnschluss(wohnungId: a.wohnungId, wohnung: a.wohnung, stweg: a.stweg, typ: a.art)),
+                          child: const Text('Anschluss anlegen …'),
                         ),
                       TextButton(onPressed: () => _erledigen(a), child: const Text('Erledigt')),
                       TextButton(onPressed: () => _ablehnen(a), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text('Ablehnen')),
@@ -235,6 +283,19 @@ class _TkErschliessungSeiteState extends State<TkErschliessungSeite> {
               ]),
             ),
           ),
+        const SizedBox(height: 16),
+        Row(children: [
+          Expanded(child: Text('Anschlüsse', style: t.titleSmall)),
+          FilledButton.icon(onPressed: () => _anschlussOeffnen(const TkAnschluss()), icon: const Icon(Icons.add), label: const Text('Anschluss erfassen')),
+        ]),
+        const SizedBox(height: 4),
+        if (_anschlussFehler != null) ...[
+          Text('Anschlüsse nicht ladbar: ${fehlerText(_anschlussFehler!)}', style: TextStyle(color: f.error)),
+          Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: _anschluesseLaden, child: const Text('Nochmals versuchen'))),
+        ] else if (_anschluesse == null)
+          const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()))
+        else
+          TkAnschlussListe(anschluesse: _anschluesse!, bearbeiten: _anschlussOeffnen, loeschen: _anschlussLoeschen),
       ]),
     );
   }

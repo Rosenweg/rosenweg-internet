@@ -9,7 +9,6 @@ import 'package:rosenweg_internet/daten.dart';
 import 'package:rosenweg_internet/daten_technik.dart';
 import 'package:rosenweg_internet/dienste.dart';
 import 'package:rosenweg_internet/seiten/haupt.dart';
-import 'package:rosenweg_internet/seiten/technik.dart';
 
 void main() {
   setUpAll(() => Protokoll.nurKonsole = true);
@@ -162,11 +161,10 @@ void main() {
       expect(inKarte('erschl-70', 'Grund: Leerrohr fehlt'), findsOneWidget);
       expect(inKarte('erschl-70', 'Erledigt'), findsNothing);
       expect(inKarte('erschl-70', 'Ablehnen'), findsNothing);
-      // Bis das Anschluss-Formular in der App ist, fuehrt der Knopf in die Verwaltung im Web
-      await t.tap(inKarte('erschl-71', 'Anschluss im Web anlegen'));
-      await t.pumpAndSettle();
-      expect(geoeffnet.single.toString(), ispAdminAdresse);
-      expect(inKarte('erschl-72', 'Anschluss im Web öffnen'), findsOneWidget);
+      // Der Weg zum Anschluss wie im Web (Formular: technik_anschluss_test.dart)
+      expect(inKarte('erschl-71', 'Anschluss anlegen …'), findsOneWidget);
+      expect(inKarte('erschl-72', 'Öffnen und aktiv setzen …'), findsOneWidget);
+      expect(geoeffnet, isEmpty);
       await t.pumpWidget(const SizedBox());
     }
   });

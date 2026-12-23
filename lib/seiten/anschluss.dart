@@ -281,11 +281,17 @@ class _AdressZeile extends StatelessWidget {
 /// [mac] fest, wenn das Geraet die Adresse schon benutzt. Schickt selbst ab und zeigt die
 /// Antwort des Servers im Dialog; Ergebnis true = reserviert.
 class ReservierenDialog extends StatefulWidget {
-  const ReservierenDialog({super.key, required this.api, required this.anschluss, this.adresse, this.mac});
+  const ReservierenDialog({super.key, required this.api, required this.anschluss, this.adresse, this.mac, this.senden, this.hinweis});
   final IspApi api;
   final Anschluss anschluss;
   final BlockAdresse? adresse;
   final String? mac;
+
+  /// Anderer Weg zum Server (Technik-Sicht: Reservierung fuer einen fremden Anschluss); sonst der eigene Anschluss.
+  final Future<void> Function(String ip, String mac, String bezeichnung)? senden;
+
+  /// Satz unter den Feldern; sonst der Hinweis fuer Bewohner.
+  final String? hinweis;
 
   @override
   State<ReservierenDialog> createState() => _ReservierenDialogState();
@@ -319,7 +325,12 @@ class _ReservierenDialogState extends State<ReservierenDialog> {
     if (mf != null || bf != null || _ip == null) return;
     setState(() => _arbeitet = true);
     try {
-      await widget.api.adresseReservieren(widget.anschluss.id, ip: _ip!, mac: macNormal(_mac.text)!, bezeichnung: bez);
+      final senden = widget.senden;
+      if (senden != null) {
+        await senden(_ip!, macNormal(_mac.text)!, bez);
+      } else {
+        await widget.api.adresseReservieren(widget.anschluss.id, ip: _ip!, mac: macNormal(_mac.text)!, bezeichnung: bez);
+      }
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) {
@@ -372,7 +383,7 @@ class _ReservierenDialogState extends State<ReservierenDialog> {
             decoration: InputDecoration(labelText: 'Bezeichnung', hintText: 'z. B. Drucker Büro', errorText: _bezFehler, border: const OutlineInputBorder()),
             onSubmitted: (_) => _senden(),
           ),
-          Text('Das Gerät muss zu deiner Wohnung gehören: am Kabel an deiner Netzwerkdose oder im WLAN deines Hauses.',
+          Text(widget.hinweis ?? 'Das Gerät muss zu deiner Wohnung gehören: am Kabel an deiner Netzwerkdose oder im WLAN deines Hauses.',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(color: f.onSurfaceVariant)),
           if (_fehler != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_fehler!, style: TextStyle(color: f.error))),
         ]),

@@ -14,6 +14,53 @@ class TechnikAttrappe {
   var _naechsteReservierung = 22;
   var _naechsteFixIp = 7;
 
+  var _naechstePf = 93;
+
+  /// Naechstes Einrichten einer Portweiterleitung (bewilligen, direkt anlegen) geht nicht: Status «fehler», Antwort 502.
+  bool einrichtenFehler = false;
+
+  /// Naechster Abgleich der Portweiterleitungen meldet Fehler (502 mit Liste `fehler`).
+  bool abgleichFehler = false;
+
+  final pfHaeuser = <int>[9, 11, 13, 0];
+
+  /// Portweiterleitungen aller, in der Reihenfolge des Servers: beantragt, Fehler, aktiv.
+  final pf = <Map<String, dynamic>>[
+    {
+      'id': 91, 'art': 'geraet', 'subscriber_id': 5, 'vlan_request_id': null, 'wohnung_bezeichnung': '13.EG.2', 'usernetz_name': null, 'haus': 13,
+      'ziel_ip': '100.64.139.21', 'ziel_ip6': null, 'ziel_port': 8080, 'protokoll': 'tcp', 'umfang': 'gbt', 'quell_haeuser': [13], 'quell_text': 'Haus 13',
+      'oeffentlicher_port': null, 'ausgang': null, 'bezeichnung': 'Kamera Keller', 'status': 'beantragt', 'erstellt_von': 'nora.neu@example.org',
+      'bewilligt_von': null, 'bewilligt_am': null, 'ablehnung_grund': null, 'fehler': null, 'hinweis': null,
+      'erreichbar': [
+        {'wo': 'GBT', 'adresse': '100.64.139.21:8080'},
+      ],
+    },
+    {
+      'id': 92, 'art': 'usernetz', 'subscriber_id': null, 'vlan_request_id': 12, 'wohnung_bezeichnung': 'RW9-3.OG', 'usernetz_name': 'büro', 'haus': 9,
+      'ziel_ip': '10.99.12.5', 'ziel_ip6': null, 'ziel_port': 443, 'protokoll': 'beide', 'umfang': 'internet', 'quell_haeuser': <int>[], 'quell_text': 'keine Häuser',
+      'oeffentlicher_port': 40001, 'ausgang': '203.0.113.7', 'bezeichnung': 'Webserver Büro', 'status': 'fehler', 'erstellt_von': 'erika.muster@example.org',
+      'bewilligt_von': null, 'bewilligt_am': null, 'ablehnung_grund': null, 'fehler': 'Router nicht erreichbar', 'hinweis': null,
+      'erreichbar': [
+        {'wo': 'Internet', 'adresse': '203.0.113.7:40001'},
+      ],
+    },
+    {
+      'id': 90, 'art': 'geraet', 'subscriber_id': 1, 'vlan_request_id': null, 'wohnung_bezeichnung': 'RW9-3.OG', 'usernetz_name': null, 'haus': 9,
+      'ziel_ip': '100.64.99.31', 'ziel_ip6': null, 'ziel_port': 631, 'protokoll': 'tcp', 'umfang': 'gbt', 'quell_haeuser': [9, 13], 'quell_text': 'Häuser 9, 13',
+      'oeffentlicher_port': null, 'ausgang': null, 'bezeichnung': 'Drucker für Haus 13', 'status': 'aktiv', 'erstellt_von': 'erika.muster@example.org',
+      'bewilligt_von': 'technik@example.org', 'bewilligt_am': '2026-12-20T10:00:00Z', 'ablehnung_grund': null, 'fehler': null, 'hinweis': null,
+      'erreichbar': [
+        {'wo': 'GBT', 'adresse': '100.64.99.31:631'},
+      ],
+    },
+  ];
+
+  /// Netzwerk-Antraege aller (hier nur, was «Direkt anlegen» braucht: eingerichtete eigene Netze).
+  final netzAntraege = <Map<String, dynamic>>[
+    {'id': 12, 'kind': 'subnet', 'status': 'deployed', 'gewuenschter_name': 'büro', 'subnet_v4': '10.99.12.0/24', 'antragsteller_email': 'erika.muster@example.org'},
+    {'id': 13, 'kind': 'subnet', 'status': 'pending', 'gewuenschter_name': 'labor', 'subnet_v4': null, 'antragsteller_email': 'nora.neu@example.org'},
+  ];
+
   /// Naechstes Speichern eines Anschlusses: der Abgleich mit UniFi geht nicht (Status faellt auf «geplant»).
   bool syncFehler = false;
 
@@ -293,6 +340,90 @@ class TechnikAttrappe {
     return _nein(404, 'Nicht gefunden: $methode $p');
   }
 
+  static String _hausText(List<int> h, int alle) =>
+      h.length == alle ? 'alle Häuser' : (h.isEmpty ? 'keine Häuser' : '${h.length == 1 ? 'Haus' : 'Häuser'} ${h.map((x) => x == 0 ? 'RK' : '$x').join(', ')}');
+
+  /// Einrichten (Firewall/Router): geht es nicht, bleibt der Eintrag mit Status «fehler» stehen.
+  ApiAntwort _pfEinrichten(Map<String, dynamic> z) {
+    if (einrichtenFehler) {
+      einrichtenFehler = false;
+      z
+        ..['status'] = 'fehler'
+        ..['fehler'] = 'UDM nicht erreichbar';
+      return _nein(502, 'Einrichten unvollständig: UDM nicht erreichbar', {'id': z['id']});
+    }
+    z
+      ..['status'] = 'aktiv'
+      ..['fehler'] = null
+      ..['bewilligt_von'] = 'technik@example.org'
+      ..['bewilligt_am'] = '2026-12-23T18:00:00Z';
+    return (status: 200, json: {'ok': true, 'id': z['id']});
+  }
+
+  ApiAntwort _portfreigabe(String methode, String p, Map<dynamic, dynamic> k) {
+    List<int> haeuser() => [for (final h in (k['quell_haeuser'] as List? ?? pfHaeuser)) if (h is int && pfHaeuser.contains(h)) h];
+    if (p == '/api/isp/portfreigaben' && methode == 'GET') {
+      return (status: 200, json: {'portfreigaben': pf, 'offen': pf.where((x) => x['status'] == 'beantragt').length, 'haeuser': pfHaeuser});
+    }
+    if (p == '/api/isp/portfreigaben' && methode == 'POST') {
+      final s = anschluesse.where((x) => x['id'] == k['subscriber_id']).firstOrNull;
+      final v = netzAntraege.where((x) => x['id'] == k['vlan_request_id'] && x['status'] == 'deployed').firstOrNull;
+      if (s == null && v == null) return _nein(404, 'Ziel nicht gefunden');
+      final port = int.tryParse('${k['ziel_port'] ?? ''}');
+      if ('${k['ziel_ip'] ?? ''}'.isEmpty) return _nein(400, 'Die Adresse des Geräts fehlt');
+      if (port == null || port < 1 || port > 65535) return _nein(400, 'Port muss zwischen 1 und 65535 liegen');
+      if ('${k['bezeichnung'] ?? ''}'.trim().isEmpty) return _nein(400, 'Bezeichnung fehlt');
+      final h = haeuser();
+      if (k['umfang'] == 'gbt' && h.isEmpty) return _nein(400, 'Mindestens ein Haus wählen, aus dem zugegriffen werden darf');
+      final z = <String, dynamic>{
+        'id': _naechstePf++, 'art': s != null ? 'geraet' : 'usernetz', 'subscriber_id': s?['id'], 'vlan_request_id': v?['id'],
+        'wohnung_bezeichnung': s?['wohnung_bezeichnung'], 'usernetz_name': v?['gewuenschter_name'], 'haus': 9, 'ziel_ip': k['ziel_ip'], 'ziel_ip6': k['ziel_ip6'],
+        'ziel_port': port, 'protokoll': k['protokoll'], 'umfang': k['umfang'], 'quell_haeuser': h, 'quell_text': _hausText(h, pfHaeuser.length),
+        'oeffentlicher_port': null, 'ausgang': null, 'bezeichnung': '${k['bezeichnung']}'.trim(), 'status': 'beantragt', 'erstellt_von': 'technik@example.org',
+        'bewilligt_von': null, 'bewilligt_am': null, 'ablehnung_grund': null, 'fehler': null, 'hinweis': null,
+        'erreichbar': [
+          {'wo': 'GBT', 'adresse': '${k['ziel_ip']}:$port'},
+        ],
+      };
+      pf.insert(0, z);
+      return _pfEinrichten(z);
+    }
+    if (p == '/api/isp/portfreigaben/abgleich' && methode == 'POST') {
+      if (!abgleichFehler) return (status: 200, json: {'ok': true, 'udm': 'ok', 'router': <Object>[], 'fehler': <Object>[]});
+      abgleichFehler = false;
+      return (status: 502, json: {'ok': false, 'udm': null, 'router': <Object>[], 'fehler': ['UDM: nicht erreichbar']});
+    }
+    final m = RegExp(r'^/api/isp/portfreigaben/(\d+)(/bewilligen|/ablehnen)?$').firstMatch(p);
+    if (m == null) return _nein(404, 'Nicht gefunden: $methode $p');
+    final z = pf.where((x) => '${x['id']}' == m.group(1)).firstOrNull;
+    if (z == null) return _nein(404, 'Portweiterleitung nicht gefunden');
+    final offen = z['status'] == 'beantragt' || z['status'] == 'fehler';
+    if (m.group(2) == null && methode == 'DELETE') {
+      pf.remove(z);
+      return _ok;
+    }
+    if (m.group(2) == '/bewilligen' && methode == 'POST') {
+      if (!offen) return _nein(409, 'Status «${z['status']}» — Häuser nur vor dem Einrichten änderbar');
+      final h = haeuser();
+      if (z['umfang'] == 'gbt' && h.isEmpty) return _nein(400, 'Mindestens ein Haus wählen, aus dem zugegriffen werden darf');
+      z
+        ..['quell_haeuser'] = h
+        ..['quell_text'] = _hausText(h, pfHaeuser.length);
+      return _pfEinrichten(z);
+    }
+    if (m.group(2) == '/ablehnen' && methode == 'POST') {
+      final grund = '${k['grund'] ?? ''}'.trim();
+      if (grund.isEmpty || grund.length > 500) return _nein(400, 'Grund fehlt oder ist ungültig (höchstens 500 Zeichen)');
+      if (!offen) return _nein(409, 'Status «${z['status']}» — aktive bitte löschen');
+      z
+        ..['status'] = 'abgelehnt'
+        ..['ablehnung_grund'] = grund
+        ..['fehler'] = null;
+      return _ok;
+    }
+    return _nein(404, 'Nicht gefunden: $methode $p');
+  }
+
   /// null: geht mich nichts an. [darf]: die Person ist Technik oder Praesident.
   ApiAntwort? anfrage(String methode, String pfad, Map<dynamic, dynamic> k, {required bool darf}) {
     final uri = Uri.parse(pfad);
@@ -300,7 +431,13 @@ class TechnikAttrappe {
     final anschluss = p == '/api/isp/subscribers' || RegExp(r'^/api/isp/subscribers/\d+').hasMatch(p);
     final fixIp = p == '/api/isp/fixed-ips' || RegExp(r'^/api/isp/fixed-ips/\d+$').hasMatch(p);
     final listen = p == '/api/isp/wohnungen-options' || p == '/api/isp/unifi-options';
+    final portfreigabe = p == '/api/isp/portfreigaben' || RegExp(r'^/api/isp/portfreigaben/(\d+|abgleich)(/|$)').hasMatch(p);
+    // Die Liste aller Netzwerk-Antraege gibt es nur fuer die Technik und nur ohne «nur=meine»; alle andern
+    // bekommen vom Server ihre eigenen (kein 403) – das und das Anlegen (POST) gehoert nicht hierher
+    final netzListe = darf && p == '/api/isp/vlan-requests' && methode == 'GET' && uri.queryParameters['nur'] != 'meine';
     final meins = anschluss ||
+        portfreigabe ||
+        netzListe ||
         fixIp ||
         listen ||
         p == '/api/isp/erschliessung' ||
@@ -318,6 +455,8 @@ class TechnikAttrappe {
     if (p == '/api/isp/wohnungen-options') return (status: 200, json: {'wohnungen': wohnungen});
     if (p == '/api/isp/unifi-options') return (status: 200, json: unifi);
     if (anschluss) return _anschluss(methode, p, k);
+    if (portfreigabe) return _portfreigabe(methode, p, k);
+    if (netzListe) return (status: 200, json: {'vlan_requests': netzAntraege});
     if (fixIp) return _fixIp(methode, p, k);
     if (p == '/api/isp/erschliessung') {
       _erschlAbgleichen();

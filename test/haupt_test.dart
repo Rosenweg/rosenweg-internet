@@ -887,6 +887,9 @@ void main() {
 
   testWidgets('Geteiltes Telefon: dieselben Bereiche und Rechte wie am eigenen Geraet', (t) async {
     await zeigen(t, const Size(412, 3800), geteilt: true);
+    // Die geteilte Anmeldung kennt keinen Namen – die Begrüssung nimmt den vom Server
+    expect(find.text('Hallo, Erika.'), findsOneWidget);
+    expect(find.byType(FloatingActionButton), findsNothing);
     expect(find.text('VPN'), findsWidgets);
     expect(find.text('Mail'), findsWidgets);
     expect(find.textContaining('MAC ändern'), findsWidgets);

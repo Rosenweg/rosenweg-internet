@@ -1335,6 +1335,118 @@ class TechnikAttrappe {
     return _nein(404, 'Nicht gefunden: $methode $p');
   }
 
+  /// Access Points (Reiter «Access Points»), wie GET /api/accesspoints/ sie listet.
+  final accesspoints = <Map<String, dynamic>>[
+    {
+      'id': 1, 'name': 'Keller Haus 9', 'dns_name': 'ap-keller-haus-9.rosenweg.example', 'adresse': '10.9.0.41', 'reserviert': true, 'erstellt_am': '2026-11-02T09:00:00Z',
+      'erstellt_von': 'technik@beispiel.example', 'modus': 'siedlung', 'anschluss': 'eth0', 'status': 'aktiv', 'code_offen_bis': null, 'netze': <int>[],
+      'letzter_abgleich_am': '2026-12-23T19:00:00Z', 'letzte_ip': '10.9.0.41', 'abbild': 'testrouter-20261220-abc1234-x86', 'update_jetzt': false, 'update_modus': 'auto', 'vorkoster': true,
+    },
+    {
+      'id': 2, 'name': 'Ferienhaus', 'dns_name': null, 'adresse': null, 'reserviert': false, 'erstellt_am': '2026-12-01T09:00:00Z', 'erstellt_von': null, 'modus': 'tunnel', 'anschluss': null,
+      'status': 'aktiv', 'code_offen_bis': null, 'netze': [139, 140, 141], 'letzter_abgleich_am': '2026-12-23T18:30:00Z', 'letzte_ip': '203.0.113.7', 'abbild': null, 'update_jetzt': true,
+      'update_modus': 'halten', 'vorkoster': false,
+    },
+    {
+      'id': 3, 'name': 'Werkstatt', 'dns_name': null, 'adresse': null, 'reserviert': false, 'erstellt_am': '2026-12-23T08:00:00Z', 'erstellt_von': 'technik@beispiel.example', 'modus': 'tunnel',
+      'anschluss': null, 'status': 'wartet', 'code_offen_bis': '2026-12-24T08:00:00Z', 'netze': <int>[], 'letzter_abgleich_am': null, 'letzte_ip': null, 'abbild': null, 'update_jetzt': false,
+      'update_modus': 'auto', 'vorkoster': false,
+    },
+    {
+      'id': 4, 'name': 'Alt', 'dns_name': null, 'adresse': null, 'reserviert': false, 'erstellt_am': '2026-06-01T08:00:00Z', 'erstellt_von': null, 'modus': 'tunnel', 'anschluss': null,
+      'status': 'gesperrt', 'code_offen_bis': null, 'netze': <int>[], 'letzter_abgleich_am': '2026-10-01T08:00:00Z', 'letzte_ip': null, 'abbild': null, 'update_jetzt': false, 'update_modus': 'auto',
+      'vorkoster': false,
+    },
+  ];
+  var _naechsterAp = 10;
+
+  /// Stand der Abbilder: das neueste liegt beim Vorkoster, das vorige ist freigegeben.
+  Map<String, dynamic>? apAbbilder = {
+    'neuestes': 'testrouter-20261222-def5678-x86',
+    'laeufe': [
+      {'kennung': 'testrouter-20261222-def5678-x86', 'freigegeben_am': null, 'erste_meldung': '2026-12-23T03:10:00Z', 'letzte_meldung': '2026-12-23T19:00:00Z'},
+      {'kennung': 'testrouter-20261220-abc1234-x86', 'freigegeben_am': '2026-12-21T04:00:00Z', 'erste_meldung': '2026-12-20T03:10:00Z', 'letzte_meldung': '2026-12-22T03:00:00Z'},
+    ],
+    'stabil_h': 24,
+  };
+
+  /// Tests: der Tunnel laesst sich beim Sperren nicht entfernen (wg-control nicht erreichbar).
+  bool apTunnelBleibt = false;
+
+  /// Tests: der Server lehnt die Access Points ab (Rolle entzogen).
+  bool apVerboten = false;
+
+  /// Alle WLAN-Passwoerter (GET /api/wifi?alle=1), in der Reihenfolge von UniFi.
+  final wlanAlle = <Map<String, dynamic>>[
+    {'network': 'RW9-Clients', 'vlan': 99, 'password': 'Beispiel-Haus9-Passwort'},
+    {'network': 'RW13-Clients', 'vlan': 139, 'password': 'Beispiel-Haus13-Passwort'},
+    {'network': 'muster-privat', 'vlan': 1203, 'password': 'Beispiel-Privat-Passwort'},
+    {'network': null, 'vlan': null, 'password': 'Beispiel-Ohne-Netz'},
+  ];
+
+  /// Zahl der Abrufe aller WLAN-Passwoerter (der Server haelt jeden im Protokoll fest).
+  int wlanAlleAbrufe = 0;
+
+  /// Access Points: nur Gruppe Technik. Alle WLAN-Passwoerter: Technik oder Praesident ([darf]).
+  ApiAntwort? _apTechnik(String methode, Uri uri, Map<dynamic, dynamic> k, {required bool darf, required bool nurTechnik}) {
+    final p = uri.path;
+    if (p == '/api/wifi' && uri.queryParameters['alle'] == '1' && methode == 'GET') {
+      if (darf) wlanAlleAbrufe++;
+      return (status: 200, json: {
+        'ssid': 'Rosenweg',
+        'wlans': <Object>[],
+        'guest': {'ssid': 'Rosenweg-Guest', 'password': null, 'security': 'open'},
+        'allPpsks': darf ? wlanAlle : null,
+        'kann_alle_sehen': darf,
+      });
+    }
+    final m = RegExp(r'^/api/accesspoints(?:/(?:(\d+)(?:/(code|aktualisieren|sperren))?)?)?$').firstMatch(p);
+    if (m == null) return null;
+    if (!nurTechnik || apVerboten) return _nein(403, 'Nur für die Technik');
+    if (m.group(1) == null) {
+      if (methode == 'GET') return (status: 200, json: {'accesspoints': accesspoints, 'abbilder': apAbbilder});
+      if (methode != 'POST') return _nein(404, 'Nicht gefunden: $methode $p');
+      final name = '${k['name'] ?? ''}'.trim();
+      if (!RegExp(r'^[\wäöüÄÖÜ .()\-]{3,60}$').hasMatch(name)) return _nein(400, 'Name: 3 bis 60 Zeichen (Buchstaben, Ziffern, Leerzeichen, . _ - Klammern)');
+      if (k['modus'] != 'tunnel' && k['modus'] != 'siedlung') return _nein(400, 'Betriebsart muss «tunnel» oder «siedlung» sein');
+      if (k['modus'] == 'siedlung' && !RegExp(r'^[a-zA-Z0-9]{2,15}$').hasMatch('${k['anschluss'] ?? ''}')) return _nein(400, 'Für die Siedlung braucht es den Anschluss, z. B. «eth0»');
+      final zeile = <String, dynamic>{
+        'id': _naechsterAp++, 'name': name, 'dns_name': null, 'adresse': null, 'reserviert': false, 'erstellt_am': '2026-12-23T20:00:00Z', 'erstellt_von': 'technik@beispiel.example',
+        'modus': k['modus'], 'anschluss': k['modus'] == 'siedlung' ? k['anschluss'] : null, 'status': 'wartet', 'code_offen_bis': '2026-12-24T20:00:00Z', 'netze': <int>[],
+        'letzter_abgleich_am': null, 'letzte_ip': null, 'abbild': null, 'update_jetzt': false, 'update_modus': 'auto', 'vorkoster': false,
+      };
+      accesspoints.add(zeile);
+      return (status: 201, json: {'accesspoint': zeile, 'code': 'NEU1-CODE-2345', 'gueltig_bis': '2026-12-24T20:00:00Z'});
+    }
+    final a = accesspoints.where((a) => a['id'] == int.parse(m.group(1)!)).firstOrNull;
+    if (a == null) return _nein(404, 'Access Point nicht gefunden');
+    switch ('$methode ${m.group(2) ?? ''}') {
+      case 'POST code':
+        if (a['status'] == 'gesperrt') return _nein(409, 'Dieser Access Point ist gesperrt. Bitte einen neuen anlegen.');
+        a['code_offen_bis'] = '2026-12-24T20:00:00Z';
+        return (status: 200, json: {'accesspoint': a, 'code': 'WXYZ-CODE-6789', 'gueltig_bis': '2026-12-24T20:00:00Z'});
+      case 'PATCH ':
+        if (k['update_modus'] != null && k['update_modus'] != 'auto' && k['update_modus'] != 'halten') return _nein(400, 'update_modus: «auto» oder «halten»');
+        if (k['update_modus'] == null && k['vorkoster'] == null) return _nein(400, 'Nichts zu ändern');
+        if (k['update_modus'] != null) a['update_modus'] = k['update_modus'];
+        if (k['vorkoster'] != null) a['vorkoster'] = k['vorkoster'] == true;
+        return (status: 200, json: {'accesspoint': a});
+      case 'POST aktualisieren':
+        a['update_jetzt'] = true;
+        return (status: 200, json: {'accesspoint': a, 'hinweis': 'Das Gerät holt das Abbild beim nächsten Abgleich.'});
+      case 'POST sperren':
+        a['status'] = 'gesperrt';
+        a['code_offen_bis'] = null;
+        return (status: 200, json: {'accesspoint': a, 'tunnel_entfernt': !apTunnelBleibt, 'hinweis': 'Die WLAN-Passwörter, die das Gerät kannte, bleiben gültig, bis sie in UniFi geändert werden.'});
+      case 'DELETE ':
+        a['status'] = 'gesperrt';
+        if (apTunnelBleibt) return _nein(502, 'Gesperrt, aber der Tunnel konnte nicht entfernt werden. Bitte später erneut löschen.');
+        accesspoints.remove(a);
+        return (status: 200, json: {'ok': true});
+    }
+    return _nein(404, 'Nicht gefunden: $methode $p');
+  }
+
   /// Stand der App-Versionen (Reiter «App-Versionen»), wie GET /api/isp/apps-stand ihn weiterreicht.
   final appsStand = <String, dynamic>{
     'apps': [
@@ -1576,6 +1688,8 @@ class TechnikAttrappe {
     if (meldung != null) return meldung;
     final stand = _appsStandTechnik(methode, uri.path, darf: darf);
     if (stand != null) return stand;
+    final ap = _apTechnik(methode, uri, k, darf: darf, nurTechnik: nurTechnik ?? darf);
+    if (ap != null) return ap;
     final bericht = _berichteTechnik(methode, uri, k, nurTechnik: nurTechnik ?? darf);
     if (bericht != null) return bericht;
     // Routing: Bewohner bekommen auf denselben Pfaden ihre eigenen Eintraege (Bewohner-Attrappe)

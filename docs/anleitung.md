@@ -79,8 +79,10 @@ siehe Übersicht): Für eine einzelne feste Adresse brauchst du kein eigenes Net
 5. **Löschen:** Als Antragsteller baust du mit „Netz löschen“ das ganze Netz ab, auch für die
    Mitnutzer. Als Mitnutzer trägst du dich mit „Austragen“ nur selbst aus; das Netz bleibt.
 
-VXLAN und die Wahl des VRF gibt es vorerst nur auf isp.rosenweg4303.ch („Mein Zugang“); die App zeigt
-sie an.
+**VRF (für Fortgeschrittene):** Bei Netzen mit Router und DHCP legst du fest, welche deiner Netze
+sich gegenseitig sehen. Netze im selben VRF erreichen sich, Netze in verschiedenen VRFs nicht;
+„Eigenes VRF“ heisst: Das Netz ist für sich allein. Du wählst das VRF im Antrag oder später mit
+„VRF ändern“ (bei einem laufenden Netz sind die Verbindungen dabei kurz unterbrochen).
 
 **Portweiterleitungen:** Damit ist ein Gerät von aussen erreichbar, z. B. ein Netzwerkspeicher. Das
 Gerät braucht zuerst eine reservierte Adresse (Übersicht, „Mein Anschluss“, Adressblock) oder
@@ -110,6 +112,22 @@ betreibst (z. B. eine eigene UniFi-Konsole). Er bekommt ein eigenes IPv6-Netz (e
 4. Ist das Präfix aktiv, zeigt die Karte das /60, die 16 Netze daraus und was im Router
    einzutragen ist. Ein aktives Präfix gibt nur die Technik zurück.
 
+**Für Fortgeschrittene** (unten im Reiter „Netz“):
+
+- **Web-Routing:** Ein Name im Internet (z. B. cloud.beispiel.ch) führt zu einem Gerät in deinem
+  Netz (Reverse-Proxy) oder leitet auf eine andere Adresse weiter (Umleitung). Du trägst bei
+  deinem DNS-Anbieter einen CNAME auf den Namen ein, den die Seite nennt; „DNS prüfen“ zeigt, ob
+  er schon stimmt. Einen Reverse-Proxy gibt danach die Technik frei. „Im Internet erreichbar“
+  ist ausgeschaltet, bis du es bewusst einschaltest.
+- **VXLAN:** verbindet eigene Netze über den Usernetz-Router mit anderen Routern (Gegenstellen)
+  im Rosenweg-Netz, als lägen sie am selben Kabel. Eine Wohnung besitzt das VXLAN und kann andere
+  einladen. „Wartet auf dich“ zeigt, was du entscheiden musst: eine Gegenstelle in deinem
+  Adressblock, einen Änderungsantrag an dein VXLAN oder eine Übergabe des Besitzes. Als
+  Teilnehmerin setzt du deine Netze selbst; Änderungen an den Einstellungen gehen als Antrag an
+  die Besitzerin. Wichtig: Eine Gegenstelle darf das Netz nie zurück auf ein Rosenweg-VLAN legen
+  – sonst entsteht eine Schleife. Ein neues Netz direkt im VXLAN beantragst du unter
+  „Netz beantragen“, Art „Netz in einem VXLAN“.
+
 ## VPN
 
 Mit dem VPN bist du unterwegs im Netz deines Hauses. Du brauchst die WireGuard-App. Ein VPN-Konto
@@ -132,10 +150,21 @@ dann beim Server. Funktionsadressen wie info@ oder technik@ und jede weitere Mai
 drei hast, prüft zuerst die Technik: sie stehen in der Liste als „Wartet auf die Technik“.
 „Webmail“ öffnet das Postfach im Browser.
 
+- **Antrag zurücknehmen:** Solange ein Antrag auf die Technik wartet, kannst du ihn zurücknehmen.
+  Eine eingerichtete Mailbox löscht nur die Technik – bitte dort melden.
+- **Spam-Quarantäne:** Mails, die der Filter als Spam zurückhält. Die Seite fragt nach deiner
+  Mail-Adresse und schickt dir den Anmelde-Link per Mail.
+- **Eigene Mail-Domain (für Fortgeschrittene):** Du betreibst einen eigenen Mailserver. Unter
+  „Mail-Relays“ meldest du die Domain an und setzt ihren MX-Eintrag auf den Mailfilter von
+  Rosenweg; er filtert Spam und reicht die Mails an deinen Server weiter. „MX prüfen“ zeigt, ob
+  der Eintrag stimmt; danach gibt die Technik das Relay frei.
+
 ## Geteilte Telefone
 
-Nur lesend: Übersicht (Lage, Anschluss, Störung melden) und das Gast-WLAN. Kein Haus-Passwort
-(das WLAN setzt Rosenweg Gerät selbst), kein VPN, keine MAC-Änderung, keine Mailboxen.
+Auf einem geteilten Telefon meldet dich die Karte an. Danach gelten dieselben Bereiche und Rechte
+wie am eigenen Gerät (Übersicht, WLAN, Netz, VPN, Mail); nur „Abmelden“ fehlt, das macht Rosenweg
+Gerät. Ein VPN-Konto legst du besser am eigenen Gerät an: Sein Schlüssel liegt auf dem Gerät, auf
+dem du es anlegst.
 
 ## Aktualisieren
 

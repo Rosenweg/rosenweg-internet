@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rosenweg_basis/rosenweg_basis.dart';
 
 import '../daten.dart';
+import '../daten_vxlan.dart';
 import '../dienste.dart';
 import '../qr_bild.dart';
 import 'anschluss.dart';
@@ -88,6 +89,19 @@ class _NetzKarteState extends State<NetzKarte> {
     }
   }
 
+  Future<void> _vrf() async {
+    final a = widget.antrag;
+    final wahl = await showDialog<({int? vrf})>(context: context, builder: (_) => VrfDialog(api: widget.api, antrag: a));
+    if (wahl == null || !mounted || wahl.vrf == a.vrfId) return;
+    try {
+      final meldung = await widget.api.netzVrfSetzen(a.id, wahl.vrf);
+      if (mounted) zeigeMeldung(context, meldung == null ? 'Das VRF ist geändert.' : 'Gespeichert, aber der Router meldet: $meldung', fehler: meldung != null);
+    } catch (e) {
+      if (mounted) zeigeMeldung(context, fehlerText(e), fehler: true);
+    }
+    await widget.geaendert();
+  }
+
   void _einstellungen() {
     final e = widget.antrag.einstellungen ?? const <String, dynamic>{};
     final zeilen = <(String, Object?)>[
@@ -151,7 +165,12 @@ class _NetzKarteState extends State<NetzKarte> {
         if (a.ablehnungGrund != null) Text('Ablehnung: ${a.ablehnungGrund}', style: TextStyle(color: f.error)),
         if (a.mitnutzerEmails.isNotEmpty) Text('Mitnutzer: ${a.mitnutzerEmails.join(', ')}', style: t.bodySmall),
         if (a.vxlanText != null) Text('VXLAN: ${a.vxlanText}. Der Router macht hier kein Gateway und kein DHCP.', style: t.bodySmall),
-        if (a.subnet && !a.vxlan && a.status != 'rejected') Text('VRF: ${a.vrfName ?? 'eigenes (für sich allein)'}', style: t.bodySmall),
+        if (a.vrfZeigen)
+          Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
+            Text('VRF: ${a.vrfName ?? 'eigenes (für sich allein)'}', style: t.bodySmall),
+            if (a.vrfWaehlbar) TextButton(onPressed: _vrf, child: const Text('VRF ändern')),
+            if (a.status == 'deployed' && !a.routerNeu) Text('(wirkt, sobald dein Haus auf den neuen Router umgestellt ist)', style: t.bodySmall?.copyWith(color: f.onSurfaceVariant)),
+          ]),
         if (a.wlanSichtbar) ...[
           const Divider(),
           if (pw == null)
@@ -305,7 +324,16 @@ class _NetzAntragSeiteState extends State<NetzAntragSeite> {
   late final _zweck = TextEditingController(text: widget.alt?.zweck ?? '');
   late final _anzahl = TextEditingController(text: widget.alt?.geraete?.toString() ?? '');
   late final _mit = TextEditingController(text: widget.alt?.mitnutzerEmails.join(', ') ?? '');
-  late bool _subnet = widget.alt?.subnet ?? true;
+  late String _art = widget.alt == null || widget.alt!.subnet ? 'subnet' : 'vlan'; // 'subnet' | 'vlan' | 'vxlan' (nur neu)
+  bool get _subnet => _art == 'subnet';
+  List<Vrf> _vrfs = const [];
+  int? _vrf;
+  List<Vxlan> _vxlans = const [];
+  int? _vxlan;
+  String _schleife = '';
+  bool _schleifeOk = false;
+  final _innen = TextEditingController();
+  String? _innenFehler;
   late bool _wlan = widget.alt?.mitWlan ?? false;
   late bool _internet = widget.alt?.internet ?? true;
   late String _groesse = const ['/29', '/28', '/27', '/24'].contains(widget.alt?.groesse) ? widget.alt!.groesse! : '';
@@ -330,6 +358,7 @@ class _NetzAntragSeiteState extends State<NetzAntragSeite> {
     _name.dispose();
     _zweck.dispose();
     _anzahl.dispose();
+    _innen.dispose();
     _mit.dispose();
     super.dispose();
   }
@@ -345,14 +374,52 @@ class _NetzAntragSeiteState extends State<NetzAntragSeite> {
           _einheiten = o;
           _wohnung = o.firstOrNull?.wohnungId;
         });
+        await _wohnungGewaehlt();
       }
     } catch (e) {
       if (mounted) setState(() => _ladeFehler = e);
     }
   }
 
+  /// VRFs und VXLANs haengen an der Einheit: nach jeder Wahl neu holen.
+  Future<void> _wohnungGewaehlt() async {
+    final w = _wohnung;
+    if (w == null) return;
+    try {
+      final (vrfs, vx) = await (widget.api.vrfs(w), widget.api.vxlans(wohnung: w)).wait;
+      if (!mounted || _wohnung != w) return;
+      setState(() {
+        _vrfs = vrfs;
+        _vrf = null;
+        _vxlans = [for (final v in vx.vxlans) if (v.meineDabei.contains(w)) v];
+        _vxlan = _vxlans.firstOrNull?.id;
+        _schleife = vx.schleifeHinweis;
+        if (_vxlans.isEmpty && _art == 'vxlan') _art = 'subnet';
+      });
+    } catch (e) {
+      if (mounted) setState(() => _fehler = fehlerText(e));
+    }
+  }
+
+  Future<void> _neuesVrf() async {
+    final name = await showDialog<String>(context: context, builder: (_) => const VrfNameDialog());
+    if (name == null || !mounted) return;
+    try {
+      final v = await widget.api.vrfAnlegen(_wohnung!, name);
+      if (mounted) {
+        setState(() {
+          _vrfs = [..._vrfs, v];
+          _vrf = v.id;
+        });
+      }
+    } catch (e) {
+      if (mounted) zeigeMeldung(context, fehlerText(e), fehler: true);
+    }
+  }
+
   Future<void> _senden() async {
     final name = _name.text.trim(), zweck = _zweck.text.trim();
+    final neuAntrag = widget.alt == null;
     final falsch = <String>[];
     final mit = mitnutzerAusText(_mit.text, ungueltig: falsch);
     setState(() {
@@ -360,8 +427,10 @@ class _NetzAntragSeiteState extends State<NetzAntragSeite> {
       _zweckFehler = zweck.isEmpty ? 'Bitte kurz sagen, wofür das Netz gebraucht wird.' : (zweck.length > 2000 ? 'Höchstens 2000 Zeichen.' : null);
       _mitFehler = falsch.isEmpty ? null : 'Keine E-Mail-Adresse: ${falsch.join(', ')}';
       _fehler = null;
+      _innenFehler = _art == 'vxlan' && vxlanInnenWert(_innen.text) == null ? 'Leer für ungetaggt oder eine VLAN-Nummer von 1 bis 4094.' : null;
     });
-    if (_nameFehler != null || _zweckFehler != null || _mitFehler != null) return;
+    if (_nameFehler != null || _zweckFehler != null || _mitFehler != null || _innenFehler != null) return;
+    if (_art == 'vxlan' && !_schleifeOk) return setState(() => _fehler = 'Bitte den Hinweis zur Schleife bestätigen.');
     final felder = <String, dynamic>{
       'gewuenschter_name': name.isEmpty ? null : name,
       'zweck': zweck,
@@ -371,6 +440,8 @@ class _NetzAntragSeiteState extends State<NetzAntragSeite> {
       'kind': _subnet ? 'subnet' : 'vlan',
       'with_wlan': _wlan,
       'mitnutzer_emails': mit,
+      if (neuAntrag && _subnet && _vrf != null) 'vrf_id': _vrf,
+      if (_art == 'vxlan') ...{'art': 'vxlan', 'vxlan_id': _vxlan, 'vxlan_innen': vxlanInnenWert(_innen.text), 'schleife_bestaetigt': true},
     };
     setState(() => _arbeitet = true);
     try {
@@ -416,29 +487,99 @@ class _NetzAntragSeiteState extends State<NetzAntragSeite> {
                           isExpanded: true,
                           decoration: const InputDecoration(labelText: 'Gehört zu', border: rahmen),
                           items: [for (final x in e) DropdownMenuItem(value: x.wohnungId, child: Text(x.name, overflow: TextOverflow.ellipsis))],
-                          onChanged: _arbeitet ? null : (v) => setState(() => _wohnung = v),
+                          onChanged: _arbeitet
+                              ? null
+                              : (v) {
+                                  setState(() => _wohnung = v);
+                                  _wohnungGewaehlt();
+                                },
                         ),
                         const SizedBox(height: 12),
                       ],
                       Text('Art', style: Theme.of(context).textTheme.titleSmall),
-                      RadioGroup<bool>(
-                        groupValue: _subnet,
-                        onChanged: (v) => setState(() => _subnet = v ?? true),
-                        child: const Column(children: [
-                          RadioListTile<bool>(
+                      RadioGroup<String>(
+                        groupValue: _art,
+                        onChanged: (v) => setState(() => _art = v ?? 'subnet'),
+                        child: Column(children: [
+                          const RadioListTile<String>(
                             contentPadding: EdgeInsets.zero,
-                            value: true,
+                            value: 'subnet',
                             title: Text('Netz mit Router und DHCP'),
                             subtitle: Text('Rosenweg betreibt Router und Adressvergabe. Du steckst nur Geräte ein.'),
                           ),
-                          RadioListTile<bool>(
+                          const RadioListTile<String>(
                             contentPadding: EdgeInsets.zero,
-                            value: false,
+                            value: 'vlan',
                             title: Text('Nur VLAN'),
                             subtitle: Text('Du bekommst nur das abgetrennte Netz. Router und Adressvergabe machst du selbst.'),
                           ),
+                          if (neu && _vxlans.isNotEmpty)
+                            const RadioListTile<String>(
+                              contentPadding: EdgeInsets.zero,
+                              value: 'vxlan',
+                              title: Text('Netz in einem VXLAN (für Fortgeschrittene)'),
+                              subtitle: Text('Das Netz wird über ein VXLAN mit anderen Standorten verbunden. Der Router macht hier kein Gateway und kein DHCP.'),
+                            ),
                         ]),
                       ),
+                      if (neu && _subnet) ...[
+                        const SizedBox(height: 8),
+                        DropdownButtonFormField<int>(
+                          key: ValueKey('vrf-$_vrf-${_vrfs.length}'),
+                          initialValue: _vrf ?? 0,
+                          isExpanded: true,
+                          decoration: const InputDecoration(
+                            labelText: 'VRF (welche Netze sich sehen)',
+                            helperText: 'Netze im selben VRF erreichen sich gegenseitig, Netze in verschiedenen VRFs nicht. „Eigenes“ = dieses Netz ist für sich allein.',
+                            helperMaxLines: 3,
+                            border: rahmen,
+                          ),
+                          items: [
+                            const DropdownMenuItem(value: 0, child: Text('Eigenes VRF (für sich allein)')),
+                            for (final v in _vrfs) DropdownMenuItem(value: v.id, child: Text('${v.name} · ${v.netze} ${v.netze == 1 ? 'Netz' : 'Netze'}', overflow: TextOverflow.ellipsis)),
+                            const DropdownMenuItem(value: -1, child: Text('Neues VRF anlegen …')),
+                          ],
+                          onChanged: _arbeitet
+                              ? null
+                              : (v) {
+                                  if (v == -1) {
+                                    setState(() {}); // Auswahl zuruecksetzen, bis das neue VRF da ist
+                                    _neuesVrf();
+                                  } else {
+                                    setState(() => _vrf = v == 0 ? null : v);
+                                  }
+                                },
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                      if (_art == 'vxlan') ...[
+                        const SizedBox(height: 8),
+                        DropdownButtonFormField<int>(
+                          initialValue: _vxlan,
+                          isExpanded: true,
+                          decoration: const InputDecoration(labelText: 'VXLAN', border: rahmen),
+                          items: [for (final v in _vxlans) DropdownMenuItem(value: v.id, child: Text('${v.titel} (VNI ${v.vni})', overflow: TextOverflow.ellipsis))],
+                          onChanged: _arbeitet ? null : (v) => setState(() => _vxlan = v),
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: _innen,
+                          keyboardType: TextInputType.number,
+                          decoration: InputDecoration(
+                            labelText: 'Lage im VXLAN (innere VLAN-Nummer)',
+                            helperText: 'Leer = ungetaggt. Sonst 1–4094; jede Lage gibt es im VXLAN nur einmal.',
+                            errorText: _innenFehler,
+                            border: rahmen,
+                          ),
+                        ),
+                        CheckboxListTile(
+                          contentPadding: EdgeInsets.zero,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          value: _schleifeOk,
+                          onChanged: _arbeitet ? null : (v) => setState(() => _schleifeOk = v ?? false),
+                          title: Text('$_schleife Ich habe das geprüft.'.trim()),
+                        ),
+                      ],
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
                         title: const Text('Eigenes WLAN-Passwort für dieses Netz'),
@@ -513,4 +654,141 @@ class _NetzAntragSeiteState extends State<NetzAntragSeite> {
                 ),
     );
   }
+}
+
+/// VRF eines Netzes waehlen: eigenes (fuer sich allein), ein vorhandenes oder ein neues.
+/// Ergebnis: Record mit der Nummer (null = eigenes); kein Ergebnis bei Abbruch.
+class VrfDialog extends StatefulWidget {
+  const VrfDialog({super.key, required this.api, required this.antrag});
+  final IspApi api;
+  final NetzAntrag antrag;
+
+  @override
+  State<VrfDialog> createState() => _VrfDialogState();
+}
+
+class _VrfDialogState extends State<VrfDialog> {
+  List<Vrf>? _vrfs;
+  late int? _wahl = widget.antrag.vrfId;
+  String? _fehler;
+  bool _arbeitet = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _laden();
+  }
+
+  Future<void> _laden() async {
+    try {
+      final v = await widget.api.vrfs(widget.antrag.wohnungId!);
+      if (mounted) setState(() => _vrfs = v);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _vrfs = const [];
+          _fehler = fehlerText(e);
+        });
+      }
+    }
+  }
+
+  Future<void> _neu() async {
+    final name = await showDialog<String>(context: context, builder: (_) => const VrfNameDialog());
+    if (name == null || !mounted) return;
+    setState(() => _arbeitet = true);
+    try {
+      final v = await widget.api.vrfAnlegen(widget.antrag.wohnungId!, name);
+      if (mounted) {
+        setState(() {
+          _vrfs = [...?_vrfs, v];
+          _wahl = v.id;
+          _fehler = null;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _fehler = fehlerText(e));
+    }
+    if (mounted) setState(() => _arbeitet = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final f = Theme.of(context).colorScheme;
+    final v = _vrfs;
+    return AlertDialog(
+      title: Text('VRF für „${widget.antrag.titel}“'),
+      content: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Netze im selben VRF erreichen sich gegenseitig, Netze in verschiedenen VRFs nicht. „Eigenes“ = dieses Netz ist für sich allein.'),
+          if (widget.antrag.status == 'deployed')
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text('Beim Wechsel sind bestehende Verbindungen des Netzes kurz unterbrochen.', style: TextStyle(color: f.error)),
+            ),
+          const SizedBox(height: 8),
+          if (v == null)
+            const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()))
+          else
+            RadioGroup<int>(
+              groupValue: _wahl ?? 0,
+              onChanged: (x) => setState(() => _wahl = x == 0 ? null : x),
+              child: Column(children: [
+                const RadioListTile<int>(contentPadding: EdgeInsets.zero, value: 0, title: Text('Eigenes VRF (für sich allein)')),
+                for (final x in v)
+                  RadioListTile<int>(contentPadding: EdgeInsets.zero, value: x.id, title: Text(x.name), subtitle: Text('${x.netze} ${x.netze == 1 ? 'Netz' : 'Netze'}')),
+              ]),
+            ),
+          TextButton.icon(onPressed: _arbeitet || v == null ? null : _neu, icon: const Icon(Icons.add), label: const Text('Neues VRF anlegen')),
+          if (_fehler != null) Text(_fehler!, style: TextStyle(color: f.error)),
+        ]),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Abbrechen')),
+        FilledButton(onPressed: v == null || _arbeitet ? null : () => Navigator.pop(context, (vrf: _wahl)), child: const Text('Speichern')),
+      ],
+    );
+  }
+}
+
+/// Fragt den Namen eines neuen VRF ab (Regel des Servers).
+class VrfNameDialog extends StatefulWidget {
+  const VrfNameDialog({super.key});
+
+  @override
+  State<VrfNameDialog> createState() => _VrfNameDialogState();
+}
+
+class _VrfNameDialogState extends State<VrfNameDialog> {
+  final _c = TextEditingController();
+  String? _fehler;
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: const Text('Neues VRF'),
+        content: TextField(
+          controller: _c,
+          autofocus: true,
+          maxLength: 32,
+          decoration: InputDecoration(labelText: 'Name des VRF', hintText: 'z. B. Heimnetz oder IoT', errorText: _fehler, errorMaxLines: 2, border: const OutlineInputBorder()),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Abbrechen')),
+          FilledButton(
+            onPressed: () {
+              final n = _c.text.trim();
+              final f = fachNameFehler(n);
+              if (f != null) return setState(() => _fehler = f);
+              Navigator.pop(context, n);
+            },
+            child: const Text('Anlegen'),
+          ),
+        ],
+      );
 }

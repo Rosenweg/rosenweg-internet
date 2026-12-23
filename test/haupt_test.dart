@@ -527,6 +527,181 @@ void main() {
     expect(find.text('Wartet auf die Technik'), findsOneWidget);
   });
 
+  testWidgets('Mail: offenen Antrag zuruecknehmen; aktive Mailbox hat kein Loeschen; Spam-Quarantaene oeffnet die Seite', (t) async {
+    final a = await zeigen(t, const Size(412, 2600));
+    await t.tap(find.text('Mail').last);
+    await t.pumpAndSettle();
+    expect(find.text('Antrag zurücknehmen'), findsNothing); // erika@ ist aktiv
+    expect(find.textContaining('Löschen kann sie nur die Technik'), findsOneWidget);
+    await t.tap(find.text('Spam-Quarantäne öffnen'));
+    await t.pumpAndSettle();
+    expect(geoeffnet.single.toString(), 'https://quarantine.rosenweg9.ch/quarantine');
+    // Funktionsadresse beantragen -> wartet auf die Technik -> zuruecknehmen
+    await t.tap(find.text('Mailbox beantragen'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).first, 'info');
+    await t.tap(find.text('Beantragen'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Antrag zurücknehmen'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Zurücknehmen'));
+    await t.pumpAndSettle();
+    expect(a.anfragen.any((r) => r.methode == 'DELETE' && RegExp(r'^/api/isp/mailbox-requests/\d+$').hasMatch(r.pfad)), isTrue);
+    expect(find.text('info@beispiel.example'), findsNothing);
+  });
+
+  testWidgets('VRF: wechseln am laufenden Netz warnt und schickt allein vrf_id; neues VRF im Antrag', (t) async {
+    final a = await zeigen(t, const Size(412, 5600));
+    await t.tap(find.text('Netz').last);
+    await t.pumpAndSettle();
+    expect(find.text('VRF: eigenes (für sich allein)'), findsNWidgets(2)); // Werkstatt und Smart-Home
+    await t.tap(find.text('VRF ändern').first);
+    await t.pumpAndSettle();
+    expect(find.text('VRF für „Werkstatt“'), findsOneWidget);
+    expect(find.textContaining('kurz unterbrochen'), findsOneWidget);
+    await t.tap(find.text('Heimnetz'));
+    await t.tap(find.text('Speichern'));
+    await t.pumpAndSettle();
+    final put = a.anfragen.lastWhere((r) => r.methode == 'PUT');
+    expect(put.pfad, '/api/isp/vlan-requests/7');
+    expect(put.koerper, {'vrf_id': 2});
+    expect(find.text('VRF: Heimnetz'), findsOneWidget);
+
+    await t.tap(find.text('Netz beantragen'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Eigenes VRF (für sich allein)'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Neues VRF anlegen …').last);
+    await t.pumpAndSettle();
+    await t.enterText(find.widgetWithText(TextField, 'Name des VRF'), 'Büro');
+    await t.tap(find.text('Anlegen'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('ohne Umlaute'), findsOneWidget);
+    await t.enterText(find.widgetWithText(TextField, 'Name des VRF'), 'IoT');
+    await t.tap(find.text('Anlegen'));
+    await t.pumpAndSettle();
+    expect(a.anfragen.lastWhere((r) => r.methode == 'POST').koerper, {'wohnung_id': 3, 'name': 'IoT'});
+    await t.enterText(find.widgetWithText(TextField, 'Zweck'), 'Sensoren');
+    await t.tap(find.text('Antrag stellen'));
+    await t.pumpAndSettle();
+    final post = a.anfragen.lastWhere((r) => r.methode == 'POST' && r.pfad == '/api/isp/vlan-requests');
+    expect((post.koerper as Map)['vrf_id'], 3);
+    expect((post.koerper as Map)['kind'], 'subnet');
+    expect(find.text('VRF: IoT'), findsOneWidget);
+  });
+
+  testWidgets('Netz im VXLAN beantragen: nur mit bestaetigtem Schleifen-Hinweis, Lage innen geprueft; kein Fachwort GBT', (t) async {
+    final a = await zeigen(t, const Size(412, 5600));
+    await t.tap(find.text('Netz').last);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Netz beantragen'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Netz in einem VXLAN (für Fortgeschrittene)'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('GBT'), findsNothing);
+    expect(find.textContaining('Schleife durch das Rosenweg-Netz'), findsOneWidget);
+    await t.enterText(find.widgetWithText(TextField, 'Zweck'), 'Verbindung zum Hobbyraum');
+    await t.enterText(find.widgetWithText(TextField, 'Lage im VXLAN (innere VLAN-Nummer)'), '5000');
+    await t.tap(find.text('Antrag stellen'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('von 1 bis 4094'), findsOneWidget);
+    await t.enterText(find.widgetWithText(TextField, 'Lage im VXLAN (innere VLAN-Nummer)'), '30');
+    await t.tap(find.text('Antrag stellen'));
+    await t.pumpAndSettle();
+    expect(find.text('Bitte den Hinweis zur Schleife bestätigen.'), findsOneWidget);
+    expect(a.anfragen.any((r) => r.methode == 'POST'), isFalse);
+    await t.tap(find.textContaining('Ich habe das geprüft.'));
+    await t.tap(find.text('Antrag stellen'));
+    await t.pumpAndSettle();
+    final k = a.anfragen.lastWhere((r) => r.methode == 'POST').koerper as Map;
+    expect([k['art'], k['kind'], k['vxlan_id'], k['vxlan_innen'], k['schleife_bestaetigt'], k.containsKey('vrf_id')], ['vxlan', 'vlan', 5, '30', true, false]);
+    expect(find.textContaining('VXLAN: Juro (VNI 1000), innen Tag 30'), findsOneWidget);
+  });
+
+  testWidgets('VXLAN: Liste mit Rollen, Zustimmungen, Einladung annehmen, Aenderungsantrag bewilligen, einladen', (t) async {
+    final a = await zeigen(t, const Size(412, 6400));
+    await t.tap(find.text('Netz').last);
+    await t.pumpAndSettle();
+    await t.tap(find.text('VXLAN'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('GBT'), findsNothing);
+    expect(find.text('Juro'), findsOneWidget);
+    expect(find.textContaining('VNI 1000 · Besitzerin RW9-3.OG'), findsOneWidget);
+    expect(find.text('wartet auf die Wohnung dieses Adressblocks'), findsOneWidget);
+    expect(find.text('Löschen'), findsOneWidget); // nur am eigenen VXLAN
+    expect(find.text('Bearbeiten'), findsOneWidget); // Atelier-Link: Einladung noch offen
+
+    // Wartet auf dich: Gegenstelle im eigenen Block, Aenderungsantrag an mein VXLAN
+    expect(find.text('Wartet auf dich'), findsOneWidget);
+    await t.tap(find.text('Zustimmen'));
+    await t.pumpAndSettle();
+    final zu = a.anfragen.lastWhere((r) => r.methode == 'POST');
+    expect(zu.pfad, '/api/isp/vxlans/9/gegenstellen/entscheid');
+    expect(zu.koerper, {'adresse': '100.64.99.33', 'entscheid': 'ja'});
+    expect(find.text('Zustimmung zurückziehen'), findsOneWidget);
+    await t.tap(find.text('Bewilligen').first);
+    await t.pumpAndSettle();
+    final bew = a.anfragen.lastWhere((r) => r.methode == 'POST');
+    expect(bew.pfad, '/api/isp/vxlans/5/aenderungen/31');
+    expect(bew.koerper, {'entscheid': 'ja'});
+    expect(find.textContaining('MTU 1400'), findsOneWidget);
+    expect(find.text('Bewilligen'), findsNothing);
+
+    await t.tap(find.text('Einladung für RW9-3.OG annehmen'));
+    await t.pumpAndSettle();
+    expect(a.anfragen.lastWhere((r) => r.methode == 'POST').koerper, {'wohnung_id': 3});
+    expect(find.text('Bearbeiten'), findsNWidgets(2));
+    expect(find.text('RW9-3.OG austreten'), findsOneWidget);
+
+    await t.tap(find.text('Wohnung einladen'));
+    await t.pumpAndSettle();
+    await t.enterText(find.widgetWithText(TextField, 'Bezeichnung der Wohnung'), '9.EG.9');
+    await t.tap(find.text('Einladen'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Wohnung nicht gefunden'), findsOneWidget); // Meldung des Servers
+  });
+
+  testWidgets('VXLAN anlegen: Vorgaben vom Server, Pruefung wie der Server, Netz mit Lage innen', (t) async {
+    final a = await zeigen(t, const Size(412, 6400));
+    await t.tap(find.text('Netz').last);
+    await t.pumpAndSettle();
+    await t.tap(find.text('VXLAN'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('VXLAN anlegen'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('GBT'), findsNothing);
+    await t.tap(find.textContaining('Werkstatt · VLAN 907'));
+    await t.pumpAndSettle();
+    await t.enterText(find.widgetWithText(TextField, 'Adresse 1'), '192.168.1.1');
+    await t.tap(find.widgetWithText(FilledButton, 'VXLAN anlegen'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('aus dem Rosenweg-Netz (100.64.x.x)'), findsOneWidget);
+    expect(find.textContaining('kein öffentlicher WireGuard-Schlüssel'), findsOneWidget);
+    await t.enterText(find.widgetWithText(TextField, 'Adresse 1'), '100.64.139.101');
+    await t.enterText(find.widgetWithText(TextField, 'Öffentlicher WireGuard-Schlüssel der Gegenstelle'), 'Qm1hZ2ljLWV4YW1wbGUta2V5LW5vdC1yZWFsLTAwMDA=');
+    await t.tap(find.widgetWithText(FilledButton, 'VXLAN anlegen'));
+    await t.pumpAndSettle();
+    expect(find.text('Bitte den Hinweis zur Schleife bestätigen.'), findsOneWidget);
+    expect(a.anfragen.any((r) => r.methode == 'POST'), isFalse);
+    await t.tap(find.textContaining('Ich habe das geprüft.'));
+    await t.tap(find.widgetWithText(FilledButton, 'VXLAN anlegen'));
+    await t.pumpAndSettle();
+    final post = a.anfragen.lastWhere((r) => r.methode == 'POST');
+    expect(post.pfad, '/api/isp/vxlans');
+    expect(post.koerper, {
+      'wohnung_id': 3, 'vni': 1002, 'port': 51821, 'mtu': 1370, 'unterlage': 'wireguard', 'lernen': false, 'quelle': '100.64.99.30',
+      'gegenstellen': [
+        {'adresse': '100.64.139.101', 'schluessel': 'Qm1hZ2ljLWV4YW1wbGUta2V5LW5vdC1yZWFsLTAwMDA='},
+      ],
+      'schleife_bestaetigt': true,
+      'netze': [
+        {'antrag_id': 7, 'innen': 907},
+      ],
+    });
+    expect(find.text('VXLAN 1002'), findsOneWidget);
+    expect(find.textContaining('Werkstatt · innen Tag 907'), findsOneWidget);
+  });
+
   testWidgets('Geteiltes Telefon: dieselben Bereiche und Rechte wie am eigenen Geraet', (t) async {
     await zeigen(t, const Size(412, 3200), geteilt: true);
     expect(find.text('VPN'), findsWidgets);

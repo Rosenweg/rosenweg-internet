@@ -3,6 +3,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:rosenweg_basis/rosenweg_basis.dart';
 
+import 'attrappe_vxlan.dart';
+import 'attrappe_web.dart';
 import 'dienste.dart';
 import 'speedtest.dart';
 import 'wireguard.dart';
@@ -50,6 +52,9 @@ class Attrappe implements Transport {
     },
   ];
 
+  final _web = WebAttrappe();
+  final _vx = VxAttrappe();
+
   var _naechsterV6 = 52;
 
   /// IPv6-/60 fuer eigene Router (ipv6-client): ein aktives fuer den Router am Anschluss.
@@ -82,7 +87,7 @@ class Attrappe implements Transport {
       'id': 7, 'status': 'deployed', 'gewuenschter_name': 'Werkstatt', 'zweck': 'Maschinen und Messgeräte in der Werkstatt', 'kind': 'subnet', 'art': 'vlan',
       'vlan_id': 907, 'subnet_v4': '192.168.99.48/28', 'is_owner': true, 'is_mitnutzer': false, 'mitnutzer_emails': ['max@beispiel.example'],
       'with_wlan': true, 'wlan_password': 'Beispiel-Werkstatt-77', 'unifi_network_id': 'netz-7', 'wohnung_id': 3, 'wohnung_bezeichnung': 'RW9-3.OG',
-      'gewuenschte_groesse': '/28', 'geraete_anzahl': 8, 'internet_zugriff': true, 'vrf_name': null,
+      'gewuenschte_groesse': '/28', 'geraete_anzahl': 8, 'internet_zugriff': true, 'vrf_name': null, 'vrf_id': null, 'router_art': 'routeros',
       'einstellungen': {
         'dhcp_von': '192.168.99.50', 'dhcp_bis': '192.168.99.62', 'subnet': '192.168.99.48/28', 'maske': '255.255.255.240',
         'gateway': '192.168.99.49', 'dns': ['192.168.99.49'], 'vlan': 907, 'ipv6_praefix': null, 'ipv6_gateway': null,
@@ -130,6 +135,14 @@ class Attrappe implements Transport {
       if (!eigen && v['is_mitnutzer'] != true) return (status: 403, json: {'error': 'Nur Antragsteller oder Mitnutzer'});
       _netze.remove(v);
       return (status: 200, json: eigen ? {'ok': true} : {'ok': true, 'ausgetragen': true});
+    }
+    if (methode == 'PUT' && k.length == 1 && k.containsKey('vrf_id')) {
+      // Sonderfall des Servers: allein das VRF waehlt der Antragsteller auch nach der Genehmigung.
+      if (!eigen) return (status: 403, json: {'error': 'VRF wählt nur der Antragsteller'});
+      if (k['vrf_id'] != null && _vx.vrfName(k['vrf_id']) == null) return (status: 400, json: {'error': 'VRF nicht gefunden'});
+      v['vrf_id'] = k['vrf_id'];
+      v['vrf_name'] = _vx.vrfName(k['vrf_id']);
+      return (status: 200, json: {...v, if (v['status'] == 'deployed') 'provisioning': {'ok': true}});
     }
     if (methode == 'PUT') {
       if (!eigen) return (status: 403, json: {'error': 'Nur der Antragsteller kann ändern'});
@@ -257,6 +270,8 @@ class Attrappe implements Transport {
     final z = erzwungen.remove('$methode $pfad');
     if (z != null) return z;
     final k = koerper is Map ? koerper : const {};
+    final fach = ohneWohnung ? null : (_web.anfrage(methode, pfad, k) ?? _vx.fremdEntscheid(methode, pfad, k) ?? _vx.anfrage(methode, pfad, k, netze: _netze));
+    if (fach != null) return fach;
     switch ('$methode $pfad') {
       case 'GET /api/auth/me':
         return (status: 200, json: {'user': _ich});
@@ -358,11 +373,22 @@ class Attrappe implements Transport {
         if (k['wohnung_id'] != 3) return (status: 403, json: {'error': 'Diese Einheit gehört nicht zu dir'});
         final f = _netzFehler(k, neu: true);
         if (f != null) return (status: 400, json: {'error': f});
+        final vx = k['art'] == 'vxlan' ? _vx.vxlans.where((v) => v['id'] == k['vxlan_id']).firstOrNull : null;
+        if (k['art'] == 'vxlan') {
+          if (vx == null) return (status: 400, json: {'error': 'VXLAN nicht gefunden'});
+          if (k['schleife_bestaetigt'] != true) return (status: 400, json: {'error': 'Bitte den Schleifen-Hinweis bestätigen'});
+          if ((vx['netze'] as List).any((n) => '${n['innen']}' == '${k['vxlan_innen']}')) return (status: 400, json: {'error': 'Innere VLAN-ID ${k['vxlan_innen']} ist im VXLAN schon vergeben'});
+        } else if (k['vxlan_id'] != null || k['vxlan_innen'] != null) {
+          return (status: 400, json: {'error': 'vxlan_id/vxlan_innen nur mit art=vxlan'});
+        }
+        if (k['vrf_id'] != null && _vx.vrfName(k['vrf_id']) == null) return (status: 400, json: {'error': 'VRF nicht gefunden'});
         _netze.insert(0, {
           'id': _naechstesNetz++, 'status': 'pending', 'art': 'vlan', 'vlan_id': null, 'subnet_v4': null, 'is_owner': true, 'is_mitnutzer': false,
           'wlan_password': null, 'unifi_network_id': null, 'wohnung_bezeichnung': 'RW9-3.OG', 'mitnutzer_emails': <String>[],
           for (final n in _netzFelder) if (k.containsKey(n)) n: k[n],
           'wohnung_id': 3,
+          if (vx != null) ...{'art': 'vxlan', 'kind': 'vlan', 'vxlan_id': vx['id'], 'vxlan_innen': k['vxlan_innen'], 'vxlan_name': vx['name'], 'vxlan_vni': vx['vni']},
+          if (vx == null && k['vrf_id'] != null) ...{'vrf_id': k['vrf_id'], 'vrf_name': _vx.vrfName(k['vrf_id'])},
         });
         return (status: 200, json: _netze.first);
       case 'GET /api/wifi':
@@ -491,6 +517,14 @@ class Attrappe implements Transport {
     final m = RegExp(r'^(PUT|DELETE|POST) /api/isp/(vpn-accounts|mailbox-requests)/(\d+)(/[a-z-]+)?$').firstMatch('$methode $pfad');
     if (m != null) {
       final id = int.parse(m.group(3)!);
+      if (m.group(2) == 'mailbox-requests' && methode == 'DELETE' && m.group(4) == null) {
+        // Wie der Server: der Besitzer nimmt nur offene Antraege zurueck.
+        final x = _mail.where((x) => x['id'] == id).firstOrNull;
+        if (x == null) return (status: 404, json: {'error': 'Nicht gefunden'});
+        if (x['status'] != 'pending') return (status: 403, json: {'error': 'Nur Admin (alle) bzw. Owner (nur pending)'});
+        _mail.remove(x);
+        return (status: 200, json: {'ok': true});
+      }
       if (m.group(2) == 'vpn-accounts') {
         if (methode == 'DELETE') {
           _vpn.removeWhere((v) => v['id'] == id);

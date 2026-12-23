@@ -10,6 +10,7 @@ import '../daten_technik_ports.dart';
 import '../daten_technik_v6.dart';
 import '../dienste.dart';
 import 'technik_anschluss.dart';
+import 'technik_mail.dart';
 import 'technik_netze.dart';
 import 'technik_ports.dart';
 import 'technik_router.dart';
@@ -107,6 +108,10 @@ class _TechnikSeiteState extends State<TechnikSeite> {
         ReiterSeite(
           reiter: const ReiterEintrag(id: 'vpn', titel: 'VPN-Konten', symbol: Icons.vpn_key_outlined),
           seite: (_) => TkVpnSeite(api: widget.api, dienste: widget.dienste, fehlerAnzeige: (f, nochmals) => TkFehler(fehler: f, nochmals: nochmals)),
+        ),
+        ReiterSeite(
+          reiter: const ReiterEintrag(id: 'mail', titel: 'Mailserver/PMG', symbol: Icons.mark_email_read_outlined),
+          seite: (_) => TkMailSeite(api: widget.api, dienste: widget.dienste, fehlerAnzeige: (f, nochmals) => TkFehler(fehler: f, nochmals: nochmals)),
         ),
       ]);
 }

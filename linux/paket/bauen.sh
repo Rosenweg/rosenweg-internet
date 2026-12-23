@@ -123,7 +123,7 @@ install -d -m 0755 "$DOC"
 {
     echo "Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/"
     echo "Upstream-Name: Rosenweg ISP"
-    echo "Source: https://github.com/Rosenweg/rosenweg-internet"
+    echo "Source: https://github.com/Rosenweg/rosenweg-isp"
     echo
     echo "Files: *"
     echo "Copyright: Rosenweg 4303"
@@ -194,7 +194,7 @@ Depends: $DEPENDS
 Recommends: $RECOMMENDS
 Section: utils
 Priority: optional
-Homepage: https://github.com/Rosenweg/rosenweg-internet
+Homepage: https://github.com/Rosenweg/rosenweg-isp
 Description: Rosenweg ISP
  WLAN, VPN, Anschluss und Störungen im Rosenweg-Netz.
  Mit dem Rosenweg-Konto anmelden (an den Stationen still mit der

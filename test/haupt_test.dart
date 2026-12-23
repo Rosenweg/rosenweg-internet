@@ -41,10 +41,10 @@ void main() {
     return a;
   }
 
-  testWidgets('Handy: vier Reiter, Uebersicht mit Lage, Anschluss und Stoerung melden', (t) async {
+  testWidgets('Handy: fuenf Reiter, Uebersicht mit Lage, Anschluss und Stoerung melden', (t) async {
     await zeigen(t, const Size(412, 1600));
     expect(find.byType(NavigationBar), findsOneWidget);
-    for (final n in ['Übersicht', 'WLAN', 'VPN', 'Mail']) {
+    for (final n in ['Übersicht', 'WLAN', 'Netz', 'VPN', 'Mail']) {
       expect(find.text(n), findsWidgets);
     }
     expect(find.text('Lage in Rosenweg 9'), findsOneWidget);
@@ -184,6 +184,79 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
     expect((a.anfragen.lastWhere((r) => r.methode == 'PUT').koerper as Map)['an'], isFalse);
+  });
+
+  testWidgets('Portweiterleitung: Vorgabe nur Rosenweg-Netz, alle Haeuser; Liste zeigt Status und Wege', (t) async {
+    final a = await zeigen(t, const Size(412, 2400));
+    await t.tap(find.text('Netz').last);
+    await t.pumpAndSettle();
+    expect(find.text('Drucker für Haus 13'), findsOneWidget);
+    expect(find.text('Aktiv'), findsOneWidget);
+    expect(find.textContaining('nur im Rosenweg-Netz · aus Häuser 9, 13'), findsOneWidget);
+    expect(find.textContaining('GBT'), findsNothing); // das Fachwort kommt in der App nicht vor
+    await t.tap(find.text('Portweiterleitung beantragen'));
+    await t.pumpAndSettle();
+    expect(t.widget<SwitchListTile>(find.byType(SwitchListTile)).value, isFalse);
+    await t.tap(find.text('Beantragen'));
+    await t.pumpAndSettle();
+    expect(find.text('Eine Zahl von 1 bis 65535.'), findsOneWidget);
+    expect(a.anfragen.any((r) => r.methode == 'POST'), isFalse);
+    await t.enterText(find.widgetWithText(TextField, 'Port am Gerät'), '443');
+    await t.enterText(find.widgetWithText(TextField, 'Bezeichnung'), 'Drucker Web');
+    await t.tap(find.text('Beantragen'));
+    await t.pumpAndSettle();
+    final post = a.anfragen.lastWhere((r) => r.methode == 'POST');
+    expect(post.pfad, '/api/isp/portfreigaben/me');
+    expect(post.koerper, {
+      'subscriber_id': 1, 'ziel_ip': '100.64.99.31', 'ziel_port': '443', 'protokoll': 'tcp', 'umfang': 'gbt',
+      'quell_haeuser': [9, 11, 13, 0], 'ziel_ip6': null, 'bezeichnung': 'Drucker Web',
+    });
+    expect(find.text('Drucker Web'), findsOneWidget);
+    expect(find.text('Beantragt – wartet auf die Technik'), findsOneWidget);
+    expect(find.textContaining('sobald die Technik bewilligt'), findsOneWidget);
+  });
+
+  testWidgets('Portweiterleitung: aus dem Internet nur nach Warnung; ohne Haus nur im Internet erlaubt; Loeschen', (t) async {
+    final a = await zeigen(t, const Size(412, 2400));
+    await t.tap(find.text('Netz').last);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Portweiterleitung beantragen'));
+    await t.pumpAndSettle();
+    await t.enterText(find.widgetWithText(TextField, 'Port am Gerät'), '8443');
+    await t.enterText(find.widgetWithText(TextField, 'Bezeichnung'), 'Drucker aussen');
+    await t.tap(find.text('Keine'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Beantragen'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Mindestens ein Haus'), findsOneWidget); // nur Rosenweg-Netz braucht ein Haus
+    // Schalter: erst die Warnung, Abbrechen laesst ihn aus
+    await t.tap(find.byType(SwitchListTile));
+    await t.pumpAndSettle();
+    expect(find.text('Wirklich aus dem Internet erreichbar machen?'), findsOneWidget);
+    await t.tap(find.text('Abbrechen'));
+    await t.pumpAndSettle();
+    expect(t.widget<SwitchListTile>(find.byType(SwitchListTile)).value, isFalse);
+    await t.tap(find.byType(SwitchListTile));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Ja, aus dem Internet'));
+    await t.pumpAndSettle();
+    expect(t.widget<SwitchListTile>(find.byType(SwitchListTile)).value, isTrue);
+    expect(find.textContaining('Jeder auf der Welt'), findsOneWidget); // Warnung bleibt sichtbar
+    await t.tap(find.text('Beantragen'));
+    await t.pumpAndSettle();
+    final k = a.anfragen.lastWhere((r) => r.methode == 'POST').koerper as Map;
+    expect(k['umfang'], 'internet');
+    expect(k['quell_haeuser'], isEmpty);
+    expect(find.textContaining('aus dem Internet · aus keine Häuser'), findsOneWidget);
+    expect(find.text('public.rosenweg4303.ch:9002'), findsOneWidget);
+
+    await t.tap(find.byTooltip('Löschen (sofort zu)')); // die aktive
+    await t.pumpAndSettle();
+    expect(find.textContaining('wird sofort geschlossen'), findsOneWidget);
+    await t.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Löschen')));
+    await t.pumpAndSettle();
+    expect(a.anfragen.any((r) => r.methode == 'DELETE' && r.pfad == '/api/isp/portfreigaben/me/41'), isTrue);
+    expect(find.text('Drucker für Haus 13'), findsNothing);
   });
 
   testWidgets('WLAN: Haus-Passwort erst nach Zeigen, kein Teilen; Gast-QR teilbar', (t) async {

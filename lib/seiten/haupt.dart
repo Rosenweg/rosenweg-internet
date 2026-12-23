@@ -5,6 +5,7 @@ import 'package:rosenweg_basis/rosenweg_basis.dart';
 import '../daten.dart';
 import '../dienste.dart';
 import 'mail.dart';
+import 'netz.dart';
 import 'uebersicht.dart';
 import 'vpn.dart';
 import 'wlan.dart';
@@ -84,6 +85,12 @@ class _HauptState extends State<Haupt> {
           symbol: Icons.wifi_outlined,
           gewaehltSymbol: Icons.wifi,
           seite: (_) => WlanSeite(api: _api, dienste: _dienste),
+        ),
+        GeruestZiel(
+          titel: 'Netz',
+          symbol: Icons.lan_outlined,
+          gewaehltSymbol: Icons.lan,
+          seite: (_) => NetzSeite(api: _api),
         ),
         ...[
           GeruestZiel(

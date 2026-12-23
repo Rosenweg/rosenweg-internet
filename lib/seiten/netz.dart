@@ -1,0 +1,390 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import 'package:material_ui/material_ui.dart';
+import 'package:rosenweg_basis/rosenweg_basis.dart';
+
+import '../daten.dart';
+import 'anschluss.dart';
+
+/// Netz: was ueber den Anschluss hinausgeht. Vorerst die Portweiterleitungen
+/// (Geraet von aussen erreichbar machen). Die Regeln prueft der Server; jede
+/// Weiterleitung bewilligt die Technik, bevor sie eingerichtet wird.
+class NetzSeite extends StatefulWidget {
+  const NetzSeite({super.key, required this.api});
+  final IspApi api;
+
+  @override
+  State<NetzSeite> createState() => _NetzSeiteState();
+}
+
+class _NetzSeiteState extends State<NetzSeite> {
+  PortDaten? _daten;
+  Object? _fehler;
+
+  @override
+  void initState() {
+    super.initState();
+    _laden();
+  }
+
+  Future<void> _laden() async {
+    setState(() => _fehler = null);
+    try {
+      final d = await widget.api.portfreigaben();
+      if (mounted) setState(() => _daten = d);
+    } catch (e) {
+      if (mounted) setState(() => _fehler = e);
+    }
+  }
+
+  Future<void> _neu() async {
+    final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => PortNeuSeite(api: widget.api, daten: _daten!)));
+    if (ok != true) return;
+    await _laden();
+    if (mounted) zeigeMeldung(context, 'Dein Antrag ist bei der Technik. Eingerichtet wird die Portweiterleitung erst nach der Bewilligung.');
+  }
+
+  Future<void> _loeschen(Portfreigabe f) async {
+    final ja = await frage(context, 'Portweiterleitung löschen?',
+        '„${f.bezeichnung}“${f.status == 'aktiv' ? ' wird sofort geschlossen. Das Gerät ist danach von aussen nicht mehr erreichbar.' : ' wird gelöscht.'}',
+        ja: 'Löschen', gefaehrlich: true);
+    if (!ja || !mounted) return;
+    try {
+      await widget.api.portfreigabeLoeschen(f.id);
+    } catch (e) {
+      if (mounted) zeigeMeldung(context, fehlerText(e), fehler: true);
+    }
+    await _laden();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_fehler != null) return FehlerAnzeige(text: fehlerText(_fehler!), nochmals: _laden);
+    final d = _daten;
+    if (d == null) return const LadeAnzeige();
+    final f = Theme.of(context).colorScheme;
+    final voll = d.freigaben.where((x) => x.status != 'abgelehnt').length >= d.max;
+    return RefreshIndicator(
+      onRefresh: _laden,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Abschnitt(
+            titel: 'Portweiterleitungen',
+            symbol: Icons.alt_route,
+            erklaerung: 'Damit ist ein Gerät von aussen erreichbar, z. B. dein Netzwerkspeicher: von den anderen Häusern im Rosenweg-Netz '
+                'oder, wenn du es ausdrücklich wählst, auch aus dem Internet. Die Technik bewilligt jeden Antrag, erst dann wird er eingerichtet. '
+                'Löschen wirkt sofort.',
+            kind: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (d.freigaben.isEmpty) Text('Keine Portweiterleitungen.', style: TextStyle(color: f.onSurfaceVariant)),
+              for (final x in d.freigaben) _PortKarte(freigabe: x, loeschen: () => _loeschen(x)),
+              const SizedBox(height: 8),
+              if (!d.hatZiele)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                      'Zuerst in der Übersicht unter „Mein Anschluss“ eine Adresse für das Gerät reservieren. '
+                      'Ohne Wohnung im Rosenweg gibt es keine Portweiterleitungen.',
+                      style: TextStyle(color: f.onSurfaceVariant)),
+                )
+              else if (voll)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text('Mehr als ${d.max} Portweiterleitungen je Anschluss gehen nicht.', style: TextStyle(color: f.onSurfaceVariant)),
+                ),
+              FilledButton.icon(
+                onPressed: d.hatZiele && !voll ? _neu : null,
+                icon: const Icon(Icons.add),
+                label: const Text('Portweiterleitung beantragen'),
+              ),
+            ]),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PortKarte extends StatelessWidget {
+  const _PortKarte({required this.freigabe, required this.loeschen});
+  final Portfreigabe freigabe;
+  final VoidCallback loeschen;
+
+  @override
+  Widget build(BuildContext context) {
+    final x = freigabe;
+    final f = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
+    final farbe = switch (x.status) { 'aktiv' => Colors.green.shade700, 'beantragt' => f.tertiary, _ => f.error };
+    const mono = TextStyle(fontFamily: 'monospace');
+    final ziel = x.usernetz ? 'Eigenes Netz ${x.zielName ?? ''}'.trim() : (x.zielName ?? 'Anschluss');
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+      decoration: BoxDecoration(border: Border.all(color: f.outlineVariant), borderRadius: BorderRadius.circular(12)),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(x.bezeichnung, style: t.titleSmall),
+            Text(x.statusText, style: TextStyle(color: farbe, fontWeight: FontWeight.w600)),
+            Text('$ziel · ${x.umfangText} · aus ${x.quellText ?? 'alle Häuser'}', style: t.bodySmall),
+            const SizedBox(height: 4),
+            SelectableText(
+                [
+                  '→ ${x.zielIp}:${x.zielPort ?? '?'}',
+                  if (x.zielIp6 != null) '[${x.zielIp6}]:${x.zielPort ?? '?'}',
+                  x.protokollText,
+                  if (x.oeffentlicherPort != null) 'Port ${x.oeffentlicherPort}',
+                ].join(' · '),
+                style: mono.merge(t.bodySmall)),
+            if ((x.status == 'aktiv' || x.status == 'beantragt') && x.erreichbar.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(x.status == 'aktiv' ? 'Erreichbar unter' : 'So wird sie erreichbar sein, sobald die Technik bewilligt', style: t.bodySmall?.copyWith(color: f.onSurfaceVariant)),
+              for (final e in x.erreichbar)
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  SizedBox(width: 120, child: Text(e.internet ? 'Internet' : 'im Rosenweg-Netz', style: t.bodySmall?.copyWith(color: f.onSurfaceVariant))),
+                  Expanded(child: SelectableText(e.adresse, style: mono.merge(t.bodySmall))),
+                ]),
+            ],
+            if (x.ablehnungGrund != null) Text('Ablehnung: ${x.ablehnungGrund}', style: TextStyle(color: f.error)),
+            if (x.fehler != null) Text(x.fehler!, style: TextStyle(color: f.error)),
+            if (x.hinweis != null) Text(x.hinweis!, style: t.bodySmall?.copyWith(color: f.tertiary)),
+          ]),
+        ),
+        IconButton(tooltip: x.status == 'aktiv' ? 'Löschen (sofort zu)' : 'Löschen', onPressed: loeschen, icon: const Icon(Icons.delete_outline)),
+      ]),
+    );
+  }
+}
+
+const internetWarnung = 'Aus dem Internet erreichbar heisst: Jeder auf der Welt kann diesen Port deines Geräts ansprechen und angreifen. '
+    'Das Gerät muss aktuell gehalten werden und ein gutes Passwort haben. '
+    'Für den eigenen Zugriff von unterwegs ist ein VPN-Konto der sicherere Weg.';
+
+/// Antrag auf eine Portweiterleitung. Vorgabe: nur im Rosenweg-Netz; "aus dem Internet"
+/// ist ein eigener Schalter, der erst nach einer Warnung umspringt (Entscheid Stefan 23.12.2026).
+class PortNeuSeite extends StatefulWidget {
+  const PortNeuSeite({super.key, required this.api, required this.daten});
+  final IspApi api;
+  final PortDaten daten;
+
+  @override
+  State<PortNeuSeite> createState() => _PortNeuSeiteState();
+}
+
+class _PortNeuSeiteState extends State<PortNeuSeite> {
+  final _ip = TextEditingController();
+  final _port = TextEditingController();
+  final _ip6 = TextEditingController();
+  final _bez = TextEditingController();
+
+  /// `a:` und der Index in geraete oder `u:` und die Nummer des Netzes
+  late String? _ziel = widget.daten.geraete.isNotEmpty
+      ? 'a:0'
+      : widget.daten.usernetze.where((u) => u.grund == null).map((u) => 'u:${u.id}').firstOrNull;
+  String _protokoll = 'tcp';
+  bool _internet = false;
+  late Set<int> _haeuser = widget.daten.haeuser.toSet();
+  String? _ipFehler, _portFehler, _bezFehler, _fehler;
+  bool _arbeitet = false;
+
+  @override
+  void dispose() {
+    _ip.dispose();
+    _port.dispose();
+    _ip6.dispose();
+    _bez.dispose();
+    super.dispose();
+  }
+
+  PfGeraet? get _geraet => _ziel != null && _ziel!.startsWith('a:') ? widget.daten.geraete[int.parse(_ziel!.substring(2))] : null;
+  PfUsernetz? get _netz => _ziel != null && _ziel!.startsWith('u:') ? widget.daten.usernetze.where((u) => 'u:${u.id}' == _ziel).firstOrNull : null;
+
+  Future<void> _internetSchalten(bool an) async {
+    if (an) {
+      final ja = await frage(context, 'Wirklich aus dem Internet erreichbar machen?', internetWarnung, ja: 'Ja, aus dem Internet', gefaehrlich: true);
+      if (!ja || !mounted) return;
+    }
+    setState(() => _internet = an);
+  }
+
+  Future<void> _senden() async {
+    final netz = _netz, geraet = _geraet;
+    final ip = netz != null ? _ip.text.trim() : geraet?.ip ?? '';
+    final port = int.tryParse(_port.text.trim());
+    final bez = _bez.text.trim();
+    setState(() {
+      _ipFehler = netz != null && !RegExp(r'^\d{1,3}(\.\d{1,3}){3}$').hasMatch(ip) ? 'Bitte die IPv4-Adresse des Geräts eintragen, z. B. 192.168.99.5.' : null;
+      _portFehler = port == null || port < 1 || port > 65535 ? 'Eine Zahl von 1 bis 65535.' : null;
+      _bezFehler = bezeichnungFehler(bez);
+      _fehler = _ziel == null
+          ? 'Bitte ein Gerät oder ein eigenes Netz wählen.'
+          : (!_internet && _haeuser.isEmpty ? 'Mindestens ein Haus wählen, aus dem zugegriffen werden darf.' : null);
+    });
+    if (_ipFehler != null || _portFehler != null || _bezFehler != null || _fehler != null) return;
+    setState(() => _arbeitet = true);
+    try {
+      await widget.api.portfreigabeBeantragen(
+        anschluss: geraet?.anschluss,
+        usernetz: netz?.id,
+        zielIp: ip,
+        zielPort: '$port',
+        protokoll: _protokoll,
+        internet: _internet,
+        quellHaeuser: [for (final h in widget.daten.haeuser) if (_haeuser.contains(h)) h],
+        zielIp6: _ip6.text.trim(),
+        bezeichnung: bez,
+      );
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _arbeitet = false;
+          _fehler = fehlerText(e);
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = widget.daten;
+    final f = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
+    final netz = _netz, geraet = _geraet;
+    final klein = t.bodySmall?.copyWith(color: f.onSurfaceVariant);
+    const rahmen = OutlineInputBorder();
+    return Scaffold(
+      appBar: AppBar(title: const Text('Portweiterleitung beantragen')),
+      body: RosenwegInhalt(
+        child: ListView(padding: const EdgeInsets.all(16), children: [
+          const Hinweis('Eingerichtet wird erst nach der Bewilligung durch die Technik. Die Portnummer nach aussen vergibt das System '
+              '(Hausnummer und laufende Nummer, z. B. 9001).'),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            initialValue: _ziel,
+            isExpanded: true,
+            decoration: const InputDecoration(labelText: 'Gerät oder eigenes Netz', border: rahmen),
+            items: [
+              for (final (i, g) in d.geraete.indexed)
+                DropdownMenuItem(value: 'a:$i', child: Text('${g.bezeichnung ?? g.ip} — ${g.ip}${g.wohnung != null ? ' (${g.wohnung})' : ''}', overflow: TextOverflow.ellipsis)),
+              for (final u in d.usernetze)
+                DropdownMenuItem(
+                  value: 'u:${u.id}',
+                  enabled: u.grund == null,
+                  child: Text('Eigenes Netz ${u.name} — ${u.subnetV4 ?? ''}${u.grund != null ? ' (${u.grund})' : ''}',
+                      overflow: TextOverflow.ellipsis, style: u.grund != null ? TextStyle(color: f.onSurfaceVariant) : null),
+                ),
+            ],
+            onChanged: _arbeitet ? null : (v) => setState(() => _ziel = v),
+          ),
+          if (netz != null) ...[
+            const SizedBox(height: 12),
+            TextField(
+              controller: _ip,
+              autocorrect: false,
+              keyboardType: TextInputType.datetime,
+              decoration: InputDecoration(
+                labelText: 'IPv4-Adresse des Geräts im eigenen Netz',
+                hintText: '192.168.99.5',
+                helperText: 'Netz ${netz.subnetV4 ?? '?'}; von aussen über ${netz.ausgang ?? '?'}:<Port>',
+                errorText: _ipFehler,
+                border: rahmen,
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(
+              child: TextField(
+                controller: _port,
+                keyboardType: TextInputType.number,
+                decoration: InputDecoration(labelText: 'Port am Gerät', hintText: '443', errorText: _portFehler, border: rahmen),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: DropdownButtonFormField<String>(
+                initialValue: _protokoll,
+                isExpanded: true,
+                decoration: const InputDecoration(labelText: 'Protokoll', border: rahmen),
+                items: const [
+                  DropdownMenuItem(value: 'tcp', child: Text('TCP')),
+                  DropdownMenuItem(value: 'udp', child: Text('UDP')),
+                  DropdownMenuItem(value: 'beide', child: Text('TCP + UDP')),
+                ],
+                onChanged: _arbeitet ? null : (v) => setState(() => _protokoll = v ?? 'tcp'),
+              ),
+            ),
+          ]),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _bez,
+            maxLength: 80,
+            decoration: InputDecoration(labelText: 'Bezeichnung', hintText: 'z. B. NAS Webzugang', errorText: _bezFehler, border: rahmen),
+          ),
+          Text('Erreichbar', style: t.titleSmall),
+          const SizedBox(height: 4),
+          Text(_internet ? 'Aus dem Internet und aus den gewählten Häusern im Rosenweg-Netz.' : 'Nur im Rosenweg-Netz, aus den gewählten Häusern. Das ist die Vorgabe.', style: klein),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Auch aus dem Internet'),
+            subtitle: const Text('Nur einschalten, wenn es wirklich nötig ist.'),
+            value: _internet,
+            onChanged: _arbeitet ? null : _internetSchalten,
+          ),
+          if (_internet)
+            Container(
+              padding: const EdgeInsets.all(12),
+              margin: const EdgeInsets.only(bottom: 8),
+              decoration: BoxDecoration(color: f.errorContainer, borderRadius: BorderRadius.circular(12)),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Icon(Icons.warning_amber_outlined, color: f.onErrorContainer),
+                const SizedBox(width: 8),
+                Expanded(child: Text(internetWarnung, style: TextStyle(color: f.onErrorContainer))),
+              ]),
+            ),
+          Text(_internet ? 'Zusätzlich aus diesen Häusern (ohne Auswahl: nur aus dem Internet)' : 'Aus welchen Häusern (mindestens eines)', style: t.bodyMedium),
+          const SizedBox(height: 4),
+          Wrap(spacing: 6, runSpacing: 4, children: [
+            for (final h in d.haeuser)
+              FilterChip(
+                label: Text(hausName(h)),
+                selected: _haeuser.contains(h),
+                onSelected: _arbeitet ? null : (an) => setState(() => an ? _haeuser.add(h) : _haeuser.remove(h)),
+              ),
+          ]),
+          Row(children: [
+            TextButton(onPressed: _arbeitet ? null : () => setState(() => _haeuser = d.haeuser.toSet()), child: const Text('Alle')),
+            TextButton(onPressed: _arbeitet ? null : () => setState(() => _haeuser = {}), child: const Text('Keine')),
+          ]),
+          Text('Gilt für IPv4 und IPv6. Geräte im selben Hausnetz wie dein Gerät erreichen es direkt, ohne Router dazwischen.', style: klein),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _ip6,
+            autocorrect: false,
+            style: const TextStyle(fontFamily: 'monospace'),
+            decoration: InputDecoration(
+              labelText: 'IPv6-Adresse des Geräts (freiwillig)',
+              hintText: '2a02:16a:1400:…',
+              helperMaxLines: 3,
+              helperText: netz != null
+                  ? (netz.subnetV6 != null ? 'Aus deinem eigenen Netz ${netz.subnetV6} (am Gerät nachsehen).' : 'Dein eigenes Netz hat noch kein IPv6.')
+                  : 'Dieselbe Freigabe für IPv6. Es geht nur die feste Adresse aus der MAC des Geräts (EUI-64), keine zufälligen Adressen.',
+              border: rahmen,
+            ),
+          ),
+          if (geraet != null && geraet.ipv6Vorschlaege.isNotEmpty)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Wrap(spacing: 6, children: [
+                for (final v in geraet.ipv6Vorschlaege) ActionChip(label: Text(v, style: const TextStyle(fontFamily: 'monospace', fontSize: 12)), onPressed: () => setState(() => _ip6.text = v)),
+              ]),
+            ),
+          if (_fehler != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_fehler!, style: TextStyle(color: f.error))),
+          const SizedBox(height: 16),
+          FilledButton(onPressed: _arbeitet ? null : _senden, child: Text(_arbeitet ? 'Sende …' : 'Beantragen')),
+        ]),
+      ),
+    );
+  }
+}

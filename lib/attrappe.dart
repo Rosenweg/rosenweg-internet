@@ -40,6 +40,49 @@ class Attrappe implements Transport {
     31: {'id': 21, 'mac': 'd8:3a:dd:10:20:31', 'bezeichnung': 'Drucker Büro'},
   };
 
+  var _naechstePf = 42;
+  final _pf = <Map<String, dynamic>>[
+    {
+      'id': 41, 'art': 'geraet', 'subscriber_id': 1, 'wohnung_bezeichnung': 'RW9-3.OG', 'haus': 9, 'ziel_ip': '100.64.99.31', 'ziel_ip6': null,
+      'ziel_port': 631, 'protokoll': 'tcp', 'umfang': 'gbt', 'quell_haeuser': [9, 13], 'quell_text': 'Häuser 9, 13', 'oeffentlicher_port': null,
+      'bezeichnung': 'Drucker für Haus 13', 'status': 'aktiv',
+      'erreichbar': [{'wo': 'GBT', 'adresse': '100.64.99.31:631'}],
+    },
+  ];
+
+  /// Wie der Server (eingabePruefen, pfAnlegen), soweit es die App betrifft.
+  ApiAntwort _pfAnlegen(Map k) {
+    final port = int.tryParse('${k['ziel_port'] ?? ''}');
+    if (port == null || port < 1 || port > 65535) return (status: 400, json: {'error': 'Port des Geräts muss eine Zahl von 1 bis 65535 sein'});
+    if (!const ['tcp', 'udp', 'beide'].contains(k['protokoll'])) return (status: 400, json: {'error': 'Protokoll muss tcp, udp oder beide sein'});
+    if (!const ['gbt', 'internet'].contains(k['umfang'])) return (status: 400, json: {'error': 'Umfang muss «gbt» (nur im GBT) oder «internet» sein'});
+    final haeuser = [for (final h in (k['quell_haeuser'] as List? ?? const [9, 11, 13, 0])) h as int];
+    if (k['umfang'] == 'gbt' && haeuser.isEmpty) return (status: 400, json: {'error': 'Mindestens ein Haus wählen, aus dem zugegriffen werden darf'});
+    final bez = '${k['bezeichnung'] ?? ''}'.trim();
+    if (bez.isEmpty || bez.length > 80) return (status: 400, json: {'error': 'Bezeichnung fehlt oder ist ungültig (höchstens 80 Zeichen, keine < > oder Steuerzeichen)'});
+    final ip = '${k['ziel_ip'] ?? ''}';
+    if (k['subscriber_id'] != 1 || !_reserviert.keys.any((n) => '100.64.99.$n' == ip)) {
+      return (status: 409, json: {'error': 'Für diese Adresse gibt es keine Reservierung an deinem Anschluss'});
+    }
+    if (_pf.any((f) => f['ziel_ip'] == ip && f['ziel_port'] == port && f['status'] != 'abgelehnt')) {
+      return (status: 409, json: {'error': 'Für dieses Gerät und diesen Port gibt es schon die Freigabe #${_pf.first['id']}'});
+    }
+    final id = _naechstePf++;
+    final internet = k['umfang'] == 'internet';
+    final oeff = internet ? 9000 + (id - 40) : null;
+    _pf.insert(0, {
+      'id': id, 'art': 'geraet', 'subscriber_id': 1, 'wohnung_bezeichnung': 'RW9-3.OG', 'haus': 9, 'ziel_ip': ip, 'ziel_ip6': k['ziel_ip6'],
+      'ziel_port': port, 'protokoll': k['protokoll'], 'umfang': k['umfang'], 'quell_haeuser': haeuser,
+      'quell_text': haeuser.length == 4 ? 'alle Häuser' : (haeuser.isEmpty ? 'keine Häuser' : 'Häuser ${haeuser.map((h) => h == 0 ? 'RK' : '$h').join(', ')}'),
+      'oeffentlicher_port': oeff, 'bezeichnung': bez, 'status': 'beantragt',
+      'erreichbar': [
+        {'wo': 'GBT', 'adresse': '$ip:$port'},
+        if (internet) {'wo': 'Internet', 'adresse': 'public.rosenweg4303.ch:$oeff'},
+      ],
+    });
+    return (status: 200, json: _pf.first);
+  }
+
   /// Geraete, die gerade ohne Reservierung eine Adresse des Blocks benutzen.
   final _clients = <int, Map<String, dynamic>>{
     32: {'mac': '3c:22:fb:10:20:32', 'name': 'laptop-erika'},
@@ -162,6 +205,33 @@ class Attrappe implements Transport {
         if (k['an'] is! bool) return (status: 400, json: {'error': 'an (true/false) fehlt'});
         _gastnetz = k['an'] as bool;
         return (status: 200, json: {'ok': true, 'gastnetz': _gastnetz});
+      case 'GET /api/isp/portfreigaben/me':
+        return (
+          status: 200,
+          json: {
+            'portfreigaben': ohneWohnung ? [] : _pf,
+            'anschluesse': ohneWohnung
+                ? []
+                : [
+                    {
+                      'id': 1, 'label': 'RW9-3.OG', 'haus': 9,
+                      'geraete': [
+                        for (final e in _reserviert.entries)
+                          {'ip': '100.64.99.${e.key}', 'mac': e.value['mac'], 'bezeichnung': e.value['bezeichnung'], 'ipv6_vorschlaege': ['2a02:16a:1400:f209::${e.key}']},
+                      ],
+                    }
+                  ],
+            'usernetze': ohneWohnung
+                ? []
+                : [
+                    {'id': 7, 'name': 'Werkstatt', 'haus': 9, 'subnet_v4': '192.168.99.48/28', 'gateway': '192.168.99.49', 'subnet_v6': null, 'ausgang': null, 'grund': 'Das Usernetz ist noch nicht eingerichtet'},
+                  ],
+            'max': 20,
+            'haeuser': [9, 11, 13, 0],
+          }
+        );
+      case 'POST /api/isp/portfreigaben/me':
+        return _pfAnlegen(k);
       case 'GET /api/wifi':
         return (
           status: 200,
@@ -268,6 +338,12 @@ class Attrappe implements Transport {
       if (n == null) return (status: 404, json: {'error': 'Reservierung nicht gefunden'});
       _reserviert.remove(n);
       return (status: 200, json: {'ok': true});
+    }
+    final pf = RegExp(r'^DELETE /api/isp/portfreigaben/me/(\d+)$').firstMatch('$methode $pfad');
+    if (pf != null) {
+      final vorher = _pf.length;
+      _pf.removeWhere((f) => '${f['id']}' == pf.group(1));
+      return _pf.length == vorher ? (status: 404, json: {'error': 'Portweiterleitung nicht gefunden'}) : (status: 200, json: {'ok': true});
     }
     final m = RegExp(r'^(PUT|DELETE|POST) /api/isp/(vpn-accounts|mailbox-requests)/(\d+)(/[a-z-]+)?$').firstMatch('$methode $pfad');
     if (m != null) {

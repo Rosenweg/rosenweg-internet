@@ -60,6 +60,24 @@ Alle Listen zeigen nur das, was zu dir gehört, auch für Technik und Präsident
   mit einem Netzwerk-Antrag (vorerst auf isp.rosenweg4303.ch, „Mein Zugang“). Dein eigenes oder ein
   mitgenutztes Netz erscheint hier als weitere Karte.
 
+## Netz
+
+**Portweiterleitungen:** Damit ist ein Gerät von aussen erreichbar, z. B. ein Netzwerkspeicher. Das
+Gerät braucht zuerst eine reservierte Adresse (Übersicht, „Mein Anschluss“, Adressblock) oder
+steht in deinem eigenen Netz.
+
+1. „Portweiterleitung beantragen“: Gerät wählen, Port am Gerät, Protokoll und Bezeichnung eintragen.
+2. Vorgabe ist **nur im Rosenweg-Netz**: Du wählst, aus welchen Häusern zugegriffen werden darf
+   (mindestens eines).
+3. „Auch aus dem Internet“ ist ein eigener Schalter mit Warnung: Dann kann jeder auf der Welt
+   diesen Port ansprechen. Nur einschalten, wenn es nötig ist; für den eigenen Zugriff von
+   unterwegs ist ein VPN-Konto der sicherere Weg.
+4. Die Technik bewilligt jeden Antrag, erst dann wird er eingerichtet. Die Liste zeigt den Stand
+   („Beantragt – wartet auf die Technik“, „Aktiv“, „Abgelehnt“ mit Grund) und die Adresse, unter
+   der das Gerät erreichbar ist. Die Portnummer nach aussen vergibt das System.
+
+Löschen (Papierkorb) wirkt sofort. Höchstens 20 Portweiterleitungen je Anschluss.
+
 ## VPN
 
 Mit dem VPN bist du unterwegs im Netz deines Hauses. Du brauchst die WireGuard-App. Ein VPN-Konto

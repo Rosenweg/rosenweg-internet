@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Technik: Access Points (accesspoints.html, /api/accesspoints – nur Gruppe Technik) und alle
 // WLAN-Passwörter (wlan.html, GET /api/wifi?alle=1 – Technik/Präsident, jedes Ansehen steht im Protokoll).
+import 'package:rosenweg_basis/rosenweg_basis.dart';
+
 import 'daten.dart';
 
 int? _z(Object? w) => w is int ? w : (w is num ? w.toInt() : int.tryParse('${w ?? ''}'));

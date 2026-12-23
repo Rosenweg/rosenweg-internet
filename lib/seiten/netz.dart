@@ -6,9 +6,10 @@ import '../daten.dart';
 import '../dienste.dart';
 import 'anschluss.dart';
 import 'eigenes_netz.dart';
+import 'ipv6.dart';
 
-/// Netz: was ueber den Anschluss hinausgeht. Eigene Netze (Netzwerk-Antraege) und
-/// Portweiterleitungen (Geraet von aussen erreichbar machen). Die Regeln prueft der Server; jede
+/// Netz: was ueber den Anschluss hinausgeht. Eigene Netze (Netzwerk-Antraege),
+/// Portweiterleitungen (Geraet von aussen erreichbar machen) und IPv6 fuer den eigenen Router. Die Regeln prueft der Server; jede
 /// Weiterleitung bewilligt die Technik, bevor sie eingerichtet wird.
 class NetzSeite extends StatefulWidget {
   const NetzSeite({super.key, required this.api, required this.dienste});
@@ -22,6 +23,7 @@ class NetzSeite extends StatefulWidget {
 class _NetzSeiteState extends State<NetzSeite> {
   PortDaten? _daten;
   List<NetzAntrag> _netze = const [];
+  V6Daten _v6 = const V6Daten();
   Object? _fehler;
 
   @override
@@ -33,11 +35,12 @@ class _NetzSeiteState extends State<NetzSeite> {
   Future<void> _laden() async {
     setState(() => _fehler = null);
     try {
-      final (d, n) = await (widget.api.portfreigaben(), widget.api.netzAntraege()).wait;
+      final (d, n, v) = await (widget.api.portfreigaben(), widget.api.netzAntraege(), widget.api.v6Praefixe()).wait;
       if (mounted) {
         setState(() {
           _daten = d;
           _netze = n;
+          _v6 = v;
         });
       }
     } catch (e) {
@@ -109,6 +112,10 @@ class _NetzSeiteState extends State<NetzSeite> {
               ),
             ]),
           ),
+          if (_v6.sichtbar) ...[
+            const SizedBox(height: 16),
+            V6Teil(api: widget.api, daten: _v6, geaendert: _laden),
+          ],
         ],
       ),
     );

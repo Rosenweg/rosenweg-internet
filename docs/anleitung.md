@@ -98,6 +98,18 @@ steht in deinem eigenen Netz.
 
 Löschen (Papierkorb) wirkt sofort. Höchstens 20 Portweiterleitungen je Anschluss.
 
+**IPv6 für eigenen Router:** Nur nötig, wenn du hinter deinem Anschluss einen eigenen Router
+betreibst (z. B. eine eigene UniFi-Konsole). Er bekommt ein eigenes IPv6-Netz (ein /60, das sind
+16 Netze zu /64), fest an ihn geroutet. Ohne eigenen Router haben deine Geräte IPv6 schon vom Hausnetz.
+
+1. Zuerst in der Übersicht unter „Mein Anschluss“ eine Adresse für den Router reservieren
+   (MAC-Adresse seines WAN-Anschlusses). Der Router am Anschluss selbst steht schon zur Wahl.
+2. „IPv6-Präfix beantragen“, Router wählen. Der Router muss sein WAN per IPv6 (SLAAC) im Hausnetz
+   beziehen, mit fester Adresse (EUI-64, keine Privacy-Adresse).
+3. Die Technik bestätigt den Antrag. Solange er offen ist, kannst du ihn zurückziehen.
+4. Ist das Präfix aktiv, zeigt die Karte das /60, die 16 Netze daraus und was im Router
+   einzutragen ist. Ein aktives Präfix gibt nur die Technik zurück.
+
 ## VPN
 
 Mit dem VPN bist du unterwegs im Netz deines Hauses. Du brauchst die WireGuard-App. Ein VPN-Konto

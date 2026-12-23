@@ -463,6 +463,111 @@ List<String> mitnutzerAusText(String text, {List<String>? ungueltig}) {
   return aus.toList();
 }
 
+/// Antrag auf ein IPv6-Praefix (/60) fuer einen eigenen Router hinter dem Anschluss.
+class V6Antrag {
+  const V6Antrag({
+    required this.id,
+    required this.anschluss,
+    required this.mac,
+    required this.status,
+    this.bezeichnung,
+    this.ip,
+    this.wohnung,
+    this.ablehnungGrund,
+    this.praefix,
+    this.praefixe64 = const [],
+    this.hinweise = const [],
+  });
+  final int id;
+  final int anschluss;
+  final String mac;
+
+  /// 'beantragt' | 'aktiv' | 'abgelehnt' | 'entzogen'
+  final String status;
+  final String? bezeichnung;
+  final String? ip;
+  final String? wohnung;
+  final String? ablehnungGrund;
+
+  /// Nur bei aktiven: das /60, die 16 Netze daraus und was im Router einzutragen ist.
+  final String? praefix;
+  final List<String> praefixe64;
+  final List<String> hinweise;
+
+  factory V6Antrag.aus(Map<String, dynamic> j) {
+    final e = j['einrichtung'] is Map<String, dynamic> ? j['einrichtung'] as Map<String, dynamic> : const <String, dynamic>{};
+    return V6Antrag(
+      id: _zahl(j['id']) ?? 0,
+      anschluss: _zahl(j['subscriber_id']) ?? 0,
+      mac: (_text(j['geraet_mac']) ?? '').toLowerCase(),
+      status: _text(j['status']) ?? 'beantragt',
+      bezeichnung: _text(j['geraet_bezeichnung']),
+      ip: _text(j['geraet_ip']),
+      wohnung: _text(j['wohnung_bezeichnung']),
+      ablehnungGrund: _text(j['ablehnung_grund']),
+      praefix: _text(e['praefix']) ?? _text(j['praefix']),
+      praefixe64: [for (final x in (e['praefixe64'] as List? ?? const [])) '$x'],
+      hinweise: [for (final x in (e['hinweise'] as List? ?? const [])) '$x'],
+    );
+  }
+
+  String get titel => bezeichnung ?? mac;
+
+  /// Offen oder aktiv: fuer dieses Geraet gibt es keinen zweiten Antrag.
+  bool get belegt => status == 'beantragt' || status == 'aktiv';
+
+  String get statusText => switch (status) {
+        'beantragt' => 'Beantragt – wartet auf die Technik',
+        'aktiv' => 'Aktiv',
+        'abgelehnt' => 'Abgelehnt',
+        'entzogen' => 'Entzogen',
+        _ => status,
+      };
+}
+
+/// Ein Geraet, das ein /60 bekommen kann: eigene Reservierung oder der Router am Anschluss.
+class V6Geraet {
+  const V6Geraet({required this.anschluss, required this.anschlussName, required this.mac, required this.ip, this.bezeichnung});
+  final int anschluss;
+  final String anschlussName;
+  final String mac;
+  final String ip;
+  final String? bezeichnung;
+}
+
+class V6Daten {
+  const V6Daten({this.antraege = const [], this.geraete = const [], this.hatAnschluss = false});
+  final List<V6Antrag> antraege;
+  final List<V6Geraet> geraete;
+  final bool hatAnschluss;
+
+  factory V6Daten.aus(Map<String, dynamic> j) {
+    final an = [for (final a in (j['anschluesse'] as List? ?? const [])) if (a is Map<String, dynamic>) a];
+    return V6Daten(
+      antraege: [for (final a in (j['antraege'] as List? ?? const [])) if (a is Map<String, dynamic>) V6Antrag.aus(a)],
+      hatAnschluss: an.isNotEmpty,
+      geraete: [
+        for (final a in an)
+          for (final g in (a['geraete'] as List? ?? const []))
+            if (g is Map<String, dynamic> && _text(g['mac']) != null)
+              V6Geraet(
+                anschluss: _zahl(a['id']) ?? 0,
+                anschlussName: _text(a['label']) ?? 'Anschluss',
+                mac: _text(g['mac'])!.toLowerCase(),
+                ip: _text(g['ip']) ?? '',
+                bezeichnung: _text(g['bezeichnung']),
+              ),
+      ],
+    );
+  }
+
+  /// Wie im Web: den Abschnitt gibt es nur mit Anschluss oder bestehendem Antrag.
+  bool get sichtbar => hatAnschluss || antraege.isNotEmpty;
+
+  /// Fuer dieses Geraet laeuft schon ein Antrag oder ein Praefix.
+  bool vergeben(V6Geraet g) => antraege.any((a) => a.belegt && a.anschluss == g.anschluss && a.mac == g.mac);
+}
+
 String hausName(int h) => h == 0 ? 'Kooperation (RK)' : 'Haus $h';
 
 enum WlanArt { haus, kooperation, eigenesNetz }
@@ -760,6 +865,15 @@ class IspApi {
     final j = await api.put('/api/isp/vlan-requests/$id/wlan-passwort', {'passwort': ?passwort});
     return j is Map<String, dynamic> ? _text(j['wlan_password']) : null;
   }
+
+  /// IPv6-Praefixe fuer eigene Router: Antraege und die Geraete, fuer die man beantragen kann.
+  Future<V6Daten> v6Praefixe() async => V6Daten.aus(await api.objekt('/api/isp/ipv6-client/me'));
+
+  /// Antrag; die Technik bestaetigt und vergibt das /60.
+  Future<void> v6Beantragen(V6Geraet g) => api.post('/api/isp/ipv6-client/me', {'subscriber_id': g.anschluss, 'mac': g.mac});
+
+  /// Nur offene Antraege; ein aktives Praefix entzieht die Technik.
+  Future<void> v6Zurueckziehen(int id) => api.delete('/api/isp/ipv6-client/me/$id');
 
   /// Portweiterleitungen der Person samt moeglicher Ziele (reservierte Geraete, eigene Netze).
   Future<PortDaten> portfreigaben() async => PortDaten.aus(await api.objekt('/api/isp/portfreigaben/me'));

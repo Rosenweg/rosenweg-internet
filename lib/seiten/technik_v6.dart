@@ -6,6 +6,7 @@ import '../daten.dart';
 import '../daten_technik_anschluss.dart';
 import '../daten_technik_ports.dart' show tkFehlerText, tkZeit;
 import '../daten_technik_v6.dart';
+import 'technik_senden.dart';
 
 const _rahmen = OutlineInputBorder();
 const _fest = TextStyle(fontFamily: 'monospace');
@@ -127,12 +128,12 @@ class _TkV6SeiteState extends State<TkV6Seite> {
       });
 
   Future<void> _nextHopAendern(TkV6Antrag a) async {
-    final ok = await showDialog<bool>(context: context, barrierDismissible: false, builder: (_) => _NextHopDialog(api: widget.api, antrag: a));
+    final ok = await tkDialog<bool>(context: context, builder: (_) => _NextHopDialog(api: widget.api, antrag: a));
     if (ok != null && mounted) await _laden();
   }
 
   Future<void> _direkt() async {
-    final v = await showDialog<Object>(context: context, barrierDismissible: false, builder: (_) => _DirektDialog(api: widget.api));
+    final v = await tkDialog<Object>(context: context, builder: (_) => _DirektDialog(api: widget.api));
     if (v == null || !mounted) return;
     await _laden();
     if (v is TkV6Vergabe && mounted) zeigeMeldung(context, v.text);
@@ -259,7 +260,7 @@ class _NextHopDialogState extends State<_NextHopDialog> {
       _fehler = null;
     });
     try {
-      await widget.api.tkV6NextHop(widget.antrag.id, nh);
+      await tkSenden(context, () => widget.api.tkV6NextHop(widget.antrag.id, nh));
       if (mounted) Navigator.of(context).pop(true);
     } on BestaetigungPerEmail catch (e) {
       if (!mounted) return;
@@ -403,7 +404,7 @@ class _DirektDialogState extends State<_DirektDialog> {
       _fehler = null;
     });
     try {
-      final v = await widget.api.tkV6Anlegen(anschluss: sid, mac: g.mac, nextHop: nh);
+      final v = await tkSenden(context, () => widget.api.tkV6Anlegen(anschluss: sid, mac: g.mac, nextHop: nh));
       if (mounted) Navigator.of(context).pop<Object>(v);
     } on BestaetigungPerEmail catch (e) {
       if (!mounted) return;

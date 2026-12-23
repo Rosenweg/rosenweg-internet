@@ -5,12 +5,15 @@ import 'package:rosenweg_basis/rosenweg_basis.dart';
 import '../daten.dart';
 import '../daten_technik.dart';
 import '../daten_technik_anschluss.dart';
+import '../daten_technik_netze.dart';
 import '../daten_technik_ports.dart';
 import '../daten_technik_v6.dart';
 import '../dienste.dart';
 import 'technik_anschluss.dart';
+import 'technik_netze.dart';
 import 'technik_ports.dart';
 import 'technik_v6.dart';
+import 'technik_senden.dart';
 
 /// Technik-Sicht (wie isp-admin.html): Reiter wie im Web, je mit Zaehler der offenen Antraege.
 /// Der Reiter erscheint nur fuer Technik und Praesident (Haupt); die Rechte prueft allein der
@@ -27,6 +30,7 @@ class TechnikSeite extends StatefulWidget {
 
 class _TechnikSeiteState extends State<TechnikSeite> {
   int _erschl = 0;
+  int _netze = 0;
   int _pf = 0;
   int _v6 = 0;
   int _allg = 0;
@@ -49,6 +53,10 @@ class _TechnikSeiteState extends State<TechnikSeite> {
       _zaehler(() => _allg = d.offen);
     } catch (_) {}
     try {
+      final d = await widget.api.tkNetzAntraege();
+      _zaehler(() => _netze = d.where((x) => x.offen).length);
+    } catch (_) {}
+    try {
       final d = await widget.api.tkPortfreigaben();
       _zaehler(() => _pf = d.offen);
     } catch (_) {}
@@ -63,6 +71,11 @@ class _TechnikSeiteState extends State<TechnikSeite> {
         ReiterSeite(
           reiter: ReiterEintrag(id: 'erschliessung', titel: 'Erschliessung', symbol: Icons.home_work_outlined, zaehler: _erschl),
           seite: (_) => TkErschliessungSeite(api: widget.api, offen: (n) => _zaehler(() => _erschl = n)),
+        ),
+        ReiterSeite(
+          reiter: ReiterEintrag(id: 'vlan', titel: 'Netzwerk-Anträge', symbol: Icons.lan_outlined, zaehler: _netze),
+          seite: (_) => TkNetzSeite(
+              api: widget.api, dienste: widget.dienste, offen: (n) => _zaehler(() => _netze = n), fehlerAnzeige: (f, nochmals) => TkFehler(fehler: f, nochmals: nochmals)),
         ),
         ReiterSeite(
           reiter: ReiterEintrag(id: 'portfreigaben', titel: 'Portweiterleitungen', symbol: Icons.swap_horiz, zaehler: _pf),
@@ -357,7 +370,7 @@ class _TkAllgemeinSeiteState extends State<TkAllgemeinSeite> {
   }
 
   Future<void> _freigeben(TkAllgAntrag a) async {
-    final ok = await showDialog<bool>(
+    final ok = await tkDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (_) => _FreigebenDialog(api: widget.api, antrag: a, daten: _daten!),
@@ -399,7 +412,7 @@ class _TkAllgemeinSeiteState extends State<TkAllgemeinSeite> {
       titel: p == null ? 'Allgemeinen Port erfassen' : 'Allgemeinen Port bearbeiten',
       onSpeichern: () async {
         try {
-          await widget.api.tkAllgPortSpeichern(p?.id, formular.currentState!.felder);
+          await tkSenden(context, () => widget.api.tkAllgPortSpeichern(p?.id, formular.currentState!.felder));
         } on BestaetigungPerEmail catch (e) {
           // Anmeldung mit der Karte: gespeichert wird erst nach dem Link in der E-Mail.
           if (mounted) await zeigeEmailBestaetigung(context, e);
@@ -587,7 +600,7 @@ class _FreigebenDialogState extends State<_FreigebenDialog> {
       _fehler = null;
     });
     try {
-      await widget.api.tkAllgFreigeben(widget.antrag.id, port: port, ip: _ip.text.trim(), abweichungOk: _abweichungOk);
+      await tkSenden(context, () => widget.api.tkAllgFreigeben(widget.antrag.id, port: port, ip: _ip.text.trim(), abweichungOk: _abweichungOk));
       if (mounted) Navigator.of(context).pop(true);
     } on BestaetigungPerEmail catch (e) {
       // Anmeldung mit der Karte: die Aktion wartet auf den Link in der E-Mail.

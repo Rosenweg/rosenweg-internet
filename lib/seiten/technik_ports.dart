@@ -4,6 +4,7 @@ import 'package:rosenweg_basis/rosenweg_basis.dart';
 
 import '../daten.dart';
 import '../daten_technik_ports.dart';
+import 'technik_senden.dart';
 
 const _rahmen = OutlineInputBorder();
 const _fest = TextStyle(fontFamily: 'monospace');
@@ -79,7 +80,7 @@ class _TkPortSeiteState extends State<TkPortSeite> {
   }
 
   Future<void> _bewilligen(TkPortfreigabe f) async {
-    final ok = await showDialog<bool>(
+    final ok = await tkDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (_) => _BewilligenDialog(api: widget.api, freigabe: f, haeuser: _daten!.haeuser),
@@ -122,7 +123,7 @@ class _TkPortSeiteState extends State<TkPortSeite> {
   }
 
   Future<void> _direkt() async {
-    final ok = await showDialog<bool>(
+    final ok = await tkDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (_) => _DirektDialog(api: widget.api, haeuser: _daten!.haeuser),
@@ -242,7 +243,7 @@ class _BewilligenDialogState extends State<_BewilligenDialog> {
       _fehler = null;
     });
     try {
-      await widget.api.tkPfBewilligen(f.id, [for (final h in widget.haeuser) if (_haeuser.contains(h)) h]);
+      await tkSenden(context, () => widget.api.tkPfBewilligen(f.id, [for (final h in widget.haeuser) if (_haeuser.contains(h)) h]));
       if (mounted) Navigator.of(context).pop(true);
     } on BestaetigungPerEmail catch (e) {
       if (!mounted) return;
@@ -370,7 +371,7 @@ class _DirektDialogState extends State<_DirektDialog> {
       _fehler = null;
     });
     try {
-      await widget.api.tkPfAnlegen(felder);
+      await tkSenden(context, () => widget.api.tkPfAnlegen(felder));
       if (mounted) Navigator.of(context).pop(true);
     } on BestaetigungPerEmail catch (e) {
       if (!mounted) return;

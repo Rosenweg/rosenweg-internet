@@ -8,6 +8,7 @@ import 'package:rosenweg_internet/attrappe_web.dart';
 import 'package:rosenweg_internet/daten.dart';
 import 'package:rosenweg_internet/daten_web.dart';
 import 'package:rosenweg_internet/seiten/mail_relay.dart';
+import 'package:rosenweg_internet/seiten/netz.dart';
 import 'package:rosenweg_internet/seiten/web_routing.dart';
 
 /// Transport nur fuer diese Tests: bedient allein die [WebAttrappe] und merkt sich die Anfragen.
@@ -487,5 +488,43 @@ void main() {
     expect(find.text('Web-Routing'), findsOneWidget);
     await zeigen(t, relays, groesse: const Size(1280, 2400));
     expect(find.text('Mail-Relays'), findsWidgets);
+  });
+  testWidgets('Portweiterleitung: Gerät an einem allgemeinen Anschluss nie aus dem Internet', (t) async {
+    final daten = PortDaten.aus({
+      'anschluesse': [
+        {
+          'id': 1, 'label': 'RW9-3.OG',
+          'geraete': [
+            {'ip': '100.64.99.34', 'bezeichnung': 'NAS'},
+            {'ip': '100.64.99.37', 'bezeichnung': 'Kellergerät', 'allgemein': true},
+            {'ip': '100.64.99.38', 'bezeichnung': 'Altbestand', 'allgemein': null},
+          ],
+        }
+      ],
+      'haeuser': [9, 13],
+    });
+    expect(daten.geraete.map((g) => g.allgemein), [false, true, false]);
+    final l = await zeigen(t, (api) => PortNeuSeite(api: api, daten: daten));
+    // Gerät der Wohnung: Schalter da, nach der Warnung an
+    await t.tap(find.byType(SwitchListTile));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Ja, aus dem Internet'));
+    await t.pumpAndSettle();
+    expect(t.widget<SwitchListTile>(find.byType(SwitchListTile)).value, isTrue);
+    // Ziel wechseln auf das Gerät am allgemeinen Anschluss: Schalter weg, Erklärung da, wieder nur Rosenweg-Netz
+    await t.tap(find.textContaining('NAS').first);
+    await t.pumpAndSettle();
+    await t.tap(find.textContaining('Kellergerät').last);
+    await t.pumpAndSettle();
+    expect(find.byType(SwitchListTile), findsNothing);
+    expect(find.textContaining('nur im Rosenweg-Netz, nicht aus dem Internet'), findsOneWidget);
+    expect(find.textContaining('Nur im Rosenweg-Netz, aus den gewählten Häusern'), findsOneWidget);
+    await t.enterText(find.widgetWithText(TextField, 'Port am Gerät'), '8080');
+    await t.enterText(find.widgetWithText(TextField, 'Bezeichnung'), 'Sensor Keller');
+    await t.tap(find.text('Beantragen'));
+    await t.pumpAndSettle();
+    final k = l.letzte('POST').koerper as Map;
+    expect(k['umfang'], 'gbt');
+    expect(k['ziel_ip'], '100.64.99.37');
   });
 }

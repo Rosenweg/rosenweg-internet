@@ -122,7 +122,6 @@ class _TkRouterSeiteState extends State<TkRouterSeite> {
       });
 
   Future<void> _anlegen({TkRouterEintrag? einer}) async {
-    setState(() => _legtAn = true);
     final e = await _aktion<TkBootstrap>(
         titel: einer == null ? 'Fehlende Router-CTs anlegen?' : 'Router-CT anlegen?',
         zusammenfassung: einer == null ? 'Alle aktiven Router-CTs anlegen, die im Cluster noch fehlen.' : 'CT ${einer.lxc ?? '?'} für Client-VLAN ${einer.clientVlan ?? '?'}',
@@ -133,9 +132,16 @@ class _TkRouterSeiteState extends State<TkRouterSeite> {
         ],
         ja: 'Anlegen',
         gefaehrlich: false,
-        aktion: () => einer == null ? widget.api.tkRouterBootstrapAlle() : widget.api.tkRouterBootstrap(einer.id));
+        // Der Laufbalken zeigt nur das Anlegen selbst, nicht schon die Rückfrage
+        aktion: () async {
+          if (mounted) setState(() => _legtAn = true);
+          try {
+            return await (einer == null ? widget.api.tkRouterBootstrapAlle() : widget.api.tkRouterBootstrap(einer.id));
+          } finally {
+            if (mounted) setState(() => _legtAn = false);
+          }
+        });
     if (!mounted) return;
-    setState(() => _legtAn = false);
     if (e != null) await showDialog<void>(context: context, builder: (_) => _BootstrapDialog(ergebnis: e));
   }
 

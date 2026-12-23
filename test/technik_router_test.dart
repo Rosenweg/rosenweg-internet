@@ -201,6 +201,20 @@ void main() {
     expect(inRouter(1, 'running'), findsOneWidget);
   });
 
+  testWidgets('Bewohner: kein Technik-Bereich, keine Abfrage der Router', (t) async {
+    t.view.physicalSize = const Size(800, 3000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final a = Attrappe();
+    final s = RosenwegSitzung(appAngaben, transport: a);
+    await s.starten();
+    await t.pumpWidget(RosenwegRahmen(sitzung: s, inhalt: (_) => Haupt(sitzung: s, dienste: Dienste(vpn: SpeicherVpnSpeicher()))));
+    await t.pumpAndSettle();
+    expect(find.descendant(of: find.byType(NavigationBar), matching: find.text('Technik')), findsNothing);
+    expect(find.text('Router-LXCs'), findsNothing);
+    expect(a.anfragen.where((x) => x.pfad.startsWith('/api/isp/client-vlan-routers') || x.pfad == '/api/isp/ipv6-praefixe'), isEmpty);
+  });
+
   testWidgets('403 vom Server: ruhiger Hinweis; Verzeichnis nicht ladbar: die Router bleiben', (t) async {
     final a = await zeigen(t, vorher: (a) => a.erzwungen['GET /api/isp/client-vlan-routers'] = (status: 403, json: {'error': 'Nur Admin'}));
     expect(find.textContaining('Keine Berechtigung: Dieser Bereich ist nur für Technik und Präsident.'), findsOneWidget);

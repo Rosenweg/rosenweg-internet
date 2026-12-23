@@ -12,6 +12,7 @@ import '../dienste.dart';
 import 'technik_anschluss.dart';
 import 'technik_netze.dart';
 import 'technik_ports.dart';
+import 'technik_router.dart';
 import 'technik_v6.dart';
 import 'technik_web.dart';
 import 'technik_senden.dart';
@@ -97,6 +98,10 @@ class _TechnikSeiteState extends State<TechnikSeite> {
         ReiterSeite(
           reiter: const ReiterEintrag(id: 'rp', titel: 'Routing', symbol: Icons.alt_route),
           seite: (_) => TkWebSeite(api: widget.api, fehlerAnzeige: (f, nochmals) => TkFehler(fehler: f, nochmals: nochmals)),
+        ),
+        ReiterSeite(
+          reiter: const ReiterEintrag(id: 'routers', titel: 'Router-LXCs', symbol: Icons.dns_outlined),
+          seite: (_) => TkRouterSeite(api: widget.api, fehlerAnzeige: (f, nochmals) => TkFehler(fehler: f, nochmals: nochmals)),
         ),
       ]);
 }

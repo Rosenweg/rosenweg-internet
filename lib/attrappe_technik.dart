@@ -1570,6 +1570,74 @@ class TechnikAttrappe {
     ],
   };
 
+  /// NOC-Lagebild: GET /api/isp/noc/server (Proxmox-Cluster und PBS).
+  final nocServer = <String, dynamic>{
+    'schwellen': {'sicherungStunden': 30},
+    'pve': {
+      'eingerichtet': true,
+      'ampel': 'gelb',
+      'quorum': {'quorate': true, 'online': 2, 'knoten': 3},
+      'knoten': [
+        {'name': 'pve1', 'ampel': 'gruen', 'gruende': <Object>[], 'online': true, 'cpu': 12, 'ram': 64, 'ram_gesamt': 128000000000, 'last': 1.4, 'kerne': 16, 'uptime_s': 277920, 'ha_lrm': 'active', 'gaeste_laufend': 21, 'gaeste_gesamt': 24},
+        {'name': 'pve2', 'ampel': 'gelb', 'gruende': ['RAM 93 %'], 'online': true, 'cpu': 41, 'ram': 93, 'ram_gesamt': 64000000000, 'last': 6.2, 'kerne': 8, 'uptime_s': 420, 'ha_lrm': 'active', 'gaeste_laufend': 9, 'gaeste_gesamt': 9},
+        {'name': 'pve3', 'ampel': 'rot', 'gruende': ['offline'], 'online': false},
+      ],
+      'ceph': {
+        'ampel': 'gelb',
+        'status': 'HEALTH_WARN',
+        'osd': {'up': 5, 'gesamt': 6},
+        'belegt_prozent': 41,
+        'belegt_bytes': 4100000000000,
+        'gesamt_bytes': 10000000000000,
+        'pruefungen': [
+          {'name': 'OSD_DOWN', 'text': '1 osds down', 'stufe': 'gelb', 'stumm': false},
+          {'name': 'POOL_NO_REDUNDANCY', 'text': null, 'stufe': 'gelb', 'stumm': true},
+        ],
+      },
+      'ssd_ampel': 'gelb',
+      'ssd': [
+        {'knoten': 'pve1', 'geraet': 'nvme0n1', 'osd': true, 'osd_id': 0, 'verbraucht': 12, 'gesund': true, 'ampel': 'gruen', 'modell': 'Beispiel NVMe 1TB', 'gruende': <Object>[]},
+        {'knoten': 'pve2', 'geraet': 'sda', 'osd': false, 'osd_id': null, 'verbraucht': 83, 'gesund': true, 'ampel': 'gelb', 'modell': 'Beispiel SSD 500GB', 'gruende': ['über 80 % verbraucht']},
+        {'knoten': 'pve2', 'geraet': 'sdb', 'osd': false, 'osd_id': null, 'verbraucht': null, 'gesund': false, 'ampel': 'rot', 'modell': '', 'gruende': ['SMART meldet Fehler']},
+      ],
+      'ha': {
+        'ampel': 'rot', 'gruende': ['1 Dienst im Fehler'], 'master': 'pve1', 'started': 11, 'dienste': 12, 'wandernd': 1, 'stopped': 0,
+        'fehler': [
+          {'sid': 'ct:128', 'zustand': 'error'},
+        ],
+      },
+      'gaeste': {
+        'ampel': 'gelb', 'laufend': 30, 'gesamt': 33, 'gestoppt': 3,
+        'soll_laufen': [
+          {'vmid': 142, 'name': 'win-runner', 'knoten': 'pve2'},
+        ],
+      },
+    },
+    'pbs': {
+      'eingerichtet': true,
+      'ampel': 'gelb',
+      'datastores': [
+        {'name': 'haupt', 'ampel': 'gelb', 'gruende': ['über 80 % belegt'], 'belegt_prozent': 82, 'belegt_bytes': 3280000000000, 'gesamt_bytes': 4000000000000, 'tage_bis_voll': 120},
+      ],
+      'sicherungen': {
+        'ampel': 'gelb', 'gaeste': 31, 'juengste_stunden': 3,
+        'zu_alt': [
+          {'gast': 'ct/140', 'name': 'runner', 'grund': '52 h'},
+        ],
+        'ohne': [
+          {'gast': 'vm/142', 'name': 'win-runner'},
+        ],
+      },
+      'jobs': [
+        {'ampel': 'gruen', 'art': 'GC', 'ns': '(Wurzel)', 'zustand': 'ok', 'zuletzt': '2026-12-23T01:00:00Z'},
+        {'ampel': 'gelb', 'art': 'Prüfung', 'ns': 'archiv', 'zustand': 'überfällig', 'zuletzt': null},
+      ],
+      'fehlgeschlagen': [
+        {'art': 'backup', 'ziel': 'ct/140', 'zeit': '2026-12-23T01:30:00Z', 'text': 'connection timed out while reading the chunk index from the datastore'},
+      ],
+    },
+  };
+
   /// Tests: zu einer App liegt kein Schirmbild (mehr) vor.
   bool nocSchirmbildFehlt = false;
 
@@ -1587,6 +1655,7 @@ class TechnikAttrappe {
       '/api/isp/noc/stationen' => nocStationen,
       '/api/isp/noc/fernwartung' => nocFernwartung,
       '/api/isp/noc/android-dauertest' => nocApps,
+      '/api/isp/noc/server' => nocServer,
       _ => null,
     };
     if ((daten == null && bild == null) || methode != 'GET') return null;

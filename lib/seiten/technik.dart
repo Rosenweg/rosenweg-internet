@@ -14,6 +14,7 @@ import 'technik_netze.dart';
 import 'technik_ports.dart';
 import 'technik_router.dart';
 import 'technik_v6.dart';
+import 'technik_vpn.dart';
 import 'technik_web.dart';
 import 'technik_senden.dart';
 
@@ -102,6 +103,10 @@ class _TechnikSeiteState extends State<TechnikSeite> {
         ReiterSeite(
           reiter: const ReiterEintrag(id: 'routers', titel: 'Router-LXCs', symbol: Icons.dns_outlined),
           seite: (_) => TkRouterSeite(api: widget.api, fehlerAnzeige: (f, nochmals) => TkFehler(fehler: f, nochmals: nochmals)),
+        ),
+        ReiterSeite(
+          reiter: const ReiterEintrag(id: 'vpn', titel: 'VPN-Konten', symbol: Icons.vpn_key_outlined),
+          seite: (_) => TkVpnSeite(api: widget.api, dienste: widget.dienste, fehlerAnzeige: (f, nochmals) => TkFehler(fehler: f, nochmals: nochmals)),
         ),
       ]);
 }

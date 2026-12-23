@@ -17,9 +17,12 @@ import 'erschliessung.dart';
 /// Zustand des eigenen Anschlusses, bekannte Stoerungen im Haus, "Stoerung melden"
 /// (Rosenweg Reparatur) und der Speedtest ins Haus.
 class UebersichtSeite extends StatefulWidget {
-  const UebersichtSeite({super.key, required this.api, required this.dienste, this.meldungen = false});
+  const UebersichtSeite({super.key, required this.api, required this.dienste, this.meldungen = false, this.name});
   final IspApi api;
   final Dienste dienste;
+
+  /// Name der angemeldeten Person fuer die Begruessung (wie im Web: nur der Vorname).
+  final String? name;
 
   /// Am Computer nach dem Laden benachrichtigen (dort gibt es keine Abfrage
   /// des Systems); false in Tests, in der Attrappe und auf geteilten Telefonen.
@@ -33,18 +36,33 @@ class _UebersichtSeiteState extends State<UebersichtSeite> {
   List<Anschluss>? _anschluesse;
   Lage? _lage;
   Object? _fehler;
+  Timer? _takt;
 
   @override
   void initState() {
     super.initState();
     neueDaten.addListener(_laden);
     _laden();
+    // Wie das Banner im Web: Wartungen und Dienste-Lage jede Minute neu, solange die Seite offen ist.
+    _takt = Timer.periodic(const Duration(seconds: 60), (_) => _lageNeu());
   }
 
   @override
   void dispose() {
+    _takt?.cancel();
     neueDaten.removeListener(_laden);
     super.dispose();
+  }
+
+  /// Still im Hintergrund: ein Fehler laesst die gezeigte Lage stehen.
+  Future<void> _lageNeu() async {
+    if (_lage == null || _fehler != null) return;
+    try {
+      final l = await widget.api.lage();
+      if (mounted) setState(() => _lage = l);
+    } on Object {
+      // naechste Minute wieder
+    }
   }
 
   Future<void> _laden() async {
@@ -57,7 +75,7 @@ class _UebersichtSeiteState extends State<UebersichtSeite> {
         _anschluesse = r[1] as List<Anschluss>;
       });
       if (widget.meldungen && !HintergrundAbfrage.vomSystem) {
-        await wartungenMelden(await AppSpeicher.app('hintergrund'), (r[0] as Lage).wartungen);
+        await wartungenMelden(await AppSpeicher.app('hintergrund'), (r[0] as Lage).meine);
       }
     } catch (e) {
       if (mounted) setState(() => _fehler = e);
@@ -65,7 +83,7 @@ class _UebersichtSeiteState extends State<UebersichtSeite> {
   }
 
   Future<void> _melden() async {
-    final laufend = [for (final w in _lage?.wartungen ?? const <Wartung>[]) if (w.laeuft) w.titel];
+    final laufend = [for (final w in _lage?.meine ?? const <Wartung>[]) if (w.laeuft) w.titel];
     if (laufend.isNotEmpty) {
       final trotzdem = await frage(context, 'Das ist schon bekannt',
           'Im Haus läuft gerade: ${laufend.join(', ')}.\nMöchtest du trotzdem eine Störung melden?',
@@ -87,6 +105,8 @@ class _UebersichtSeiteState extends State<UebersichtSeite> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          _Kopf(name: widget.name, lage: lage),
+          const SizedBox(height: 8),
           _LageKarte(lage: lage),
           const SizedBox(height: 8),
           if (anschluesse.isEmpty)
@@ -125,6 +145,8 @@ class _UebersichtSeiteState extends State<UebersichtSeite> {
             const SizedBox(height: 8),
             AllgemeinTeil(api: widget.api, anschluesse: anschluesse, geaendert: _laden),
           ],
+          const SizedBox(height: 8),
+          const _AnbieterKarte(),
         ],
       ),
     );
@@ -145,6 +167,7 @@ class _LageKarte extends StatelessWidget {
     final haus = lage.haeuser.isEmpty ? '' : (lage.haeuser.length == 1 ? ' in Rosenweg ${lage.haeuser.first}' : ' im Rosenweg');
     final stoerung = lage.internet == false;
     final ruhig = lage.wartungen.isEmpty && !stoerung;
+    Color farbe(Wartung w) => switch (w.schwere) { 'critical' => f.error, 'warning' => Colors.amber.shade800, _ => f.primary };
     return Abschnitt(
       titel: 'Lage$haus',
       symbol: ruhig ? Icons.check_circle_outline : Icons.warning_amber_outlined,
@@ -157,10 +180,12 @@ class _LageKarte extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Icon(w.laeuft ? Icons.build_circle : Icons.event, size: 20, color: w.schwere == 'critical' ? f.error : f.primary),
+              Icon(w.laeuft ? Icons.build_circle : Icons.event, size: 20, color: farbe(w)),
               const SizedBox(width: 8),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('${w.marke}${w.meinHaus ? '' : ' · betrifft dein Haus nicht'}'.toUpperCase(),
+                      style: Theme.of(context).textTheme.labelSmall?.copyWith(color: farbe(w), fontWeight: FontWeight.w700)),
                   Text(w.titel, style: const TextStyle(fontWeight: FontWeight.w600)),
                   Text(w.laeuft
                       ? 'läuft jetzt${w.bis != null ? ', voraussichtlich bis ${_wann(w.bis)}' : ''}'
@@ -173,6 +198,69 @@ class _LageKarte extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// Begruessung und die drei Lampen der Dienste samt Gesamtstatus (wie Kopf und Fusszeile der Webseite).
+class _Kopf extends StatelessWidget {
+  const _Kopf({required this.name, required this.lage});
+  final String? name;
+  final Lage lage;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final f = Theme.of(context).colorScheme;
+    final vorname = (name ?? '').trim().split(' ').first;
+    Widget lampe(String dienst, bool? ok) => Semantics(
+          label: '$dienst: ${ok == null ? 'unbekannt' : ok ? 'läuft' : 'gestört'}',
+          child: ExcludeSemantics(
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.circle, size: 10, color: ok == null ? f.outline : ok ? Colors.green.shade700 : f.error),
+              const SizedBox(width: 6),
+              Text(dienst),
+            ]),
+          ),
+        );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Hallo${vorname.isEmpty ? '' : ', $vorname'}.', style: t.titleLarge),
+        const SizedBox(height: 6),
+        Wrap(spacing: 16, runSpacing: 4, children: [
+          lampe('Internet', lage.internet),
+          lampe('Mail', lage.mail),
+          lampe('Webdienste', lage.web),
+        ]),
+        const SizedBox(height: 4),
+        Text(lage.alleDiensteOk ? 'Alle Systeme laufen.' : 'Einige Dienste sind eingeschränkt.',
+            style: t.bodySmall?.copyWith(color: lage.alleDiensteOk ? f.onSurfaceVariant : f.error)),
+      ]),
+    );
+  }
+}
+
+/// Feste Angaben zum Internet-Anschluss der Siedlung (wie auf der Webseite).
+class _AnbieterKarte extends StatelessWidget {
+  const _AnbieterKarte();
+
+  @override
+  Widget build(BuildContext context) => Abschnitt(
+        titel: 'Internet-Anschluss',
+        symbol: Icons.public,
+        erklaerung: 'Glasfaser durch Init7, Verteilung im Rosenweg-Netz.',
+        kind: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const AngabeZeile('Anbieter', 'Init7 (Switzerland) Ltd.'),
+          const AngabeZeile('Anschluss', 'Glasfaser'),
+          const AngabeZeile('Übergabepunkt', 'T+T-Raum Rosenweg 9 UG'),
+          const AngabeZeile('WLAN für Bewohner', 'Kostenlos'),
+          const SizedBox(height: 8),
+          Text(
+            'Das Netzwerk und das WLAN werden in erster Linie für die technischen Anlagen am Rosenweg betrieben und den Bewohnern '
+            'ohne Entgelt zur Verfügung gestellt. Die Erschliessung neuer Standorte (Verkabelung, Access Points) wird nach Aufwand verrechnet.',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ]),
+      );
 }
 
 class _SpeedtestKarte extends StatefulWidget {

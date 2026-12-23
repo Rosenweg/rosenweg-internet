@@ -350,7 +350,9 @@ extension VxlanApi on IspApi {
   Future<void> vxAnnehmen(int id, int wohnung) => api.post('/api/isp/vxlans/$id/annehmen', {'wohnung_id': wohnung});
   Future<void> vxWohnungEntfernen(int id, int wohnung) => api.delete('/api/isp/vxlans/$id/wohnungen/$wohnung');
   Future<void> vxBesitzUebergeben(int id, int wohnung) => api.put('/api/isp/vxlans/$id/besitz', {'wohnung_id': wohnung});
-  Future<void> vxBesitzAnnehmen(int id, int wohnung) => api.post('/api/isp/vxlans/$id/besitz/annehmen', {'wohnung_id': wohnung});
+  /// [quelle]: Adresse aus dem eigenen Hausblock; leer = die erste des Blocks (Regel des Servers).
+  Future<void> vxBesitzAnnehmen(int id, int wohnung, {String? quelle}) =>
+      api.post('/api/isp/vxlans/$id/besitz/annehmen', {'wohnung_id': wohnung, if (quelle != null && quelle.trim().isNotEmpty) 'quelle': quelle.trim()});
   Future<void> vxBesitzAblehnen(int id) => api.post('/api/isp/vxlans/$id/besitz/ablehnen', const <String, dynamic>{});
   Future<void> vxAenderungEntscheiden(int id, int aenderung, {required bool ja}) =>
       api.post('/api/isp/vxlans/$id/aenderungen/$aenderung', {'entscheid': ja ? 'ja' : 'nein'});

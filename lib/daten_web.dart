@@ -442,24 +442,33 @@ extension WebApi on IspApi {
     }
   }
 
-  /// Nur die eigenen Routen (fremde oeffentliche liefert der Server gekuerzt mit; die bleiben weg).
+  /// Eigene Routen und, wie im Web, fremde oeffentliche als Anzeige (gekuerzt, ohne Ziel: [WebRoute.fremd]).
   Future<List<WebRoute>> webRouten() async {
     final j = await api.objekt('/api/isp/reverse-proxy');
     return [
       for (final r in (j['routes'] as List? ?? const []))
-        if (r is Map<String, dynamic> && r['fremd'] != true) WebRoute.aus(r),
+        if (r is Map<String, dynamic>) WebRoute.aus(r),
     ];
   }
 
   /// Der Hostname geht klein geschrieben an den Server. Fuer Bewohner wird die Route nie sofort aktiv.
-  Future<WebRoute> webRouteAnlegen({required String hostname, required String backendUrl, bool oeffentlich = false, bool anmeldung = false, String? notizen}) async =>
+  /// [gruppe]: der Eintrag gehoert einer Gruppe statt der Person (nur eigene Gruppen, prueft der Server).
+  Future<WebRoute> webRouteAnlegen(
+          {required String hostname, required String backendUrl, bool oeffentlich = false, bool anmeldung = false, String? notizen, String? gruppe}) async =>
       WebRoute.aus(_alsObjekt(await api.post('/api/isp/reverse-proxy', {
         'hostname': hostname.trim().toLowerCase(),
         'backend_url': backendUrl.trim(),
         'public': oeffentlich,
         'auth_required': anmeldung,
         'notizen': _text(notizen),
+        'owner_group': gruppe == null || gruppe.isEmpty ? null : gruppe.toLowerCase(),
       })));
+
+  /// Gruppen, denen ein Betriebsname gehoeren kann (wie die Auswahl im Web).
+  List<String> get webGruppen => [
+        for (final g in gruppen?.call() ?? const <String>[])
+          if (const {'technik', 'ausschuss', 'praesident', 'präsident'}.contains(g.toLowerCase())) g,
+      ];
 
   Future<void> webRouteLoeschen(int id) => api.delete('/api/isp/reverse-proxy/$id');
 

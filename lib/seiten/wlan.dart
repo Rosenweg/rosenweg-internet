@@ -2,6 +2,7 @@
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:rosenweg_basis/rosenweg_basis.dart';
 
@@ -88,7 +89,7 @@ class _HausKarteState extends State<_HausKarte> {
       erklaerung: k.hinweis,
       kind: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         _Feld('WLAN', k.ssid),
-        if (k.art == WlanArt.eigenesNetz) _Feld('Netz', k.netz),
+        if (k.vlanZeile != null) _Feld('Netz', k.vlanZeile!) else if (k.netz.isNotEmpty) _Feld('Netz', k.netz),
         _PasswortZeile(
           passwort: k.passwort,
           sichtbar: _passwort,
@@ -136,6 +137,15 @@ class _PasswortZeile extends StatelessWidget {
               : const Text('••••••••••'),
         ),
         TextButton(onPressed: umschalten, child: Text(sichtbar ? 'Verbergen' : 'Zeigen')),
+        // Wie im Web (Entscheid Stefan 23.12.2026); das Passwort bleibt dabei verdeckt.
+        IconButton(
+          tooltip: 'Passwort kopieren',
+          icon: const Icon(Icons.copy_outlined),
+          onPressed: () async {
+            await Clipboard.setData(ClipboardData(text: passwort));
+            if (context.mounted) zeigeMeldung(context, 'Passwort kopiert.');
+          },
+        ),
       ]);
 }
 

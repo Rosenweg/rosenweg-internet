@@ -68,6 +68,40 @@ class _VxlanSeiteState extends State<VxlanSeite> {
     );
   }
 
+  /// Wie im Web: wer den Besitz annimmt, waehlt dabei seine Quelle. null = abgebrochen, leer = Vorgabe des Servers.
+  Future<String?> _quelleFragen() async {
+    final c = TextEditingController();
+    final q = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Quelle wählen'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Als neue Besitzerin gibst du die Quelle des VXLANs an: eine freie Adresse aus dem Adressblock deiner Einheit. '
+              'Der Router wird danach umgestellt.'),
+          const SizedBox(height: 12),
+          TextField(
+            controller: c,
+            autocorrect: false,
+            keyboardType: TextInputType.url,
+            decoration: const InputDecoration(labelText: 'Quelle (IP-Adresse)', helperText: 'Leer = die erste Adresse deines Blocks', border: OutlineInputBorder()),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Abbrechen')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, c.text.trim()), child: const Text('Besitz annehmen')),
+        ],
+      ),
+    );
+    c.dispose();
+    return q;
+  }
+
+  Future<void> _besitzAnnehmen(int vxlan, int wohnung) async {
+    final q = await _quelleFragen();
+    if (q == null || !mounted) return;
+    await _tun(() => widget.api.vxBesitzAnnehmen(vxlan, wohnung, quelle: q), danach: 'Du bist jetzt Besitzerin.');
+  }
+
   Future<void> _formular({Vxlan? alt}) async {
     final wahl = alt == null ? [for (final e in _einheiten) e.wohnungId!] : alt.meineDabei;
     if (wahl.isEmpty) return;
@@ -164,7 +198,7 @@ class _VxlanSeiteState extends State<VxlanSeite> {
         for (final u in _zu.uebergaben)
           zeile('${u['besitzer_bezeichnung'] ?? 'Die Besitzerin'} möchte dir „${u['vxlan_name'] ?? 'VXLAN ${u['vni']}'}“ übergeben (an ${u['bezeichnung'] ?? 'deine Wohnung'}).', [
             TextButton(
-              onPressed: () => _tun(() => widget.api.vxBesitzAnnehmen(u['vxlan_id'] as int, u['wohnung_id'] as int), danach: 'Du bist jetzt Besitzerin. Bitte unter „Bearbeiten“ die Quelle prüfen.'),
+              onPressed: () => _besitzAnnehmen(u['vxlan_id'] as int, u['wohnung_id'] as int),
               child: const Text('Annehmen'),
             ),
             TextButton(onPressed: () => _tun(() => widget.api.vxBesitzAblehnen(u['vxlan_id'] as int)), child: const Text('Ablehnen')),
@@ -229,7 +263,7 @@ class _VxlanSeiteState extends State<VxlanSeite> {
           TextButton(
             onPressed: () async {
               final w = await _einheitWaehlen('Mit welcher Einheit übernehmen?', v.meineDabei);
-              if (w != null) await _tun(() => widget.api.vxBesitzAnnehmen(v.id, w), danach: 'Du bist jetzt Besitzerin.');
+              if (w != null && mounted) await _besitzAnnehmen(v.id, w);
             },
             child: const Text('Besitz übernehmen'),
           ),

@@ -92,19 +92,28 @@ class _AnschlussKarteState extends State<AnschlussKarte> {
           subtitle: a.grund == null ? null : Text(a.grund!),
         ),
         AngabeZeile('Wohnung', a.name),
+        if (a.stweg != null) AngabeZeile('STWEG', a.stweg!),
+        if (a.typ != null) AngabeZeile('Art', a.typ!),
         if (a.bandbreite != null) AngabeZeile('Geschwindigkeit', a.bandbreite!),
-        if (a.netz != null) AngabeZeile('Netz', a.netz!),
+        if (a.netz != null || a.vlan != null) AngabeZeile('Netz', [?a.netz, if (a.vlan != null) 'VLAN ${a.vlan}'].join(' · ')),
         if (a.schalter != null) AngabeZeile('Anschlusspunkt', '${a.schalter}${a.port != null ? ', Port ${a.port}' : ''}'),
         if (mitMac) AngabeZeile('Geräte-MAC', a.mac ?? 'nicht hinterlegt'),
+        if (a.reserviertIp != null) AngabeZeile('Zugewiesene Adresse', a.reserviertIp!),
         if (s != null)
           ExpansionTile(
             tilePadding: EdgeInsets.zero,
             title: const Text('Angaben für eine feste Adresse'),
             children: [
               AngabeZeile('IP-Adresse', '${s['ip'] ?? a.reserviertIp ?? '–'}'),
-              AngabeZeile('Maske', '${s['maske'] ?? '–'}'),
+              AngabeZeile('Maske', '${s['maske'] ?? '–'}${s['praefix'] != null ? ' (/${s['praefix']})' : ''}'),
               AngabeZeile('Gateway', '${s['gateway'] ?? '–'}'),
               AngabeZeile('DNS', (s['dns'] as List?)?.join(', ') ?? '–'),
+              if (s['domain'] != null) AngabeZeile('Domäne', '${s['domain']}'),
+              Padding(
+                padding: const EdgeInsets.only(top: 4, bottom: 8),
+                child: Text('Per DHCP bekommst du dieselbe Adresse von selbst. Von Hand ist nur nötig, wenn das Gerät kein DHCP kann.',
+                    style: Theme.of(context).textTheme.bodySmall),
+              ),
             ],
           ),
         if (mitMac)

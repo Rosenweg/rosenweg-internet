@@ -104,6 +104,36 @@ void main() {
     expect(macFehler('ff:ff:ff:ff:ff:ff'), isNotNull);
   });
 
+  test('Welle 7b: Felder wie im Web (STWEG, Wartung fuer alle, VPN, Mailbox, WLAN-Reihenfolge, Adress-Vorschlag)', () {
+    expect(Anschluss.aus({'id': 1, 'label': 'RW9-3.OG', 'stweg': 'RW9'}).stweg, 'RW9');
+    final w = Wartung.aus({'id': 6, 'title': 'Update', 'status': 'active', 'auto_source': 'unifi_device_update'}, meinHaus: false);
+    expect(w.marke, 'Störung/Wartung läuft (UniFi-Update erkannt)');
+    expect(w.automatisch, isTrue);
+    expect(Wartung.aus({'id': 7, 'title': 'Umbau', 'status': 'planned', 'auto_source': 'manual'}).automatisch, isFalse);
+    expect(const Lage(wartungen: [Wartung(id: 1, titel: 'a'), Wartung(id: 2, titel: 'b', meinHaus: false)]).meine.map((x) => x.id), [1]);
+    expect(const Lage(internet: true, mail: false, web: true).alleDiensteOk, isFalse);
+    expect(const Lage().alleDiensteOk, isTrue); // nicht abgefragt zaehlt nicht als Stoerung
+    final v = VpnKonto.aus({'id': 2, 'backend': 'wireguard', 'username': 'peer-2', 'schluessel': 'server', 'gesperrt': false});
+    expect((v.backend, v.benutzer, v.vomServerAbrufbar), ('wireguard', 'peer-2', true));
+    expect(VpnKonto.aus({'id': 1, 'schluessel': 'geraet'}).vomServerAbrufbar, isFalse);
+    expect(VpnKonto.aus({'id': 3, 'schluessel': 'server', 'gesperrt': true}).vomServerAbrufbar, isFalse);
+    final m = Mailbox.aus({'id': 1, 'local_part': 'erika', 'domain': 'beispiel.example', 'status': 'approved', 'auto_approved': true, 'full_name': 'Erika Muster', 'approval_reason': 'ok'});
+    expect((m.auto, m.name, m.grund, m.imapHost, m.imapPort, m.smtpHost, m.smtpPort), (true, 'Erika Muster', 'ok', 'imap.beispiel.example', 993, 'smtp.beispiel.example', 465));
+    expect(Mailbox.aus({'id': 2, 'local_part': 'a', 'domain': 'b.example', 'imap_sni_hostname': 'mx.b.example', 'imap_port': 1993}).imapHost, 'mx.b.example');
+    expect(mailLokalVorschlag('Zoë Müller-Weiß'), 'zoe.muller-weiss');
+    expect(mailLokalVorschlag(null), '');
+    final wl = WlanDaten.aus({
+      'ssid': 'Rosenweg',
+      'wlans': [
+        {'isUserVlan': true, 'vlan': 905, 'network': 'Werkstatt', 'password': 'x'},
+        {'isRkClients': true, 'vlan': 30, 'network': 'RK-Clients', 'password': 'y'},
+        {'hausNr': 9, 'vlan': 99, 'network': 'RW9-Clients', 'password': 'z'},
+      ],
+    });
+    expect(wl.karten.map((k) => k.art), [WlanArt.haus, WlanArt.kooperation, WlanArt.eigenesNetz]);
+    expect(wl.karten.first.vlanZeile, 'VLAN 99 · RW9-Clients');
+  });
+
   test('Stoerungsmeldung: Kategorie netzwerk, Anschluss und Messung, ohne MAC', () {
     final a = Anschluss.aus({'id': 1, 'label': 'RW9-3.OG', 'vlan': 99, 'zustand': 'fehler', 'mac': '94:2a:6f:1c:3b:af', 'grund': 'fremde MAC auf 100.64.99.50'});
     final u = stoerungsUri(anschluss: a, messung: Messung(zeit: DateTime(2026, 11, 28, 14, 5), downMbps: 412.3, upMbps: 8.25, pingMs: 3.4, verbindung: 'WLAN'));

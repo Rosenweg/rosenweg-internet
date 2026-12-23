@@ -5,6 +5,7 @@ import 'package:rosenweg_basis/rosenweg_basis.dart';
 import '../daten.dart';
 import '../daten_technik.dart';
 import '../daten_technik_anschluss.dart';
+import '../daten_technik_appstand.dart';
 import '../daten_technik_berichte.dart';
 import '../daten_technik_meldungen.dart';
 import '../daten_technik_netze.dart';
@@ -12,6 +13,7 @@ import '../daten_technik_ports.dart';
 import '../daten_technik_v6.dart';
 import '../dienste.dart';
 import 'technik_anschluss.dart';
+import 'technik_appstand.dart';
 import 'technik_mail.dart';
 import 'technik_berichte.dart';
 import 'technik_meldungen.dart';
@@ -44,6 +46,7 @@ class _TechnikSeiteState extends State<TechnikSeite> {
   int _allg = 0;
   int _maint = 0;
   int _pve = 0;
+  int _appstand = 0;
   int _problem = 0;
 
   bool get _nurTechnik => tkNurTechnik(widget.api.gruppen?.call() ?? const []);
@@ -84,6 +87,10 @@ class _TechnikSeiteState extends State<TechnikSeite> {
     try {
       final d = await widget.api.tkHostMeldungen();
       _zaehler(() => _pve = d.ungelesen);
+    } catch (_) {}
+    try {
+      final d = await widget.api.tkAppsStand();
+      _zaehler(() => _appstand = d.veraltet);
     } catch (_) {}
     if (_nurTechnik) {
       try {
@@ -143,6 +150,10 @@ class _TechnikSeiteState extends State<TechnikSeite> {
         ReiterSeite(
           reiter: ReiterEintrag(id: 'pvemsg', titel: 'Host-Meldungen', symbol: Icons.dvr_outlined, zaehler: _pve),
           seite: (_) => TkHostMeldungenSeite(api: widget.api, ungelesen: (n) => _zaehler(() => _pve = n), fehlerAnzeige: (f, nochmals) => TkFehler(fehler: f, nochmals: nochmals)),
+        ),
+        ReiterSeite(
+          reiter: ReiterEintrag(id: 'appstand', titel: 'App-Versionen', symbol: Icons.system_update_outlined, zaehler: _appstand),
+          seite: (_) => TkAppStandSeite(api: widget.api, veraltet: (n) => _zaehler(() => _appstand = n), fehlerAnzeige: (f, nochmals) => TkFehler(fehler: f, nochmals: nochmals)),
         ),
         // Problemmeldungen und Zugriffsprotokoll gibt der Server nur der Gruppe Technik – der Präsident sieht die Reiter nicht (wie im Web)
         ReiterSeite(

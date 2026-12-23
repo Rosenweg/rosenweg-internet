@@ -5,8 +5,10 @@ import 'package:rosenweg_basis/rosenweg_basis.dart';
 import '../daten.dart';
 import '../daten_technik.dart';
 import '../daten_technik_anschluss.dart';
+import '../daten_technik_ports.dart';
 import '../dienste.dart';
 import 'technik_anschluss.dart';
+import 'technik_ports.dart';
 
 /// Technik-Sicht (wie isp-admin.html): Reiter wie im Web, je mit Zaehler der offenen Antraege.
 /// Der Reiter erscheint nur fuer Technik und Praesident (Haupt); die Rechte prueft allein der
@@ -23,6 +25,7 @@ class TechnikSeite extends StatefulWidget {
 
 class _TechnikSeiteState extends State<TechnikSeite> {
   int _erschl = 0;
+  int _pf = 0;
   int _allg = 0;
 
   void _zaehler(void Function() setzen) {
@@ -42,6 +45,10 @@ class _TechnikSeiteState extends State<TechnikSeite> {
       final d = await widget.api.tkAllgemein();
       _zaehler(() => _allg = d.offen);
     } catch (_) {}
+    try {
+      final d = await widget.api.tkPortfreigaben();
+      _zaehler(() => _pf = d.offen);
+    } catch (_) {}
   }
 
   @override
@@ -49,6 +56,10 @@ class _TechnikSeiteState extends State<TechnikSeite> {
         ReiterSeite(
           reiter: ReiterEintrag(id: 'erschliessung', titel: 'Erschliessung', symbol: Icons.home_work_outlined, zaehler: _erschl),
           seite: (_) => TkErschliessungSeite(api: widget.api, offen: (n) => _zaehler(() => _erschl = n)),
+        ),
+        ReiterSeite(
+          reiter: ReiterEintrag(id: 'portfreigaben', titel: 'Portweiterleitungen', symbol: Icons.swap_horiz, zaehler: _pf),
+          seite: (_) => TkPortSeite(api: widget.api, offen: (n) => _zaehler(() => _pf = n), fehlerAnzeige: (f, nochmals) => TkFehler(fehler: f, nochmals: nochmals)),
         ),
         ReiterSeite(
           reiter: ReiterEintrag(id: 'allgemein', titel: 'Allgemeine Ports', symbol: Icons.settings_ethernet, zaehler: _allg),

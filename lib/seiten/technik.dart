@@ -13,6 +13,7 @@ import 'technik_anschluss.dart';
 import 'technik_netze.dart';
 import 'technik_ports.dart';
 import 'technik_v6.dart';
+import 'technik_senden.dart';
 
 /// Technik-Sicht (wie isp-admin.html): Reiter wie im Web, je mit Zaehler der offenen Antraege.
 /// Der Reiter erscheint nur fuer Technik und Praesident (Haupt); die Rechte prueft allein der
@@ -369,7 +370,7 @@ class _TkAllgemeinSeiteState extends State<TkAllgemeinSeite> {
   }
 
   Future<void> _freigeben(TkAllgAntrag a) async {
-    final ok = await showDialog<bool>(
+    final ok = await tkDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (_) => _FreigebenDialog(api: widget.api, antrag: a, daten: _daten!),
@@ -411,7 +412,7 @@ class _TkAllgemeinSeiteState extends State<TkAllgemeinSeite> {
       titel: p == null ? 'Allgemeinen Port erfassen' : 'Allgemeinen Port bearbeiten',
       onSpeichern: () async {
         try {
-          await widget.api.tkAllgPortSpeichern(p?.id, formular.currentState!.felder);
+          await tkSenden(context, () => widget.api.tkAllgPortSpeichern(p?.id, formular.currentState!.felder));
         } on BestaetigungPerEmail catch (e) {
           // Anmeldung mit der Karte: gespeichert wird erst nach dem Link in der E-Mail.
           if (mounted) await zeigeEmailBestaetigung(context, e);
@@ -599,7 +600,7 @@ class _FreigebenDialogState extends State<_FreigebenDialog> {
       _fehler = null;
     });
     try {
-      await widget.api.tkAllgFreigeben(widget.antrag.id, port: port, ip: _ip.text.trim(), abweichungOk: _abweichungOk);
+      await tkSenden(context, () => widget.api.tkAllgFreigeben(widget.antrag.id, port: port, ip: _ip.text.trim(), abweichungOk: _abweichungOk));
       if (mounted) Navigator.of(context).pop(true);
     } on BestaetigungPerEmail catch (e) {
       // Anmeldung mit der Karte: die Aktion wartet auf den Link in der E-Mail.

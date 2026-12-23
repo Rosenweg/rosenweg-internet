@@ -387,6 +387,26 @@ void main() {
     expect(inKarte(14, 'Mitnutzer: max@beispiel.example, eva@beispiel.example'), findsOneWidget);
   });
 
+  testWidgets('Verlangt der Server eine frische Anmeldung, fragt die App nach; abgelehnt bleibt sein Satz stehen', (t) async {
+    final (a, _) = await zeigen(t);
+    await t.tap(inKarte(14, 'Mitnutzer'));
+    await t.pumpAndSettle();
+    a.erzwungen['PUT /api/isp/vlan-requests/14'] = (status: 403, json: {'error': 'Bitte zuerst neu anmelden', 'reauth': true});
+    await t.tap(find.text('Mitnutzer speichern'));
+    await t.pumpAndSettle();
+    // Die Rueckfrage der Basis liegt ueber dem eigenen Dialog – nichts wird still wiederholt
+    expect(find.text('Bitte bestätigen'), findsOneWidget);
+    expect(find.text('Bestätigen'), findsOneWidget);
+    expect(schreibend(a), hasLength(1));
+    await t.tap(find.text('Abbrechen').last);
+    await t.pumpAndSettle();
+    expect(find.text('Bitte bestätigen'), findsNothing);
+    // Abgelehnt: der Dialog bleibt offen, der Satz des Servers steht da, kein zweiter Versuch
+    expect(find.text('Mitnutzer von Antrag #14'), findsOneWidget);
+    expect(find.textContaining('Bitte zuerst neu anmelden'), findsOneWidget);
+    expect(schreibend(a), hasLength(1));
+  });
+
   testWidgets('Provisionieren: erst der Plan, dann auf ausdruecklichen Knopf einrichten', (t) async {
     final (a, _) = await zeigen(t);
     await t.tap(inKarte(14, 'Provisionieren'));

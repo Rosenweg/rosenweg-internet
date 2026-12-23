@@ -678,7 +678,7 @@ class TechnikAttrappe {
         'errors': [
           {'step': ct ? 'router_lxc' : 'router_routeros', 'error': 'Router nicht erreichbar'},
         ],
-        'router_lxc_script': ct ? '#!/bin/sh\n# Beispiel: Netz $id auf CT ${r?['lxc_id']} einrichten\npct exec ${r?['lxc_id']} -- usernetz-einrichten ${z['vlan_id']}' : null,
+        'router_lxc_script': ct ? '#!/bin/sh\n# Beispiel: Netz $id auf CT ${r['lxc_id']} einrichten\npct exec ${r['lxc_id']} -- usernetz-einrichten ${z['vlan_id']}' : null,
       };
     }
     if (z['kind'] == 'subnet' && r != null) schritte.add({'step': ct ? 'router_lxc' : 'router_routeros', 'ok': true});

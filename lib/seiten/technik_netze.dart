@@ -7,6 +7,7 @@ import '../daten.dart';
 import '../daten_technik_netze.dart';
 import '../daten_technik_ports.dart' show tkFehlerText;
 import '../dienste.dart';
+import 'technik_senden.dart';
 
 const _rahmen = OutlineInputBorder();
 const _fest = TextStyle(fontFamily: 'monospace');
@@ -92,7 +93,7 @@ class _TkNetzSeiteState extends State<TkNetzSeite> {
   }
 
   Future<void> _genehmigen(TkNetzAntrag a) async {
-    final r = await showDialog<Object>(context: context, barrierDismissible: false, builder: (_) => _GenehmigenDialog(api: widget.api, antrag: a, router: _aktive));
+    final r = await tkDialog<Object>(context: context, builder: (_) => _GenehmigenDialog(api: widget.api, antrag: a, router: _aktive));
     if (r == null || !mounted) return;
     await _laden();
     if (r is TkProvErgebnis && mounted) {
@@ -120,7 +121,7 @@ class _TkNetzSeiteState extends State<TkNetzSeite> {
       aktion: (_) => widget.api.tkNetzDeployed(a.id));
 
   Future<void> _mitnutzer(TkNetzAntrag a) async {
-    final ok = await showDialog<bool>(context: context, barrierDismissible: false, builder: (_) => _MitnutzerDialog(api: widget.api, antrag: a));
+    final ok = await tkDialog<bool>(context: context, builder: (_) => _MitnutzerDialog(api: widget.api, antrag: a));
     if (ok != null && mounted) await _laden();
   }
 
@@ -129,19 +130,19 @@ class _TkNetzSeiteState extends State<TkNetzSeite> {
       zeigeMeldung(context, _routerFehler ? 'Die Liste der Usernetz-Router lässt sich nicht laden.' : 'Noch kein Usernetz-Router angelegt. Bitte zuerst einen Router erfassen.', fehler: true);
       return;
     }
-    final ok = await showDialog<bool>(context: context, barrierDismissible: false, builder: (_) => _RouterDialog(api: widget.api, antrag: a, router: _aktive));
+    final ok = await tkDialog<bool>(context: context, builder: (_) => _RouterDialog(api: widget.api, antrag: a, router: _aktive));
     if (ok != null && mounted) await _laden();
   }
 
   Future<void> _provisionieren(TkNetzAntrag a) async {
-    await showDialog<void>(context: context, barrierDismissible: false, builder: (_) => _ProvDialog(api: widget.api, antrag: a));
+    await tkDialog<void>(context: context, builder: (_) => _ProvDialog(api: widget.api, antrag: a));
     if (mounted) await _laden();
   }
 
   /// Ausdruecklicher Tipp: erst dann holt die App das Passwort (der Server protokolliert das).
   Future<void> _passwortZeigen(TkNetzAntrag a) async {
     try {
-      final pw = await widget.api.tkNetzWlanPasswort(a.id);
+      final pw = await tkSenden(context, () => widget.api.tkNetzWlanPasswort(a.id));
       if (mounted) setState(() => _passwort[a.id] = pw);
     } catch (e) {
       if (mounted) zeigeMeldung(context, tkFehlerText(e), fehler: true);
@@ -389,7 +390,7 @@ class _GenehmigenDialogState extends State<_GenehmigenDialog> {
       _fehler = null;
     });
     try {
-      final r = await widget.api.tkNetzGenehmigen(a.id, felder);
+      final r = await tkSenden(context, () => widget.api.tkNetzGenehmigen(a.id, felder));
       if (mounted) Navigator.of(context).pop<Object>(r ?? true);
     } on BestaetigungPerEmail catch (e) {
       if (!mounted) return;
@@ -510,7 +511,7 @@ class _MitnutzerDialogState extends State<_MitnutzerDialog> {
       _fehler = null;
     });
     try {
-      await widget.api.tkNetzMitnutzer(widget.antrag.id, liste);
+      await tkSenden(context, () => widget.api.tkNetzMitnutzer(widget.antrag.id, liste));
       if (mounted) Navigator.of(context).pop(true);
     } on BestaetigungPerEmail catch (e) {
       if (!mounted) return;
@@ -586,7 +587,7 @@ class _RouterDialogState extends State<_RouterDialog> {
       _fehler = null;
     });
     try {
-      await widget.api.tkNetzRouter(widget.antrag.id, _router);
+      await tkSenden(context, () => widget.api.tkNetzRouter(widget.antrag.id, _router));
       if (mounted) Navigator.of(context).pop(true);
     } on BestaetigungPerEmail catch (e) {
       if (!mounted) return;
@@ -676,7 +677,7 @@ class _ProvDialogState extends State<_ProvDialog> {
       _fehler = null;
     });
     try {
-      final r = await widget.api.tkProvisionieren(widget.antrag.id);
+      final r = await tkSenden(context, () => widget.api.tkProvisionieren(widget.antrag.id));
       if (mounted) {
         setState(() {
           _arbeitet = false;

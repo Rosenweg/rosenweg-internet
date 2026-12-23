@@ -5,6 +5,7 @@ import 'package:rosenweg_basis/rosenweg_basis.dart';
 import '../daten.dart';
 import '../daten_technik_anschluss.dart';
 import 'anschluss.dart';
+import 'technik_senden.dart';
 
 const _rahmen = OutlineInputBorder();
 const _fest = TextStyle(fontFamily: 'monospace');
@@ -64,7 +65,7 @@ class TkAnschlussListe extends StatelessWidget {
 /// Formular «Neuen Anschluss erfassen» / «Anschluss bearbeiten». [anschluss] ohne Nummer ist eine
 /// Vorlage (leer oder aus einem Antrag auf Erschliessung). true = gespeichert.
 Future<bool> zeigeTkAnschluss(BuildContext context, {required IspApi api, required TkAnschluss anschluss}) async =>
-    await showDialog<bool>(context: context, barrierDismissible: false, builder: (_) => _AnschlussDialog(api: api, anschluss: anschluss)) ?? false;
+    await tkDialog<bool>(context: context, builder: (_) => _AnschlussDialog(api: api, anschluss: anschluss)) ?? false;
 
 class _AnschlussDialog extends StatefulWidget {
   const _AnschlussDialog({required this.api, required this.anschluss});
@@ -152,14 +153,14 @@ class _AnschlussDialogState extends State<_AnschlussDialog> {
   Future<void> _reservieren(BlockAdresse adresse, {String? mac}) async {
     final a = _adressen;
     if (a == null) return;
-    final ok = await showDialog<bool>(
+    final ok = await tkDialog<bool>(
       context: context,
       builder: (_) => ReservierenDialog(
         api: widget.api,
         anschluss: a,
         adresse: adresse,
         mac: mac,
-        senden: (ip, m, bez) => widget.api.tkReservieren(_alt.id!, ip: ip, mac: m, bezeichnung: bez),
+        senden: (ip, m, bez) => tkSenden(context, () => widget.api.tkReservieren(_alt.id!, ip: ip, mac: m, bezeichnung: bez)),
         hinweis: 'Sobald es Reservierungen gibt, ist der Port auf die reservierten Geräte gesperrt (alle anderen MACs kommen nicht durch).',
       ),
     );
@@ -252,7 +253,7 @@ class _AnschlussDialogState extends State<_AnschlussDialog> {
       _fehler = null;
     });
     try {
-      final sync = await widget.api.tkAnschlussSpeichern(_alt.id, felder);
+      final sync = await tkSenden(context, () => widget.api.tkAnschlussSpeichern(_alt.id, felder));
       if (!mounted) return;
       if (!sync.ok) {
         await showDialog<void>(
@@ -531,7 +532,7 @@ class _TkFixIpSeiteState extends State<TkFixIpSeite> {
       titel: 'Fix-IP erfassen',
       onSpeichern: () async {
         try {
-          await widget.api.tkFixIpAnlegen(formular.currentState!.felder);
+          await tkSenden(context, () => widget.api.tkFixIpAnlegen(formular.currentState!.felder));
         } on BestaetigungPerEmail catch (e) {
           if (mounted) await zeigeEmailBestaetigung(context, e);
         }

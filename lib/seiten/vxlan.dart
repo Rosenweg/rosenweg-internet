@@ -245,7 +245,19 @@ class _VxlanSeiteState extends State<VxlanSeite> {
   Widget build(BuildContext context) {
     final v = _vxlans;
     if (widget.eingebettet) {
-      if (_fehler != null) return widget.fehlerAnzeige?.call(_fehler!, _laden) ?? FehlerAnzeige(text: fehlerText(_fehler!), nochmals: _laden);
+      if (_fehler != null) {
+        final e = _fehler!;
+        // Eingebettet steht die Liste in einer Scroll-Liste: der Hinweis darf selbst nicht scrollen
+        if (widget.eingebettet) {
+          final rolle = e is KeineBerechtigung;
+          return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Hinweis(rolle ? 'Keine Berechtigung: Dieser Bereich ist nur für Technik und Präsident. (${fehlerText(e)})' : 'VXLANs nicht ladbar: ${fehlerText(e)}',
+                art: rolle ? HinweisArt.info : HinweisArt.fehler),
+            TextButton(onPressed: _laden, child: const Text('Nochmals versuchen')),
+          ]);
+        }
+        return widget.fehlerAnzeige?.call(e, _laden) ?? FehlerAnzeige(text: fehlerText(e), nochmals: _laden);
+      }
       if (v == null) return const Padding(padding: EdgeInsets.all(16), child: LadeAnzeige());
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: _inhalt(context, v));
     }

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
@@ -45,6 +46,8 @@ class _HauptState extends State<Haupt> {
   @override
   void initState() {
     super.initState();
+    // Gruppen der Person (Auswahl «Gehört: der Gruppe …»); nach einem Personenwechsel laedt die Basis selbst neu.
+    unawaited(widget.sitzung.rechte.laden().then((_) {}, onError: (_) {}));
     if (widget.hintergrund == null) return;
     _abmeldenAbmelden = widget.sitzung.vorAbmelden(() => HintergrundAbfrage.abmelden(widget.sitzung.app));
     WidgetsBinding.instance.addPostFrameCallback((_) => _benachrichtigungen());

@@ -1638,6 +1638,97 @@ class TechnikAttrappe {
     },
   };
 
+  /// NOC: Bericht des Runner-Wächters (eigene Runner, GitHub-Runner, Warteschlange, offene Läufe).
+  final nocRunner = <String, dynamic>{
+    'ampel': 'gelb',
+    'wartend': 2,
+    'warnungen': ['win-runner offline'],
+    'runner': [
+      {
+        'name': 'rosenweg-linux-1', 'art': 'linux', 'knoten': 'pve2', 'ct': '140', 'online': true, 'zustand': 'busy', 'ampel': 'gruen',
+        'job': {
+          'repo': 'rosenweg-isp', 'workflow': 'app', 'job': 'linux', 'branch': 'main', 'pr': 45, 'prozent': 40, 'rest_s': 360, 'laufzeit_s': 240,
+          'schritt': 'Tests', 'schritte_fertig': 3, 'schritte_gesamt': 9, 'url': 'https://github.com/Rosenweg/rosenweg-isp/actions/runs/101',
+        },
+        'dienst_cpu_pct': 35, 'dienst_ram_b': 536870912,
+      },
+      {
+        'name': 'rosenweg-win-1', 'art': 'windows', 'knoten': 'pve3', 'ct': '142', 'online': false, 'zustand': 'aus', 'ampel': 'rot',
+        'vm': {'cpu': 0.5, 'ram': 4294967296, 'ram_gesamt': 8589934592},
+      },
+    ],
+    'github': {
+      'max': 20, 'wartend': 1, 'aeltester_wartend_s': 240,
+      'laufend': [
+        {'os': 'macos', 'repo': 'rosenweg-phone', 'workflow': 'app', 'job': 'ios', 'branch': 'main', 'laufzeit_s': 600, 'runner': 'GitHub Actions 7', 'url': 'https://github.com/Rosenweg/rosenweg-phone/actions/runs/202'},
+      ],
+    },
+    'waechter': {'zustand': 'ok', 'alter_min': 1},
+    'letzter_schaltvorgang': {'text': 'win-runner gestartet'},
+    'stau': {'aktiv': true, 'lange': 2, 'grenze_min': 15, 'wartend': 3, 'aeltester_s': 1200},
+    'release': {
+      'aktiv': true,
+      'laeuft': [
+        {'repo': 'rosenweg-isp', 'tag': 'v0.20.0', 'versuche': 0},
+      ],
+      'wartend': <Object>[],
+      'letzte': {'repo': 'rosenweg-phone', 'tag': 'v1.2.0', 'ergebnis': 'ok'},
+      'uebersprungen': <Object>[],
+    },
+    'cts': [
+      {'ct': '140', 'knoten': 'pve2', 'last': 1.5, 'kerne': 8, 'ram_gesamt_b': 8589934592, 'ram_frei_b': 4294967296},
+    ],
+    'warteschlange': [
+      {'repo': 'rosenweg-basis', 'workflow': 'paket', 'job': 'test', 'pr': 12, 'wartezeit_s': 120, 'url': 'https://github.com/Rosenweg/rosenweg-basis/actions/runs/303'},
+    ],
+    'letzte_jobs': [
+      {'runner': 'rosenweg-linux-1', 'repo': 'rosenweg-isp', 'workflow': 'app', 'job': 'linux', 'branch': 'main', 'ergebnis': 'success', 'dauer_s': 480},
+    ],
+    'offen': [
+      {'repo': 'rosenweg-isp', 'workflow': 'app', 'pr': 45, 'status': 'in_progress', 'eigen': 1, 'github': 0, 'mac': 0, 'wartend': 1, 'fertig': 1, 'gesamt': 4, 'alter_s': 300, 'url': 'https://github.com/Rosenweg/rosenweg-isp/actions/runs/101'},
+      for (var i = 1; i <= 8; i++) {'repo': 'rosenweg-basis', 'workflow': 'paket', 'branch': 'zweig-$i', 'status': 'queued', 'eigen': 0, 'github': 0, 'mac': 0, 'wartend': 1, 'fertig': 0, 'gesamt': 1, 'alter_s': 60},
+    ],
+  };
+
+  /// NOC: alle laufenden und wartenden Actions-Läufe samt Release-Warteschlange.
+  final nocActions = <String, dynamic>{
+    'zeit': DateTime.now().toUtc().toIso8601String(),
+    'ampel': 'gruen',
+    'waechter': {'zustand': 'ok'},
+    'warnungen': ['2 Repos nicht lesbar'],
+    'stau': {'aktiv': true, 'lange': 2, 'grenze_min': 15},
+    'summen': {
+      'laufend': 1, 'wartend': 2, 'laeufe': 3, 'jobs_eigen': 1, 'jobs_github': 1, 'jobs_mac': 0, 'jobs_wartend': 2,
+      'status': {'queued': 1, 'waiting': 1},
+    },
+    'laufend': [
+      {
+        'repo': 'rosenweg-isp', 'workflow': 'app', 'pr': 45, 'branch': 'claude/isp-welle8d-mail', 'event': 'pull_request', 'status': 'in_progress', 'versuch': 2,
+        'eigen': 1, 'github': 1, 'mac': 0, 'wartend': 0, 'fertig': 1, 'gesamt': 4, 'arten': ['eigen', 'github'], 'alter_s': 300, 'run_id': 101,
+        'url': 'https://github.com/Rosenweg/rosenweg-isp/actions/runs/101',
+      },
+    ],
+    'wartend': [
+      {'repo': 'rosenweg-phone', 'workflow': 'release', 'branch': 'main', 'event': 'push', 'status': 'queued', 'gesamt': 0, 'arten': <Object>[], 'alter_s': 60},
+      {'repo': 'rosenweg-basis', 'workflow': 'paket', 'branch': 'main', 'event': 'workflow_dispatch', 'status': 'waiting', 'wartend': 1, 'fertig': 0, 'gesamt': 2, 'arten': ['macos'], 'alter_s': 7200},
+    ],
+    'release': {
+      'aktiv': true,
+      'parallel_max': 1,
+      'laeuft': [
+        {'repo': 'rosenweg-isp', 'tag': 'v0.20.0', 'versuche': 1, 'url': 'https://github.com/Rosenweg/rosenweg-isp/actions/runs/404'},
+      ],
+      'wartend': [
+        {'repo': 'rosenweg-phone', 'tag': 'v1.2.0'},
+      ],
+      'letzte': {'repo': 'rosenweg-basis', 'tag': 'v0.21.0', 'ergebnis': 'ok'},
+      'uebersprungen': [
+        {'repo': 'rosenweg-tv', 'tag': 'v0.3.0'},
+      ],
+      'hinweis': 'tv v0.3.0 von Hand neu starten',
+    },
+  };
+
   /// Tests: zu einer App liegt kein Schirmbild (mehr) vor.
   bool nocSchirmbildFehlt = false;
 
@@ -1656,6 +1747,8 @@ class TechnikAttrappe {
       '/api/isp/noc/fernwartung' => nocFernwartung,
       '/api/isp/noc/android-dauertest' => nocApps,
       '/api/isp/noc/server' => nocServer,
+      '/api/isp/noc/runner' => nocRunner,
+      '/api/isp/noc/actions' => nocActions,
       _ => null,
     };
     if ((daten == null && bild == null) || methode != 'GET') return null;

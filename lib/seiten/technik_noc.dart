@@ -10,6 +10,7 @@ import '../daten_technik_noc.dart';
 import '../daten_technik_ports.dart' show tkFehlerText;
 import '../dienste.dart';
 import 'technik_noc_geraete.dart';
+import 'technik_noc_runner.dart';
 import 'technik_noc_server.dart';
 
 // Farben des Lagebilds wie im Web (dunkel, auch wenn die App hell ist – es ist dasselbe Bild
@@ -250,6 +251,9 @@ class _TkNocSeiteState extends State<TkNocSeite> {
   bool _laedt = false;
   final _rx = <num>[], _tx = <num>[];
   final _takte = <Timer>[];
+
+  /// Die Unterseite «Actions-Läufe» ist offen (im selben Reiter, damit sie mit ihm verschwindet).
+  bool _actions = false;
 
   /// Meldet sich bei «NOW»: die Blöcke weiter unten laden dann ebenfalls neu.
   final _jetzt = ValueNotifier<int>(0);
@@ -577,7 +581,7 @@ class _TkNocSeiteState extends State<TkNocSeite> {
         color: _grund,
         child: DefaultTextStyle.merge(
           style: const TextStyle(color: _text),
-          child: ListView(padding: const EdgeInsets.all(16), children: [
+          child: _actions ? TkNocActionsAnsicht(api: widget.api, dienste: widget.dienste, zurueck: () => setState(() => _actions = false)) : ListView(padding: const EdgeInsets.all(16), children: [
             Wrap(spacing: 10, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, alignment: WrapAlignment.spaceBetween, children: [
               Wrap(spacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
                 KeyedSubtree(key: const ValueKey('noc-gesamt'), child: NocLed(_gesamt)),
@@ -624,6 +628,7 @@ class _TkNocSeiteState extends State<TkNocSeite> {
             NocStationenBlock(api: widget.api, intervall: _mind(15), jetzt: _jetzt),
             NocFernwartungBlock(api: widget.api, intervall: _mind(30), jetzt: _jetzt),
             NocAppsBlock(api: widget.api, dienste: widget.dienste, intervall: _mind(60), jetzt: _jetzt),
+            NocRunnerBlock(api: widget.api, dienste: widget.dienste, intervall: _mind(20), jetzt: _jetzt, alleLaeufe: () => setState(() => _actions = true)),
             NocServerBlock(api: widget.api, intervall: _mind(30), jetzt: _jetzt),
           ]),
         ),

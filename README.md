@@ -90,7 +90,8 @@ Vor dem Commit `pubspec_overrides.yaml` entfernen und `flutter pub get` laufen l
 | `lib/daten.dart` | Datenklassen und `InternetApi` (nur „meine“) |
 | `lib/wireguard.dart` | Schlüsselpaar auf dem Gerät (X25519), Konfiguration |
 | `lib/speedtest.dart`, `lib/stoerung.dart` | Messung (LibreSpeed), Link zu Rosenweg Reparatur |
-| `lib/attrappe.dart` | Vorführdaten statt der API (Tests, Bildschirmfotos) |
+| `lib/attrappe.dart` | Vorführdaten statt der API (Tests, Bildschirmfotos, «Vorführung ansehen» in der Fassung aus Google Play) |
+| `docs/play/` | Google Play: Store-Eintrag, Datenschutzangaben, Berechtigungen (Entwürfe; die Konsole bedient Stefan, aus dem Repo wird nichts hochgeladen) |
 | `assets/logo/` | Logo aus dem Baukasten der Basis: `sh assets/logo/erzeugen.sh ../rosenweg-basis` |
 | `linux/paket/` | Debian-Paket (`bauen.sh`, im Bau-Container `im-container.sh`), `paket.conf` = Vorlage für os-stationen |
 | `macos/installer/` | DMG (`bauen.sh`) |

@@ -210,7 +210,8 @@ class TechnikAttrappe {
         for (final f in _anschlussFelder) f: f == 'gastnetz' ? false : (f == 'status' ? (k[f] ?? 'geplant') : k[f]),
       };
       anschluesse.add(zeile);
-      return (status: 200, json: {...zeile, 'unifi_sync': _sync(zeile)});
+      final abgleich = _sync(zeile);
+      return (status: 200, json: {...zeile, 'unifi_sync': abgleich});
     }
     final m = RegExp(r'^/api/isp/subscribers/(\d+)(/adressblock|/reservierungen(?:/(\d+))?)?$').firstMatch(p);
     if (m == null) return _nein(404, 'Nicht gefunden: $methode $p');
@@ -222,7 +223,8 @@ class TechnikAttrappe {
         for (final f in _anschlussFelder) {
           if (k.containsKey(f)) zeile[f] = k[f] == '' ? null : k[f];
         }
-        return (status: 200, json: {...zeile, 'unifi_sync': _sync(zeile)});
+        final abgleich = _sync(zeile);
+        return (status: 200, json: {...zeile, 'unifi_sync': abgleich});
       }
       if (methode == 'DELETE') {
         if (antraege.any((a) => a['subscriber_id'] == id && a['status'] == 'aktiv')) {

@@ -208,7 +208,7 @@ void main() {
     await t.tap(inKarte('erschl-71', 'Anschluss anlegen …'));
     await t.pumpAndSettle();
     expect(find.text('STWEG RW13 · 13.2.1'), findsOneWidget);
-    expect(find.text('glasfaser'), findsOneWidget);
+    expect(find.text('glasfaser'), findsWidgets); // im Formular und in der Karte des Antrags dahinter
     await waehlen(t, 'tk-status', 'aktiv');
     a.tk.syncFehler = true;
     await t.tap(find.widgetWithText(FilledButton, 'Speichern'));

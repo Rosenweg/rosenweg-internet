@@ -178,6 +178,152 @@ class BlockAdresse {
   String get statusText => technik ? 'reserviert' : (belegt ? (quelle == 'reservierung' ? 'belegt (reserviert)' : 'belegt') : 'frei');
 }
 
+/// Eine Portweiterleitung der Person (GET /api/isp/portfreigaben/me, Feld `portfreigaben`).
+class Portfreigabe {
+  const Portfreigabe({
+    required this.id,
+    required this.bezeichnung,
+    required this.status,
+    this.usernetz = false,
+    this.zielName,
+    this.zielIp = '',
+    this.zielIp6,
+    this.zielPort,
+    this.protokoll = 'tcp',
+    this.internet = false,
+    this.quellText,
+    this.oeffentlicherPort,
+    this.erreichbar = const [],
+    this.ablehnungGrund,
+    this.fehler,
+    this.hinweis,
+  });
+  final int id;
+  final String bezeichnung;
+
+  /// 'beantragt' | 'aktiv' | 'abgelehnt' | 'fehler'
+  final String status;
+
+  /// Ziel in einem eigenen Netz (sonst: Geraet mit reservierter Adresse am Anschluss).
+  final bool usernetz;
+  final String? zielName;
+  final String zielIp;
+  final String? zielIp6;
+  final int? zielPort;
+  final String protokoll;
+
+  /// Umfang «internet»: auch aus dem Internet; sonst nur im Rosenweg-Netz.
+  final bool internet;
+  final String? quellText;
+  final int? oeffentlicherPort;
+
+  /// Unter welchen Adressen sie erreichbar ist (oder nach der Bewilligung sein wird).
+  final List<({bool internet, String adresse})> erreichbar;
+  final String? ablehnungGrund;
+  final String? fehler;
+  final String? hinweis;
+
+  factory Portfreigabe.aus(Map<String, dynamic> j) => Portfreigabe(
+        id: _zahl(j['id']) ?? 0,
+        bezeichnung: _text(j['bezeichnung']) ?? 'Portweiterleitung',
+        status: _text(j['status']) ?? 'fehler',
+        usernetz: j['art'] == 'usernetz',
+        zielName: j['art'] == 'usernetz' ? _text(j['usernetz_name']) : _text(j['wohnung_bezeichnung']),
+        zielIp: _text(j['ziel_ip']) ?? '',
+        zielIp6: _text(j['ziel_ip6']),
+        zielPort: _zahl(j['ziel_port']),
+        protokoll: _text(j['protokoll']) ?? 'tcp',
+        internet: j['umfang'] == 'internet',
+        quellText: _text(j['quell_text']),
+        oeffentlicherPort: _zahl(j['oeffentlicher_port']),
+        erreichbar: [
+          for (final e in (j['erreichbar'] as List? ?? const []))
+            if (e is Map && _text(e['adresse']) != null) (internet: e['wo'] != 'GBT', adresse: _text(e['adresse'])!),
+        ],
+        ablehnungGrund: _text(j['ablehnung_grund']),
+        fehler: _text(j['fehler']),
+        hinweis: _text(j['hinweis']),
+      );
+
+  String get statusText => switch (status) {
+        'beantragt' => 'Beantragt – wartet auf die Technik',
+        'aktiv' => 'Aktiv',
+        'abgelehnt' => 'Abgelehnt',
+        _ => 'Fehler',
+      };
+
+  String get protokollText => protokoll == 'beide' ? 'TCP+UDP' : protokoll.toUpperCase();
+  String get umfangText => internet ? 'aus dem Internet' : 'nur im Rosenweg-Netz';
+}
+
+/// Ein Geraet mit reservierter Adresse: moegliches Ziel einer Portweiterleitung.
+class PfGeraet {
+  const PfGeraet({required this.anschluss, required this.ip, this.bezeichnung, this.wohnung, this.ipv6Vorschlaege = const []});
+  final int anschluss;
+  final String ip;
+  final String? bezeichnung;
+  final String? wohnung;
+  final List<String> ipv6Vorschlaege;
+}
+
+/// Ein eigenes Netz (Netzwerk-Antrag mit eigenem IP-Netz) als Ziel; [grund] sagt, warum es (noch) nicht geht.
+class PfUsernetz {
+  const PfUsernetz({required this.id, required this.name, this.subnetV4, this.subnetV6, this.ausgang, this.grund});
+  final int id;
+  final String name;
+  final String? subnetV4;
+  final String? subnetV6;
+  final String? ausgang;
+  final String? grund;
+}
+
+class PortDaten {
+  const PortDaten({this.freigaben = const [], this.geraete = const [], this.usernetze = const [], this.max = 20, this.haeuser = const []});
+  final List<Portfreigabe> freigaben;
+  final List<PfGeraet> geraete;
+  final List<PfUsernetz> usernetze;
+  final int max;
+
+  /// Haeuser des Rosenweg-Netzes, aus denen zugegriffen werden darf; 0 = Kooperation (RK).
+  final List<int> haeuser;
+
+  /// Gibt es ueberhaupt etwas, wofuer man beantragen kann?
+  bool get hatZiele => geraete.isNotEmpty || usernetze.any((u) => u.grund == null);
+
+  factory PortDaten.aus(Map<String, dynamic> j) => PortDaten(
+        freigaben: [for (final f in (j['portfreigaben'] as List? ?? const [])) if (f is Map<String, dynamic>) Portfreigabe.aus(f)],
+        geraete: [
+          for (final a in (j['anschluesse'] as List? ?? const []))
+            if (a is Map<String, dynamic> && _zahl(a['id']) != null)
+              for (final g in (a['geraete'] as List? ?? const []))
+                if (g is Map<String, dynamic> && _text(g['ip']) != null)
+                  PfGeraet(
+                    anschluss: _zahl(a['id'])!,
+                    ip: _text(g['ip'])!,
+                    bezeichnung: _text(g['bezeichnung']),
+                    wohnung: _text(a['label']),
+                    ipv6Vorschlaege: [for (final v in (g['ipv6_vorschlaege'] as List? ?? const [])) '$v'],
+                  ),
+        ],
+        usernetze: [
+          for (final u in (j['usernetze'] as List? ?? const []))
+            if (u is Map<String, dynamic> && _zahl(u['id']) != null)
+              PfUsernetz(
+                id: _zahl(u['id'])!,
+                name: _text(u['name']) ?? 'Netz #${u['id']}',
+                subnetV4: _text(u['subnet_v4']),
+                subnetV6: _text(u['subnet_v6']),
+                ausgang: _text(u['ausgang']),
+                grund: _text(u['grund']),
+              ),
+        ],
+        max: _zahl(j['max']) ?? 20,
+        haeuser: [for (final h in (j['haeuser'] as List? ?? const [])) if (_zahl(h) != null) _zahl(h)!],
+      );
+}
+
+String hausName(int h) => h == 0 ? 'Kooperation (RK)' : 'Haus $h';
+
 enum WlanArt { haus, kooperation, eigenesNetz }
 
 /// Ein WLAN-Passwort der Person (GET /api/isp/../wifi, Feld `wlans`).
@@ -448,6 +594,35 @@ class IspApi {
       api.post('/api/isp/subscribers/me/$anschluss/reservierungen', {'ip': ip, 'mac': mac, 'bezeichnung': bezeichnung});
 
   Future<void> reservierungLoesen(int anschluss, int reservierung) => api.delete('/api/isp/subscribers/me/$anschluss/reservierungen/$reservierung');
+
+  /// Portweiterleitungen der Person samt moeglicher Ziele (reservierte Geraete, eigene Netze).
+  Future<PortDaten> portfreigaben() async => PortDaten.aus(await api.objekt('/api/isp/portfreigaben/me'));
+
+  /// Antrag; die Technik bewilligt, erst dann wird eingerichtet. Entweder [anschluss] (Geraet mit
+  /// reservierter Adresse [zielIp]) oder [usernetz] (Geraet [zielIp] im eigenen Netz).
+  Future<void> portfreigabeBeantragen({
+    int? anschluss,
+    int? usernetz,
+    required String zielIp,
+    required String zielPort,
+    required String protokoll,
+    required bool internet,
+    required List<int> quellHaeuser,
+    String? zielIp6,
+    required String bezeichnung,
+  }) =>
+      api.post('/api/isp/portfreigaben/me', {
+        if (usernetz != null) 'vlan_request_id': usernetz else 'subscriber_id': anschluss,
+        'ziel_ip': zielIp,
+        'ziel_port': zielPort,
+        'protokoll': protokoll,
+        'umfang': internet ? 'internet' : 'gbt',
+        'quell_haeuser': quellHaeuser,
+        'ziel_ip6': zielIp6 == null || zielIp6.isEmpty ? null : zielIp6,
+        'bezeichnung': bezeichnung,
+      });
+
+  Future<void> portfreigabeLoeschen(int id) => api.delete('/api/isp/portfreigaben/me/$id');
 
   /// Gastnetz Rosenweg an der eigenen Dose zu- oder abschalten.
   Future<void> gastnetzSetzen(int anschluss, bool an) => api.put('/api/isp/subscribers/me/$anschluss/gastnetz', {'an': an});

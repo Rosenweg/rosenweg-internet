@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:rosenweg_basis/rosenweg_basis.dart';
 
+import 'attrappe_allgemein.dart';
 import 'attrappe_vxlan.dart';
 import 'attrappe_web.dart';
 import 'dienste.dart';
@@ -53,6 +54,8 @@ class Attrappe implements Transport {
   ];
 
   final _web = WebAttrappe();
+  /// Geraete an allgemeinen Anschluessen (attrappe_allgemein.dart); Tests stellen daran.
+  final allg = AllgAttrappe();
   final _vx = VxAttrappe();
 
   var _naechsterV6 = 52;
@@ -270,7 +273,7 @@ class Attrappe implements Transport {
     final z = erzwungen.remove('$methode $pfad');
     if (z != null) return z;
     final k = koerper is Map ? koerper : const {};
-    final fach = ohneWohnung ? null : (_web.anfrage(methode, pfad, k) ?? _vx.fremdEntscheid(methode, pfad, k) ?? _vx.anfrage(methode, pfad, k, netze: _netze));
+    final fach = ohneWohnung ? null : (_web.anfrage(methode, pfad, k) ?? allg.anfrage(methode, pfad, k) ?? _vx.fremdEntscheid(methode, pfad, k) ?? _vx.anfrage(methode, pfad, k, netze: _netze));
     if (fach != null) return fach;
     switch ('$methode $pfad') {
       case 'GET /api/auth/me':

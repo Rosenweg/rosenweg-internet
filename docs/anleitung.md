@@ -48,6 +48,13 @@ Alle Listen zeigen nur das, was zu dir gehört, auch für Technik und Präsident
 - **Geschwindigkeit:** „Messen“ misst bis zum Server im Rosenweg (Ping, Download, Upload). Im WLAN
   begrenzt oft die Funkstrecke, nicht der Anschluss: zum Vergleich mit dem Kabel messen. Ins
   Internet misst die Init7-Seite („Ins Internet messen“).
+- **Gerät an einem allgemeinen Anschluss** (ganz unten): Für ein eigenes Gerät an einer
+  Netzwerkdose, die nicht zu deiner Wohnung gehört, zum Beispiel ein Access Point im Keller.
+  „Gerät anmelden“: Dose aus der Liste wählen (fehlt sie, den Ort beschreiben), Name und
+  MAC-Adresse des Geräts eintragen und eine freie Adresse aus dem Block deiner Wohnung wählen.
+  Die Technik prüft den Antrag; erst nach der Freigabe ist die Adresse reserviert. Offene
+  Anträge kannst du zurückziehen, eine Freigabe zurückgeben (die Adresse wird wieder frei).
+  Der Abschnitt erscheint nur, wenn du einen Anschluss hast.
 
 ## WLAN
 

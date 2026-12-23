@@ -743,4 +743,71 @@ void main() {
     await zeigen(t, const Size(1200, 800));
     expect(find.byType(NavigationRail), findsOneWidget);
   });
+
+  testWidgets('Allgemeiner Anschluss: Liste, anmelden mit Pruefung wie der Server, zurueckgeben', (t) async {
+    final a = await zeigen(t, const Size(412, 5200));
+    expect(find.text('Gerät an einem allgemeinen Anschluss'), findsOneWidget);
+    expect(find.text('Access Point Keller'), findsOneWidget);
+    expect(find.text('Zivilschutz Nord, Dose 3'), findsOneWidget);
+    expect(find.text('Ort: Waschküche Haus 9, neben dem Fenster'), findsOneWidget);
+    expect(find.text('Grund: Dort gibt es keine Dose'), findsOneWidget);
+
+    await t.tap(find.text('Gerät anmelden'));
+    await t.pumpAndSettle();
+    // leer absenden: Fehler wie der Server, nichts geht raus
+    await t.tap(find.widgetWithText(FilledButton, 'Beantragen'));
+    await t.pumpAndSettle();
+    expect(find.text('Bitte einen Namen für das Gerät angeben'), findsOneWidget);
+    expect(find.text('Keine gültige MAC-Adresse'), findsOneWidget);
+    expect(a.allg.antraege.length, 2);
+    await t.enterText(find.widgetWithText(TextField, 'Name des Geräts'), 'Neuer AP');
+    await t.enterText(find.widgetWithText(TextField, 'MAC-Adresse des Geräts'), '01:00:5e:00:00:01');
+    await t.pumpAndSettle();
+    expect(find.text('Das ist keine Geräte-MAC'), findsOneWidget);
+    await t.enterText(find.widgetWithText(TextField, 'MAC-Adresse des Geräts'), '02-AA-00-00-00-99');
+    await t.tap(find.widgetWithText(FilledButton, 'Beantragen'));
+    await t.pumpAndSettle();
+    expect(find.text('Neuer AP'), findsOneWidget);
+    final neu = a.allg.antraege.first;
+    expect(neu['status'], 'beantragt');
+    expect(neu['mac'], '02:aa:00:00:00:99');
+    expect(neu['port_id'], 2);
+    expect('${neu['ip']}'.startsWith('100.64.99.'), isTrue);
+    expect(neu['ip'], isNot('100.64.99.61')); // die Adresse des aktiven Geraets wird nicht nochmals angeboten
+
+    // aktive Freigabe zurueckgeben
+    await t.tap(find.text('Zurückgeben'));
+    await t.pumpAndSettle();
+    expect(find.text('Freigabe zurückgeben?'), findsOneWidget);
+    await t.tap(find.text('Zurückgeben').last);
+    await t.pumpAndSettle();
+    expect(a.allg.antraege.firstWhere((x) => x['id'] == 41)['status'], 'entzogen');
+    expect(find.text('Beendet'), findsOneWidget);
+  });
+
+  testWidgets('Allgemeiner Anschluss: Dose nicht in der Liste -> Ort als Freitext', (t) async {
+    final a = await zeigen(t, const Size(412, 5200));
+    await t.tap(find.text('Gerät anmelden'));
+    await t.pumpAndSettle();
+    await t.tap(find.byType(DropdownButtonFormField<int>));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Die Dose steht nicht in der Liste …').last);
+    await t.pumpAndSettle();
+    await t.enterText(find.widgetWithText(TextField, 'Name des Geräts'), 'Kamera Velo');
+    await t.enterText(find.widgetWithText(TextField, 'MAC-Adresse des Geräts'), '02:aa:00:00:00:77');
+    await t.tap(find.widgetWithText(FilledButton, 'Beantragen'));
+    await t.pumpAndSettle();
+    expect(find.text('Bitte beschreiben, wo die Dose ist'), findsOneWidget);
+    await t.enterText(find.widgetWithText(TextField, 'Ort der Dose'), 'Veloraum Haus 11, links');
+    await t.tap(find.widgetWithText(FilledButton, 'Beantragen'));
+    await t.pumpAndSettle();
+    expect(a.allg.antraege.first['port_id'], isNull);
+    expect(a.allg.antraege.first['ort'], 'Veloraum Haus 11, links');
+    expect(find.text('Ort: Veloraum Haus 11, links'), findsOneWidget);
+  });
+
+  testWidgets('Allgemeiner Anschluss: ohne Anschluss kein Abschnitt', (t) async {
+    await zeigen(t, const Size(412, 3200), ohneWohnung: true);
+    expect(find.text('Gerät an einem allgemeinen Anschluss'), findsNothing);
+  });
 }

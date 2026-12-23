@@ -10,6 +10,7 @@ import '../daten.dart';
 import '../dienste.dart';
 import '../speedtest.dart';
 import '../stoerung.dart';
+import 'allgemein.dart';
 import 'anschluss.dart';
 
 /// Zustand des eigenen Anschlusses, bekannte Stoerungen im Haus, "Stoerung melden"
@@ -113,6 +114,12 @@ class _UebersichtSeiteState extends State<UebersichtSeite> {
           ),
           const SizedBox(height: 8),
           _SpeedtestKarte(dienste: widget.dienste),
+          // Anschluss-Thema (kein Netzwerk-Antrag): eigenes Geraet an einer Dose, die zu keiner Wohnung gehoert.
+          // Selten gebraucht, darum ganz unten; ohne Anschluss oder ohne Server-Funktion erscheint nichts.
+          if (anschluesse.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            AllgemeinTeil(api: widget.api, anschluesse: anschluesse, geaendert: _laden),
+          ],
         ],
       ),
     );

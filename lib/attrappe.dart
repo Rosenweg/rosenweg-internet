@@ -50,6 +50,29 @@ class Attrappe implements Transport {
     },
   ];
 
+  var _naechsterV6 = 52;
+
+  /// IPv6-/60 fuer eigene Router (ipv6-client): ein aktives fuer den Router am Anschluss.
+  final _v6 = <Map<String, dynamic>>[
+    {
+      'id': 51, 'subscriber_id': 1, 'geraet_mac': '94:2a:6f:1c:3b:af', 'geraet_bezeichnung': 'Router am Anschluss', 'geraet_ip': '100.64.99.50',
+      'status': 'aktiv', 'praefix': '2a02:16a:1400:f930::/60', 'wohnung_bezeichnung': 'RW9-3.OG', 'haus': 9, 'ablehnung_grund': null,
+      'einrichtung': {
+        'praefix': '2a02:16a:1400:f930::/60',
+        'praefixe64': [for (var i = 0; i < 16; i++) '2a02:16a:1400:f93${i.toRadixString(16)}::/64'],
+        'hinweise': [
+          'Im Router als statische IPv6-Präfixe eintragen (je Netz ein /64 aus der Liste), kein NAT/NPTv6.',
+          'Die WAN-Adresse muss fest bleiben (EUI-64 oder fest eingestellt, keine Privacy-Adresse): an sie ist das /60 geroutet.',
+        ],
+      },
+    },
+  ];
+
+  List<Map<String, dynamic>> get _v6Geraete => [
+        {'ip': '100.64.99.50', 'mac': _mac, 'bezeichnung': 'Router am Anschluss', 'anschluss_router': true},
+        for (final e in _reserviert.entries) {'ip': '100.64.99.${e.key}', 'mac': e.value['mac'], 'bezeichnung': e.value['bezeichnung']},
+      ];
+
   var _naechstesNetz = 10;
 
   /// Netzwerk-Antraege (vlan-requests): ein laufendes eigenes Netz mit WLAN, eines als Mitnutzer,
@@ -303,6 +326,32 @@ class Attrappe implements Transport {
         );
       case 'POST /api/isp/portfreigaben/me':
         return _pfAnlegen(k);
+      case 'GET /api/isp/ipv6-client/me':
+        return (
+          status: 200,
+          json: {
+            'antraege': ohneWohnung ? [] : _v6,
+            'anschluesse': ohneWohnung
+                ? []
+                : [
+                    {'id': 1, 'label': 'RW9-3.OG', 'haus': 9, 'geraete': _v6Geraete}
+                  ],
+          }
+        );
+      case 'POST /api/isp/ipv6-client/me':
+        if (k['subscriber_id'] != 1) return (status: 403, json: {'error': 'Das ist nicht dein Anschluss'});
+        final g = _v6Geraete.where((g) => g['mac'] == k['mac']).firstOrNull;
+        if (g == null) {
+          return (status: 400, json: {'error': 'Das Gerät hat keine Reservierung an diesem Anschluss — zuerst unter «Mein Anschluss» eine Adresse reservieren'});
+        }
+        if (_v6.any((a) => a['geraet_mac'] == k['mac'] && (a['status'] == 'beantragt' || a['status'] == 'aktiv'))) {
+          return (status: 409, json: {'error': 'Für dieses Gerät gibt es schon einen offenen oder aktiven Antrag'});
+        }
+        _v6.insert(0, {
+          'id': _naechsterV6++, 'subscriber_id': 1, 'geraet_mac': g['mac'], 'geraet_bezeichnung': g['bezeichnung'], 'geraet_ip': g['ip'],
+          'status': 'beantragt', 'praefix': null, 'wohnung_bezeichnung': 'RW9-3.OG', 'haus': 9, 'ablehnung_grund': null,
+        });
+        return (status: 200, json: _v6.first);
       case 'GET /api/isp/vlan-requests?nur=meine':
         return (status: 200, json: {'vlan_requests': ohneWohnung ? [] : _netze});
       case 'POST /api/isp/vlan-requests':
@@ -428,6 +477,14 @@ class Attrappe implements Transport {
       final vorher = _pf.length;
       _pf.removeWhere((f) => '${f['id']}' == pf.group(1));
       return _pf.length == vorher ? (status: 404, json: {'error': 'Portweiterleitung nicht gefunden'}) : (status: 200, json: {'ok': true});
+    }
+    final v6 = RegExp(r'^DELETE /api/isp/ipv6-client/me/(\d+)$').firstMatch('$methode $pfad');
+    if (v6 != null) {
+      final z = _v6.where((a) => '${a['id']}' == v6.group(1)).firstOrNull;
+      if (z == null) return (status: 404, json: {'error': 'Antrag nicht gefunden'});
+      if (z['status'] == 'aktiv') return (status: 409, json: {'error': 'Aktives Präfix — zum Zurückgeben bitte der Technik melden'});
+      _v6.remove(z);
+      return (status: 200, json: {'ok': true});
     }
     final nz = RegExp(r'^(PUT|DELETE) /api/isp/vlan-requests/(\d+)(/[a-z-]+)?$').firstMatch('$methode $pfad');
     if (nz != null) return _netzAnfrage(methode, int.parse(nz.group(2)!), nz.group(3), k);

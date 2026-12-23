@@ -191,7 +191,7 @@ void main() {
     await t.tap(find.text('Netz').last);
     await t.pumpAndSettle();
     expect(find.text('Drucker für Haus 13'), findsOneWidget);
-    expect(find.text('Aktiv'), findsOneWidget);
+    expect(find.text('Aktiv'), findsNWidgets(2)); // dazu das aktive IPv6-Präfix
     expect(find.textContaining('nur im Rosenweg-Netz · aus Häuser 9, 13'), findsOneWidget);
     expect(find.textContaining('GBT'), findsNothing); // das Fachwort kommt in der App nicht vor
     await t.tap(find.text('Portweiterleitung beantragen'));
@@ -374,6 +374,41 @@ void main() {
     await t.tap(find.text('Abbrechen'));
     await t.pumpAndSettle();
     expect(find.text('Werkstatt'), findsOneWidget);
+  });
+
+  testWidgets('IPv6 fuer eigenen Router: aktives Praefix mit Netzen und Hinweisen; beantragen nur fuer freie Geraete; zurueckziehen', (t) async {
+    final a = await zeigen(t, const Size(412, 5200));
+    await t.tap(find.text('Netz').last);
+    await t.pumpAndSettle();
+    expect(find.text('IPv6 für eigenen Router'), findsOneWidget);
+    expect(find.text('2a02:16a:1400:f930::/60'), findsOneWidget);
+    expect(find.textContaining('kein NAT/NPTv6'), findsOneWidget);
+    expect(find.textContaining('bitte der Technik melden'), findsOneWidget); // aktives gibt nur die Technik zurueck
+    await t.tap(find.text('Die 16 Netze (/64) daraus'));
+    await t.pumpAndSettle();
+    expect(find.text('2a02:16a:1400:f93f::/64'), findsOneWidget);
+
+    await t.tap(find.text('IPv6-Präfix beantragen'));
+    await t.pumpAndSettle();
+    // Der Router am Anschluss hat schon ein Praefix: zur Wahl steht nur der reservierte Drucker.
+    expect(find.textContaining('Router am Anschluss – 100.64.99.50'), findsNothing);
+    expect(find.textContaining('Drucker Büro – 100.64.99.31 (RW9-3.OG)'), findsOneWidget);
+    await t.tap(find.text('Beantragen'));
+    await t.pumpAndSettle();
+    final post = a.anfragen.lastWhere((r) => r.methode == 'POST');
+    expect(post.pfad, '/api/isp/ipv6-client/me');
+    expect(post.koerper, {'subscriber_id': 1, 'mac': 'd8:3a:dd:10:20:31'});
+    expect(find.text('Drucker Büro'), findsOneWidget);
+    expect(find.textContaining('Sie bestätigt ihn und teilt das Präfix zu'), findsOneWidget);
+    // Jetzt ist kein Geraet mehr frei.
+    expect(t.widget<ButtonStyleButton>(find.ancestor(of: find.text('IPv6-Präfix beantragen'), matching: find.bySubtype<ButtonStyleButton>())).onPressed, isNull);
+
+    await t.tap(find.descendant(of: find.ancestor(of: find.text('Drucker Büro'), matching: find.byType(Container)).first, matching: find.text('Zurückziehen')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Zurückziehen').last);
+    await t.pumpAndSettle();
+    expect(a.anfragen.any((r) => r.methode == 'DELETE' && r.pfad == '/api/isp/ipv6-client/me/52'), isTrue);
+    expect(find.text('Drucker Büro'), findsNothing);
   });
 
   testWidgets('WLAN: Haus-Passwort erst nach Zeigen, kein Teilen; Gast-QR teilbar', (t) async {

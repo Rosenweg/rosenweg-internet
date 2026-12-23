@@ -52,7 +52,7 @@ class TkVerbindungFilter {
         'limit': '5000',
       }).query;
 
-  /// Dateiname des Exports wie im Web: verbindungen_<von>_<bis>.
+  /// Dateiname des Exports wie im Web: `verbindungen_<von>_<bis>`.
   String get dateiname => 'verbindungen_${von == null ? '' : tag(von!)}_${bis == null ? '' : tag(bis!)}';
 }
 

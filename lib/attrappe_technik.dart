@@ -1447,7 +1447,7 @@ class TechnikAttrappe {
   ];
 
   /// Verbindungsnachweis, DMARC, Netzwerk: adminOnly auf dem Server (403 «Admin-Rechte erforderlich»).
-  ApiAntwort? _netzTechnik(String methode, Uri uri, {required bool darf}) {
+  ApiAntwort? _verbindungTechnik(String methode, Uri uri, {required bool darf}) {
     final p = uri.path;
     if (methode != 'GET' || (p != '/api/connections' && p != '/api/connections/stats' && p != '/api/dmarc/reports')) return null;
     if (!darf || netzOhneAdmin) return _nein(403, 'Admin-Rechte erforderlich');
@@ -1803,8 +1803,8 @@ class TechnikAttrappe {
     if (stand != null) return stand;
     final ap = _apTechnik(methode, uri, k, darf: darf, nurTechnik: nurTechnik ?? darf);
     if (ap != null) return ap;
-    final netz = _netzTechnik(methode, uri, darf: darf);
-    if (netz != null) return netz;
+    final verbindung = _verbindungTechnik(methode, uri, darf: darf);
+    if (verbindung != null) return verbindung;
     final bericht = _berichteTechnik(methode, uri, k, nurTechnik: nurTechnik ?? darf);
     if (bericht != null) return bericht;
     // Routing: Bewohner bekommen auf denselben Pfaden ihre eigenen Eintraege (Bewohner-Attrappe)

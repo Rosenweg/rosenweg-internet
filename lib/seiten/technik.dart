@@ -6,9 +6,11 @@ import '../daten.dart';
 import '../daten_technik.dart';
 import '../daten_technik_anschluss.dart';
 import '../daten_technik_ports.dart';
+import '../daten_technik_v6.dart';
 import '../dienste.dart';
 import 'technik_anschluss.dart';
 import 'technik_ports.dart';
+import 'technik_v6.dart';
 
 /// Technik-Sicht (wie isp-admin.html): Reiter wie im Web, je mit Zaehler der offenen Antraege.
 /// Der Reiter erscheint nur fuer Technik und Praesident (Haupt); die Rechte prueft allein der
@@ -26,6 +28,7 @@ class TechnikSeite extends StatefulWidget {
 class _TechnikSeiteState extends State<TechnikSeite> {
   int _erschl = 0;
   int _pf = 0;
+  int _v6 = 0;
   int _allg = 0;
 
   void _zaehler(void Function() setzen) {
@@ -49,6 +52,10 @@ class _TechnikSeiteState extends State<TechnikSeite> {
       final d = await widget.api.tkPortfreigaben();
       _zaehler(() => _pf = d.offen);
     } catch (_) {}
+    try {
+      final d = await widget.api.tkV6Antraege();
+      _zaehler(() => _v6 = d.offen);
+    } catch (_) {}
   }
 
   @override
@@ -60,6 +67,10 @@ class _TechnikSeiteState extends State<TechnikSeite> {
         ReiterSeite(
           reiter: ReiterEintrag(id: 'portfreigaben', titel: 'Portweiterleitungen', symbol: Icons.swap_horiz, zaehler: _pf),
           seite: (_) => TkPortSeite(api: widget.api, offen: (n) => _zaehler(() => _pf = n), fehlerAnzeige: (f, nochmals) => TkFehler(fehler: f, nochmals: nochmals)),
+        ),
+        ReiterSeite(
+          reiter: ReiterEintrag(id: 'clientrouter', titel: 'IPv6 Client-Router', symbol: Icons.router_outlined, zaehler: _v6),
+          seite: (_) => TkV6Seite(api: widget.api, offen: (n) => _zaehler(() => _v6 = n), fehlerAnzeige: (f, nochmals) => TkFehler(fehler: f, nochmals: nochmals)),
         ),
         ReiterSeite(
           reiter: ReiterEintrag(id: 'allgemein', titel: 'Allgemeine Ports', symbol: Icons.settings_ethernet, zaehler: _allg),

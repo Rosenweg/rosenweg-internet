@@ -76,7 +76,7 @@ class Anschluss {
         mac: _text(j['mac']),
         netz: _text(j['netz_name']),
         zustand: _text(j['zustand']) ?? '',
-        grund: _text(j['grund']),
+        grund: mehrzahl(_text(j['grund'])),
         statisch: j['statisch'] is Map<String, dynamic> ? j['statisch'] as Map<String, dynamic> : null,
         gastnetz: j['gastnetz'] == true,
         adressblock: j['adressblock'] is Map<String, dynamic> ? Adressblock.aus(j['adressblock'] as Map<String, dynamic>) : null,
@@ -174,8 +174,11 @@ class BlockAdresse {
         eigeneReservierung: _zahl(j['eigene_reservierung_id']),
       );
 
-  /// Wie im Web: "reserviert" (Technik), "belegt", "belegt (reserviert)", "frei".
-  String get statusText => technik ? 'reserviert' : (belegt ? (quelle == 'reservierung' ? 'belegt (reserviert)' : 'belegt') : 'frei');
+  /// "reserviert" (Technik), "belegt", "belegt (reserviert)", "frei". Laeuft ein reserviertes
+  /// Geraet gerade, meldet der Server `quelle: client` und `reserviert: true`: auch das ist
+  /// "belegt (reserviert)" (Geraetetest 23.12.: sonst steht "belegt" neben "Lösen").
+  String get statusText =>
+      technik ? 'reserviert' : (belegt ? (reserviert || quelle == 'reservierung' ? 'belegt (reserviert)' : 'belegt') : 'frei');
 }
 
 /// Eine Portweiterleitung der Person (GET /api/isp/portfreigaben/me, Feld `portfreigaben`).
@@ -427,6 +430,10 @@ class NetzAntrag {
   /// Wie der Server: das WLAN des Netzes gibt es fuer Antragsteller und Mitnutzer, sobald es genehmigt ist.
   bool get wlanSichtbar => mitWlan && (eigentuemer || mitnutzer) && laeuft;
 }
+
+/// Der Server schreibt "4 Gerät(e) im VLAN": hier mit richtiger Ein- und Mehrzahl.
+String? mehrzahl(String? text) =>
+    text?.replaceAllMapped(RegExp(r'(\d+) Gerät\(e\)'), (m) => m[1] == '1' ? '1 Gerät' : '${m[1]} Geräte');
 
 /// Dieselbe Regel wie der Server (VLAN_NAME_RE): leer erlaubt, sonst 1–32 Zeichen ohne Umlaute.
 String? netzNameFehler(String name) =>

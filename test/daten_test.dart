@@ -65,6 +65,10 @@ void main() {
     expect(b.bereich, '100.64.99.30 – 100.64.99.35');
     expect(b.freie.map((x) => x.ip), ['100.64.99.35']);
     expect(b.adressen.map((x) => x.statusText), ['reserviert', 'belegt (reserviert)', 'belegt', 'belegt', 'belegt', 'frei']);
+    // Ein reserviertes Geraet, das gerade laeuft: der Server meldet quelle client + reserviert.
+    expect(BlockAdresse.aus({'ip': '100.64.99.36', 'belegt': true, 'quelle': 'client', 'reserviert': true, 'eigene_reservierung_id': 5}).statusText, 'belegt (reserviert)');
+    expect(mehrzahl('4 Gerät(e) im VLAN, keine MAC hinterlegt'), '4 Geräte im VLAN, keine MAC hinterlegt');
+    expect(mehrzahl('1 Gerät(e) im VLAN'), '1 Gerät im VLAN');
     expect(b.adressen[1].eigeneReservierung, 21);
     expect(b.adressen[1].mac, 'd8:3a:dd:10:20:31');
     // festhalten: nur ein laufendes Geraet ohne Reservierung, mit sauberer MAC, die noch keine Reservierung hat

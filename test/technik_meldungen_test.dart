@@ -47,6 +47,15 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  /// Wie [tippen], aber ohne auf Stillstand zu warten: hinter der Rueckfrage laeuft die Anzeige «speichert» des Formulars weiter.
+  Future<void> tippenBisRueckfrage(WidgetTester t, Finder f) async {
+    await t.ensureVisible(f);
+    await t.pumpAndSettle();
+    await t.tap(f);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+  }
+
   Iterable<({String methode, String pfad, Object? koerper})> schreibend(Attrappe a) =>
       a.anfragen.where((x) => x.methode != 'GET' && (x.pfad.startsWith('/api/isp/maintenance') || x.pfad.startsWith('/api/pve-messages')));
 
@@ -86,7 +95,7 @@ void main() {
     await tippen(t, find.byKey(const ValueKey('mt-haus-9')));
     await tippen(t, find.byKey(const ValueKey('mt-haus-4')));
     await tippen(t, find.byKey(const ValueKey('mt-wa')));
-    await tippen(t, find.text('Speichern'));
+    await tippenBisRueckfrage(t, find.text('Speichern'));
     // vor dem Speichern steht da, wer was bekommt
     expect(find.text('Wartung speichern?'), findsOneWidget);
     expect(find.textContaining('Bereich: Häuser: RW4, RW9'), findsOneWidget);
@@ -97,7 +106,7 @@ void main() {
     expect(schreibend(a), isEmpty);
     expect(find.text('Nicht gespeichert.'), findsOneWidget);
 
-    await tippen(t, find.text('Speichern'));
+    await tippenBisRueckfrage(t, find.text('Speichern'));
     await t.tap(find.text('Speichern').last);
     await t.pumpAndSettle();
     expect(schreibend(a).single.methode, 'POST');
@@ -153,7 +162,7 @@ void main() {
     await tippen(t, find.byKey(const ValueKey('mt-status')));
     await t.tap(find.text('läuft (active)').last);
     await t.pumpAndSettle();
-    await tippen(t, find.text('Speichern'));
+    await tippenBisRueckfrage(t, find.text('Speichern'));
     expect(find.text('Wartung speichern?'), findsOneWidget);
     expect(find.textContaining('Bereich: Häuser: RW13'), findsOneWidget);
     expect(find.textContaining('Mit dem Status «active» geht die Start-Meldung sofort hinaus.'), findsOneWidget);

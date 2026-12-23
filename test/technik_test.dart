@@ -150,7 +150,7 @@ void main() {
       await oeffnen(t);
       expect(find.text('Erschliessung'), findsOneWidget);
       expect(find.text('Allgemeine Ports'), findsOneWidget);
-      expect(find.text('2'), findsNWidgets(2)); // je zwei offene Antraege
+      expect(find.text('2'), findsNWidgets(3)); // je zwei offene Antraege, zwei ungelesene Host-Meldungen
       expect(inKarte('erschl-71', '13.2.1'), findsOneWidget);
       expect(inKarte('erschl-71', 'Gewünscht: Glasfaser'), findsOneWidget);
       expect(inKarte('erschl-71', 'Dose im Wohnzimmer gewünscht'), findsOneWidget);

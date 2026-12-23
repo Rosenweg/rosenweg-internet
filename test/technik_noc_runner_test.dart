@@ -290,6 +290,32 @@ void main() {
     expect(find.byKey(const ValueKey('noc-release-laeuft')), findsNothing);
   });
 
+  testWidgets('Wandbild: 5-Sekunden-Takt, grössere Schrift und Weltzeit; zurück zum Lagebild', (t) async {
+    final a = await zeigen(t);
+    double schrift() => MediaQuery.of(t.element(find.byKey(const ValueKey('noc-gesamt')))).textScaler.scale(100);
+    expect(find.text('Auto-Refresh 30s'), findsOneWidget);
+    expect(find.textContaining('UTC '), findsNothing);
+    expect(schrift(), 100);
+    final vorher = a.anfragen.where((x) => x.pfad == '/api/isp/noc/dashboard').length;
+
+    await t.tap(find.text('Wandbild'));
+    await t.pumpAndSettle();
+    expect(find.text('Auto-Refresh 5s'), findsOneWidget);
+    expect(find.textContaining('  ·  UTC '), findsOneWidget);
+    expect(schrift(), 125);
+    expect(find.byKey(const ValueKey('noc-runner-0')), findsOneWidget);
+    // alle 5 Sekunden neu
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpAndSettle();
+    expect(a.anfragen.where((x) => x.pfad == '/api/isp/noc/dashboard').length, vorher + 2);
+
+    await t.tap(find.text('Wandbild aus'));
+    await t.pumpAndSettle();
+    expect(find.text('Auto-Refresh 30s'), findsOneWidget);
+    expect(find.textContaining('UTC '), findsNothing);
+    expect(schrift(), 100);
+  });
+
   testWidgets('Actions-Läufe: 403 wird als «Kein Zugang» gezeigt', (t) async {
     final a = await zeigen(t);
     a.erzwungen['GET /api/isp/noc/actions'] = (status: 403, json: {'error': 'Nur für Technik oder Präsident'});

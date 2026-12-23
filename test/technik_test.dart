@@ -18,7 +18,8 @@ void main() {
 
   /// Die App nach der Anmeldung; [technik]: die Person gehoert zur Gruppe Technik.
   Future<Attrappe> zeigen(WidgetTester t, {bool technik = true, bool geteilt = false, void Function(Attrappe a)? vorher}) async {
-    t.view.physicalSize = const Size(412, 3000);
+    // breit genug fuer alle Reiter der Technik (die Testschrift laeuft weit), aber noch die Handy-Anordnung
+    t.view.physicalSize = const Size(800, 3000);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     geoeffnet = [];
@@ -45,6 +46,8 @@ void main() {
     await t.tap(reiterTechnik);
     await t.pumpAndSettle();
     if (reiter != null) {
+      await t.ensureVisible(find.text(reiter));
+      await t.pumpAndSettle();
       await t.tap(find.text(reiter));
       await t.pumpAndSettle();
     }
@@ -150,7 +153,7 @@ void main() {
       expect(find.text('Allgemeine Ports'), findsOneWidget);
       expect(find.text('2'), findsNWidgets(2)); // je zwei offene Antraege
       expect(inKarte('erschl-71', '13.2.1'), findsOneWidget);
-      expect(inKarte('erschl-71', 'Gewünscht: Glasfaser bis in die Wohnung'), findsOneWidget);
+      expect(inKarte('erschl-71', 'Gewünscht: Glasfaser'), findsOneWidget);
       expect(inKarte('erschl-71', 'Dose im Wohnzimmer gewünscht'), findsOneWidget);
       expect(inKarte('erschl-71', '#71 · STWEG RW13 · hans.beispiel@example.org (Eigentümer) · 2026-12-20'), findsOneWidget);
       expect(inKarte('erschl-72', 'Anschluss #9 besteht schon (geplant). Bitte öffnen und aktiv setzen.'), findsOneWidget);
@@ -181,6 +184,8 @@ void main() {
     expect(find.byKey(const ValueKey('erschl-71')), findsOneWidget);
     // Auch der zweite Reiter
     a.erzwungen['GET /api/isp/allgemeine-ports'] = nein;
+    await t.ensureVisible(find.text('Allgemeine Ports'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Allgemeine Ports'));
     await t.pumpAndSettle();
     expect(find.textContaining('Keine Berechtigung'), findsOneWidget);

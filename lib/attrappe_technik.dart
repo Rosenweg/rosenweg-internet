@@ -19,20 +19,20 @@ class TechnikAttrappe {
   final erschl = <Map<String, dynamic>>[
     {
       'id': 71, 'wohnung_id': 40, 'wohnung_bezeichnung': '13.2.1', 'stweg': 'RW13', 'antragsteller_email': 'hans.beispiel@example.org',
-      'rolle_text': 'Eigentümer', 'created_at': '2026-12-20T09:15:00Z', 'ausgeblendet_am': null, 'status': 'beantragt', 'art': 'ftth',
-      'art_text': 'Glasfaser bis in die Wohnung', 'bemerkung': 'Dose im Wohnzimmer gewünscht', 'ablehnung_grund': null,
+      'rolle_text': 'Eigentümer', 'created_at': '2026-12-20T09:15:00Z', 'ausgeblendet_am': null, 'status': 'beantragt', 'art': 'glasfaser',
+      'art_text': 'Glasfaser', 'bemerkung': 'Dose im Wohnzimmer gewünscht', 'ablehnung_grund': null,
       'kontakt_ungueltig': false, 'anschluss': null, 'anschluss_aktiv': false,
     },
     {
       'id': 72, 'wohnung_id': 41, 'wohnung_bezeichnung': 'Hobbyraum 9-U2', 'stweg': 'RW9', 'antragsteller_email': 'vera.vorlage@example.org',
-      'rolle_text': 'Mieterin', 'created_at': '2026-12-21T17:40:00Z', 'ausgeblendet_am': null, 'status': 'beantragt', 'art': 'kupfer',
-      'art_text': 'Netzwerkdose (Kupfer)', 'bemerkung': null, 'ablehnung_grund': null,
+      'rolle_text': 'Mieterin', 'created_at': '2026-12-21T17:40:00Z', 'ausgeblendet_am': null, 'status': 'beantragt', 'art': 'lan',
+      'art_text': 'LAN (Netzwerkkabel)', 'bemerkung': null, 'ablehnung_grund': null,
       'kontakt_ungueltig': true, 'anschluss': {'id': 9, 'status': 'geplant'}, 'anschluss_aktiv': false,
     },
     {
       'id': 70, 'wohnung_id': 42, 'wohnung_bezeichnung': '11.1.2', 'stweg': 'RW11', 'antragsteller_email': 'karl.kopie@example.org',
-      'rolle_text': 'Eigentümer', 'created_at': '2026-12-01T08:00:00Z', 'ausgeblendet_am': '2026-12-05T08:00:00Z', 'status': 'abgelehnt', 'art': 'ftth',
-      'art_text': 'Glasfaser bis in die Wohnung', 'bemerkung': null, 'ablehnung_grund': 'Leerrohr fehlt',
+      'rolle_text': 'Eigentümer', 'created_at': '2026-12-01T08:00:00Z', 'ausgeblendet_am': '2026-12-05T08:00:00Z', 'status': 'abgelehnt', 'art': 'glasfaser',
+      'art_text': 'Glasfaser', 'bemerkung': null, 'ablehnung_grund': 'Leerrohr fehlt',
       'kontakt_ungueltig': false, 'anschluss': null, 'anschluss_aktiv': false,
     },
   ];

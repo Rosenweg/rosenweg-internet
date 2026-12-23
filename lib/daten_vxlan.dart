@@ -4,6 +4,8 @@
 // den Usernetz-Router mit Gegenstellen (anderen Routern); ein VRF legt fest, welche eigenen Netze
 // sich gegenseitig sehen. Die Regeln prueft der Server (api/lib/usernetz-vxlan.js); die App
 // prueft dasselbe vorab und zeigt sonst die Meldung des Servers.
+import 'package:rosenweg_basis/rosenweg_basis.dart';
+
 import 'daten.dart';
 
 int? _z(Object? w) => w is int ? w : (w is num ? w.toInt() : int.tryParse('${w ?? ''}'));
@@ -13,6 +15,26 @@ String? _t(Object? w) {
 }
 
 List<Map<String, dynamic>> _liste(Object? w) => [for (final x in (w as List? ?? const [])) if (x is Map<String, dynamic>) x];
+
+/// Zeitpunkt des Servers als «23.12.2026, 10:05» (Ortszeit); unlesbar = unveraendert.
+String vxZeit(Object? w) {
+  final d = DateTime.tryParse('${w ?? ''}')?.toLocal();
+  if (d == null) return '${w ?? ''}';
+  String z(int n) => n.toString().padLeft(2, '0');
+  return '${z(d.day)}.${z(d.month)}.${d.year}, ${z(d.hour)}:${z(d.minute)}';
+}
+
+/// Meldung des Routers nach einer Aenderung, wie im Web («Gespeichert, aber …»); null = nichts zu melden.
+/// Bewohner bekommen vom Server nur einen allgemeinen Satz, die Technik die Meldungen des Routers.
+String? vxAbgleichText(Object? j) {
+  final a = j is Map ? j['abgleich'] : null;
+  if (a is! Map || a['ok'] != false) return null;
+  final e = [for (final x in (a['errors'] as List? ?? const [])) if (x is Map && _t(x['error']) != null) _t(x['error'])!];
+  return rosenwegNetz('Gespeichert, aber der Router meldet: ${e.isEmpty ? 'einen Fehler' : e.join('; ')}');
+}
+
+/// Die Technik handelt nur ausdruecklich (`als_technik`), nie still – wie der ISP-Admin im Web.
+Map<String, dynamic> _als(bool technik, [Map<String, dynamic> felder = const {}]) => technik ? {...felder, 'als_technik': true} : felder;
 
 /// Grenzen wie der Server (usernetz-vxlan.js).
 const vxlanGesperrtePorts = {53, 67, 68, 69, 123, 161, 162, 500, 514, 546, 547, 1194, 1701, 1900, 2000, 3799, 4500, 5353, 5678, 20561};
@@ -140,6 +162,7 @@ class Vxlan {
     this.wireguard = true,
     this.besitzerin,
     this.besitzerWohnung,
+    this.besitzTechnik = false,
     this.transfernetz,
     this.routerSchluessel,
     this.tunnelPort,
@@ -166,6 +189,9 @@ class Vxlan {
   final bool wireguard;
   final String? besitzerin;
   final int? besitzerWohnung;
+
+  /// Das VXLAN gehoert der Technik (keine Besitzer-Wohnung).
+  final bool besitzTechnik;
   final String? transfernetz;
   final String? routerSchluessel;
   final int? tunnelPort;
@@ -197,6 +223,7 @@ class Vxlan {
       wireguard: j['unterlage'] != 'klar',
       besitzerin: _t(j['besitzer_bezeichnung']),
       besitzerWohnung: _z(j['besitzer_wohnung_id']),
+      besitzTechnik: j['besitz'] == 'technik',
       transfernetz: _t(j['transfernetz']),
       routerSchluessel: _t(j['wg_schluessel']),
       tunnelPort: _z(j['tunnel_port']),
@@ -226,11 +253,17 @@ class Vxlan {
             vermerk: _t(n['vermerk']),
           ),
       ],
-      vermerke: [for (final v in _liste(j['vermerke'])) if (_t(v['was']) != null) _t(v['was'])!],
+      vermerke: [
+        for (final v in _liste(j['vermerke']))
+          if (_t(v['was']) != null) [if (v['am'] != null) '${vxZeit(v['am'])}: ${_t(v['was'])}' else _t(v['was'])!, ?_t(v['wohnung_bezeichnung'])].join(' · '),
+      ],
     );
   }
 
   String get titel => name ?? 'VXLAN $vni';
+
+  /// Name einer beteiligten Wohnung, wie ihn der Server nennt.
+  String wohnungName(int w) => w == besitzerWohnung && besitzerin != null ? besitzerin! : (wohnungen.where((x) => x.id == w).firstOrNull?.bezeichnung ?? 'Wohnung $w');
 
   /// Meine Wohnungen, die mitmachen duerfen (Besitzerin oder Einladung angenommen).
   List<int> get meineDabei => [
@@ -268,6 +301,10 @@ class VxFormular {
     this.schleifeHinweis = '',
     this.mtuKlar = 1500,
     this.mtuWireguard = 1370,
+    this.bloecke = const [],
+    this.einheitVon = 10,
+    this.einheitBis = 149,
+    this.router,
   });
   final List<Map<String, dynamic>> netze;
   final List<Map<String, dynamic>> belegteInnen;
@@ -280,10 +317,30 @@ class VxFormular {
   final String schleifeHinweis;
   final int mtuKlar;
   final int mtuWireguard;
+  final List<Map<String, dynamic>> bloecke;
+  final int einheitVon, einheitBis;
+  final String? router;
+
+  /// Wer einer Gegenstelle zustimmen muss – nur ein Hinweis wie im Web, der Server entscheidet.
+  String? zustimmungHinweis(String adresse) {
+    final m = RegExp(r'^100\.64\.(\d+)\.(\d+)$').firstMatch(adresse.trim());
+    if (m == null) return null;
+    final o3 = int.parse(m.group(1)!), o4 = int.parse(m.group(2)!);
+    for (final b in bloecke) {
+      final von = _z(b['von']), bis = _z(b['bis']);
+      if (b['praefix'] == '100.64.$o3' && von != null && bis != null && o4 >= von && o4 <= bis) {
+        return b['besitzerin'] == true ? null : 'braucht die Zustimmung von ${_t(b['bezeichnung']) ?? 'dieser Wohnung'}';
+      }
+    }
+    if ((o3 - 9) % 10 == 0 && o4 >= einheitVon && o4 <= einheitBis) return 'braucht die Zustimmung der Wohnung dieses Adressblocks';
+    return 'ausserhalb der Wohnungsblöcke: Antrag an die Technik (sie wird Besitzerin)';
+  }
 
   factory VxFormular.aus(Map<String, dynamic> j) {
     final p = j['port_vorschlag'] is Map<String, dynamic> ? j['port_vorschlag'] as Map<String, dynamic> : const <String, dynamic>{};
     final v = j['vorgaben'] is Map<String, dynamic> ? j['vorgaben'] as Map<String, dynamic> : const <String, dynamic>{};
+    final eb = j['einheit_bereich'] is List ? j['einheit_bereich'] as List : const [];
+    final r = j['router'];
     return VxFormular(
       netze: _liste(j['netze']),
       belegteInnen: _liste(j['belegte_innen']),
@@ -296,6 +353,10 @@ class VxFormular {
       schleifeHinweis: rosenwegNetz(_t(j['schleife_hinweis']) ?? ''),
       mtuKlar: _z(v['mtu']) ?? 1500,
       mtuWireguard: _z(v['mtu_wireguard']) ?? 1370,
+      bloecke: _liste(j['bloecke']),
+      einheitVon: (eb.length == 2 ? _z(eb[0]) : null) ?? 10,
+      einheitBis: (eb.length == 2 ? _z(eb[1]) : null) ?? 149,
+      router: r is Map ? _t(r['bezeichnung']) : null,
     );
   }
 }
@@ -319,13 +380,16 @@ String? fachNameFehler(String name) =>
     RegExp(r'^[A-Za-z0-9 ._-]{1,32}$').hasMatch(name) ? null : '1–32 Zeichen: Buchstaben ohne Umlaute, Ziffern, Leerzeichen und . _ -';
 
 extension VxlanApi on IspApi {
-  Future<({List<Vxlan> vxlans, String schleifeHinweis})> vxlans({int? wohnung}) async {
-    final j = await api.objekt('/api/isp/vxlans?nur=meine${wohnung == null ? '' : '&wohnung_id=$wohnung'}');
+  /// [technik]: Liste aller VXLANs wie im ISP-Admin (der Server gibt sie nur Technik/Praesident);
+  /// sonst nur die eigenen, auch wenn die Person zur Technik gehoert.
+  Future<({List<Vxlan> vxlans, String schleifeHinweis})> vxlans({int? wohnung, bool technik = false}) async {
+    final q = [if (!technik) 'nur=meine', if (wohnung != null) 'wohnung_id=$wohnung'];
+    final j = await api.objekt('/api/isp/vxlans${q.isEmpty ? '' : '?${q.join('&')}'}');
     return (vxlans: [for (final v in _liste(j['vxlans'])) Vxlan.aus(v)], schleifeHinweis: rosenwegNetz(_t(j['schleife_hinweis']) ?? ''));
   }
 
-  Future<VxZustimmungen> vxZustimmungen() async {
-    final j = await api.objekt('/api/isp/vxlans/zustimmungen');
+  Future<VxZustimmungen> vxZustimmungen({bool technik = false}) async {
+    final j = await api.objekt('/api/isp/vxlans/zustimmungen${technik ? '' : '?nur=meine'}');
     return VxZustimmungen(
       gegenstellen: _liste(j['gegenstellen']),
       uebergaben: _liste(j['uebergaben']),
@@ -336,31 +400,58 @@ extension VxlanApi on IspApi {
   Future<VxFormular> vxFormular(int wohnung, {int? vxlan}) async =>
       VxFormular.aus(await api.objekt('/api/isp/vxlans/formular?wohnung_id=$wohnung${vxlan == null ? '' : '&vxlan_id=$vxlan'}'));
 
-  Future<void> vxAnlegen(Map<String, dynamic> felder) => api.post('/api/isp/vxlans', felder);
+  // Alle Aenderungen liefern die Meldung des Routers (vxAbgleichText) oder null.
 
-  /// Besitzerin: gilt sofort. Teilnehmerin: es entsteht ein Antrag an die Besitzerin (true).
-  Future<bool> vxAendern(int id, Map<String, dynamic> felder) async {
-    final j = await api.put('/api/isp/vxlans/$id', felder);
-    return j is Map && j['wartet'] == true;
+  /// [uebernommen]: die Technik hat beim Anlegen eine Gegenstelle ausserhalb der Wohnungsbloecke bewilligt und ist Besitzerin.
+  Future<({String? router, bool uebernommen})> vxAnlegen(Map<String, dynamic> felder, {bool technik = false}) async {
+    final j = await api.post('/api/isp/vxlans', _als(technik, felder));
+    return (router: vxAbgleichText(j), uebernommen: j is Map && j['technik_uebernommen'] == true);
   }
 
-  Future<void> vxNetze(int id, int wohnung, List<Map<String, dynamic>> netze) => api.put('/api/isp/vxlans/$id/netze', {'wohnung_id': wohnung, 'netze': netze});
-  Future<void> vxLoeschen(int id) => api.delete('/api/isp/vxlans/$id');
-  Future<void> vxEinladen(int id, String wohnung) => api.post('/api/isp/vxlans/$id/einladungen', {'wohnung': wohnung});
-  Future<void> vxAnnehmen(int id, int wohnung) => api.post('/api/isp/vxlans/$id/annehmen', {'wohnung_id': wohnung});
-  Future<void> vxWohnungEntfernen(int id, int wohnung) => api.delete('/api/isp/vxlans/$id/wohnungen/$wohnung');
-  Future<void> vxBesitzUebergeben(int id, int wohnung) => api.put('/api/isp/vxlans/$id/besitz', {'wohnung_id': wohnung});
-  /// [quelle]: Adresse aus dem eigenen Hausblock; leer = die erste des Blocks (Regel des Servers).
-  Future<void> vxBesitzAnnehmen(int id, int wohnung, {String? quelle}) =>
-      api.post('/api/isp/vxlans/$id/besitz/annehmen', {'wohnung_id': wohnung, if (quelle != null && quelle.trim().isNotEmpty) 'quelle': quelle.trim()});
-  Future<void> vxBesitzAblehnen(int id) => api.post('/api/isp/vxlans/$id/besitz/ablehnen', const <String, dynamic>{});
-  Future<void> vxAenderungEntscheiden(int id, int aenderung, {required bool ja}) =>
-      api.post('/api/isp/vxlans/$id/aenderungen/$aenderung', {'entscheid': ja ? 'ja' : 'nein'});
-  Future<void> vxAenderungZurueck(int id, int aenderung) => api.delete('/api/isp/vxlans/$id/aenderungen/$aenderung');
+  /// Besitzerin oder Technik: gilt sofort. Teilnehmerin: es entsteht ein Antrag an die Besitzerin ([wartet]).
+  Future<({bool wartet, String? router, bool uebernommen})> vxAendern(int id, Map<String, dynamic> felder, {bool technik = false}) async {
+    final j = await api.put('/api/isp/vxlans/$id', _als(technik, felder));
+    return (wartet: j is Map && j['wartet'] == true, router: vxAbgleichText(j), uebernommen: j is Map && j['technik_uebernommen'] == true);
+  }
 
-  /// [entscheid]: 'ja' | 'nein' (Wohnung des Adressblocks) | 'erneut' (Besitzerin nach Ablehnung).
-  Future<void> vxGegenstelleEntscheid(int id, String adresse, String entscheid) =>
-      api.post('/api/isp/vxlans/$id/gegenstellen/entscheid', {'adresse': adresse, 'entscheid': entscheid});
+  Future<String?> vxNetze(int id, int wohnung, List<Map<String, dynamic>> netze, {bool technik = false}) async =>
+      vxAbgleichText(await api.put('/api/isp/vxlans/$id/netze', _als(technik, {'wohnung_id': wohnung, 'netze': netze})));
+  Future<String?> vxLoeschen(int id, {bool technik = false}) async => vxAbgleichText(await api.delete('/api/isp/vxlans/$id', technik ? _als(true) : null));
+  Future<String?> vxEinladen(int id, String wohnung, {bool technik = false}) async =>
+      vxAbgleichText(await api.post('/api/isp/vxlans/$id/einladungen', _als(technik, {'wohnung': wohnung})));
+  Future<String?> vxAnnehmen(int id, int wohnung, {bool technik = false}) async =>
+      vxAbgleichText(await api.post('/api/isp/vxlans/$id/annehmen', _als(technik, {'wohnung_id': wohnung})));
+  Future<String?> vxWohnungEntfernen(int id, int wohnung, {bool technik = false}) async =>
+      vxAbgleichText(await api.delete('/api/isp/vxlans/$id/wohnungen/$wohnung', technik ? _als(true) : null));
+  Future<String?> vxBesitzUebergeben(int id, int wohnung, {bool technik = false}) async =>
+      vxAbgleichText(await api.put('/api/isp/vxlans/$id/besitz', _als(technik, {'wohnung_id': wohnung})));
+
+  /// [quelle]: Adresse aus dem eigenen Hausblock; leer = die erste des Blocks (Regel des Servers).
+  Future<String?> vxBesitzAnnehmen(int id, int wohnung, {String? quelle, bool technik = false}) async => vxAbgleichText(
+      await api.post('/api/isp/vxlans/$id/besitz/annehmen', _als(technik, {'wohnung_id': wohnung, if (quelle != null && quelle.trim().isNotEmpty) 'quelle': quelle.trim()})));
+  Future<String?> vxBesitzAblehnen(int id, {bool technik = false}) async => vxAbgleichText(await api.post('/api/isp/vxlans/$id/besitz/ablehnen', _als(technik)));
+  Future<String?> vxAenderungEntscheiden(int id, int aenderung, {required bool ja, bool technik = false}) async =>
+      vxAbgleichText(await api.post('/api/isp/vxlans/$id/aenderungen/$aenderung', _als(technik, {'entscheid': ja ? 'ja' : 'nein'})));
+  Future<String?> vxAenderungZurueck(int id, int aenderung, {bool technik = false}) async =>
+      vxAbgleichText(await api.delete('/api/isp/vxlans/$id/aenderungen/$aenderung', technik ? _als(true) : null));
+
+  /// [entscheid]: 'ja' | 'nein' (Wohnung des Adressblocks, im ISP-Admin die Technik) | 'erneut' (Besitzerin nach Ablehnung).
+  Future<String?> vxGegenstelleEntscheid(int id, String adresse, String entscheid, {bool technik = false}) async =>
+      vxAbgleichText(await api.post('/api/isp/vxlans/$id/gegenstellen/entscheid', _als(technik, {'adresse': adresse, 'entscheid': entscheid})));
+
+  /// Nur Technik (ISP-Admin): die Technik uebernimmt den Besitz, die Wohnung bleibt Teilnehmerin.
+  Future<String?> vxTechnikUebernimmt(int id) async => vxAbgleichText(await api.put('/api/isp/vxlans/$id/besitz', _als(true, {'technik': true})));
+
+  /// Nur Technik: VXLAN neu auf den Router bringen. Meldet der Router Fehler (502), kommen sie als Text zurueck.
+  Future<String?> vxAbgleich(int id) async {
+    try {
+      return vxAbgleichText({'abgleich': await api.post('/api/isp/vxlans/$id/abgleich', _als(true))});
+    } on ApiFehler catch (e) {
+      final j = e.json;
+      if (e.status == 502 && j is Map && j['errors'] is List) return vxAbgleichText({'abgleich': j})?.replaceFirst('Gespeichert, aber der', 'Der');
+      rethrow;
+    }
+  }
 
   Future<List<Vrf>> vrfs(int wohnung) async {
     final j = await api.objekt('/api/isp/usernetz-vrfs?wohnung_id=$wohnung');

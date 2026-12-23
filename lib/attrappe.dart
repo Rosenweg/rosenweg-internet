@@ -72,7 +72,8 @@ class Attrappe implements Transport {
 
   /// Antraege auf Erschliessung (attrappe_erschliessung.dart); ein Objekt ohne Anschluss gibt es nur mit [ohneWohnung].
   final erschl = ErschlAttrappe();
-  final _vx = VxAttrappe();
+  /// VXLAN und VRF (Tests stellen hier z. B. einen Fehler des Routers ein).
+  final vx = VxAttrappe();
 
   var _naechsterV6 = 52;
 
@@ -158,9 +159,9 @@ class Attrappe implements Transport {
     if (methode == 'PUT' && k.length == 1 && k.containsKey('vrf_id')) {
       // Sonderfall des Servers: allein das VRF waehlt der Antragsteller auch nach der Genehmigung.
       if (!eigen) return (status: 403, json: {'error': 'VRF wählt nur der Antragsteller'});
-      if (k['vrf_id'] != null && _vx.vrfName(k['vrf_id']) == null) return (status: 400, json: {'error': 'VRF nicht gefunden'});
+      if (k['vrf_id'] != null && vx.vrfName(k['vrf_id']) == null) return (status: 400, json: {'error': 'VRF nicht gefunden'});
       v['vrf_id'] = k['vrf_id'];
-      v['vrf_name'] = _vx.vrfName(k['vrf_id']);
+      v['vrf_name'] = vx.vrfName(k['vrf_id']);
       return (status: 200, json: {...v, if (v['status'] == 'deployed') 'provisioning': {'ok': true}});
     }
     if (methode == 'PUT') {
@@ -298,7 +299,7 @@ class Attrappe implements Transport {
     final k = koerper is Map ? koerper : const {};
     final t = tk.anfrage(methode, pfad, k, darf: technik);
     if (t != null) return t;
-    final fach = ohneWohnung ? null : (_web.anfrage(methode, pfad, k) ?? allg.anfrage(methode, pfad, k) ?? _vx.fremdEntscheid(methode, pfad, k) ?? _vx.anfrage(methode, pfad, k, netze: _netze));
+    final fach = ohneWohnung ? null : (_web.anfrage(methode, pfad, k) ?? allg.anfrage(methode, pfad, k) ?? vx.fremdEntscheid(methode, pfad, k) ?? vx.anfrage(methode, pfad, k, netze: _netze, technik: technik));
     if (fach != null) return fach;
     final e = erschl.anfrage(methode, pfad, k, ohneAnschluss: ohneWohnung);
     if (e != null) return e;
@@ -404,7 +405,7 @@ class Attrappe implements Transport {
         if (k['wohnung_id'] != 3) return (status: 403, json: {'error': 'Diese Einheit gehört nicht zu dir'});
         final f = _netzFehler(k, neu: true);
         if (f != null) return (status: 400, json: {'error': f});
-        final vx = k['art'] == 'vxlan' ? _vx.vxlans.where((v) => v['id'] == k['vxlan_id']).firstOrNull : null;
+        final vx = k['art'] == 'vxlan' ? this.vx.vxlans.where((v) => v['id'] == k['vxlan_id']).firstOrNull : null;
         if (k['art'] == 'vxlan') {
           if (vx == null) return (status: 400, json: {'error': 'VXLAN nicht gefunden'});
           if (k['schleife_bestaetigt'] != true) return (status: 400, json: {'error': 'Bitte den Schleifen-Hinweis bestätigen'});
@@ -412,14 +413,14 @@ class Attrappe implements Transport {
         } else if (k['vxlan_id'] != null || k['vxlan_innen'] != null) {
           return (status: 400, json: {'error': 'vxlan_id/vxlan_innen nur mit art=vxlan'});
         }
-        if (k['vrf_id'] != null && _vx.vrfName(k['vrf_id']) == null) return (status: 400, json: {'error': 'VRF nicht gefunden'});
+        if (k['vrf_id'] != null && this.vx.vrfName(k['vrf_id']) == null) return (status: 400, json: {'error': 'VRF nicht gefunden'});
         _netze.insert(0, {
           'id': _naechstesNetz++, 'status': 'pending', 'art': 'vlan', 'vlan_id': null, 'subnet_v4': null, 'is_owner': true, 'is_mitnutzer': false,
           'wlan_password': null, 'unifi_network_id': null, 'wohnung_bezeichnung': 'RW9-3.OG', 'mitnutzer_emails': <String>[],
           for (final n in _netzFelder) if (k.containsKey(n)) n: k[n],
           'wohnung_id': 3,
           if (vx != null) ...{'art': 'vxlan', 'kind': 'vlan', 'vxlan_id': vx['id'], 'vxlan_innen': k['vxlan_innen'], 'vxlan_name': vx['name'], 'vxlan_vni': vx['vni']},
-          if (vx == null && k['vrf_id'] != null) ...{'vrf_id': k['vrf_id'], 'vrf_name': _vx.vrfName(k['vrf_id'])},
+          if (vx == null && k['vrf_id'] != null) ...{'vrf_id': k['vrf_id'], 'vrf_name': this.vx.vrfName(k['vrf_id'])},
         });
         return (status: 200, json: _netze.first);
       case 'GET /api/wifi':

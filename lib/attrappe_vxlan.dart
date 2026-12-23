@@ -7,8 +7,13 @@ class VxAttrappe {
   static const schleife = 'Eine Gegenstelle darf das Netz nie zurück auf ein Rosenweg-VLAN legen, das ohnehin beim Router ankommt — sonst entsteht eine Schleife durch das GBT.';
   static const _schluessel = 'Qm1hZ2ljLWV4YW1wbGUta2V5LW5vdC1yZWFsLTAwMDA=';
 
-  var _naechstes = 7;
+  var _naechstes = 9;
   var _naechstesVrf = 3;
+
+  /// Tests: der Router meldet beim Abgleich diesen Fehler (502 wie der Server).
+  String? abgleichFehler;
+
+  static const _wohnungen = {3: 'RW9-3.OG', 12: '13.Hobbyraum', 20: '11.EG.1'};
 
   final vrfs = <Map<String, dynamic>>[
     {'id': 2, 'name': 'Heimnetz', 'created_at': '2026-12-01T10:00:00Z', 'netze': [{'fremd': true}]},
@@ -21,7 +26,7 @@ class VxAttrappe {
       'wg_schluessel': 'Um91dGVyLWV4YW1wbGUta2V5LW5vdC1yZWFsLTAwMDA=', 'tunnel_port': 4789,
       'router': {'id': 1, 'bezeichnung': 'Usernetz-Router Haus 9', 'art': 'routeros', 'client_vlan_id': 99},
       'gegenstellen': [
-        {'adresse': '100.64.139.101', 'bezeichnung': 'Router Hobbyraum', 'schluessel': _schluessel, 'transfer_ip': '10.255.5.2', 'freigabe': 'wartet', 'wartet_auf': 'wohnung'},
+        <String, dynamic>{'adresse': '100.64.139.101', 'bezeichnung': 'Router Hobbyraum', 'schluessel': _schluessel, 'transfer_ip': '10.255.5.2', 'freigabe': 'wartet', 'wartet_auf': 'wohnung'},
       ],
       'wohnungen': [
         {'wohnung_id': 3, 'eingeladen_am': null, 'angenommen_am': '2026-12-01T10:00:00Z', 'bezeichnung': 'RW9-3.OG'},
@@ -48,7 +53,47 @@ class VxAttrappe {
       'ist_besitzer': false, 'meine_wohnungen': [3], 'uebergabe': null, 'verwaist': false, 'angehalten': null,
       'aenderungen': <Map<String, dynamic>>[], 'vermerke': <Map<String, dynamic>>[], 'netze': <Map<String, dynamic>>[],
     },
+    // gehoert der Technik; die Person wohnt in keiner beteiligten Wohnung und sieht es nur in der Technik-Sicht
+    {
+      'id': 8, 'name': 'Werkhof', 'vni': 1005, 'port': 51825, 'quelle': '100.64.139.60', 'mtu': 1370, 'lernen': true, 'besitz': 'technik',
+      'besitzer_wohnung_id': null, 'besitzer_bezeichnung': 'Technik', 'unterlage': 'wireguard', 'transfernetz': '10.255.8.0/24',
+      'wg_schluessel': 'V2Vya2hvZi1leGFtcGxlLWtleS1ub3QtcmVhbC0wMDA=', 'tunnel_port': 4789,
+      'router': {'id': 3, 'bezeichnung': 'Usernetz-Router Haus 13', 'art': 'routeros', 'client_vlan_id': 139},
+      'gegenstellen': [
+        <String, dynamic>{'adresse': '100.64.1.20', 'bezeichnung': 'Werkhof-Switch', 'schluessel': _schluessel, 'transfer_ip': '10.255.8.2', 'freigabe': 'wartet', 'wartet_auf': 'technik'},
+      ],
+      'wohnungen': [
+        {'wohnung_id': 12, 'eingeladen_am': '2026-12-10T10:00:00Z', 'angenommen_am': '2026-12-11T10:00:00Z', 'bezeichnung': '13.Hobbyraum'},
+      ],
+      'ist_besitzer': false, 'meine_wohnungen': <int>[], 'uebergabe': null, 'verwaist': false, 'angehalten': null,
+      'aenderungen': [
+        {'id': 33, 'wohnung_id': 12, 'bezeichnung': '13.Hobbyraum', 'daten': {'port': 51830}, 'am': '2026-12-22T10:00:00Z'},
+      ],
+      'vermerke': [
+        {'am': '2026-12-12T09:30:00Z', 'was': 'Netz «Lager» ins VXLAN gehängt', 'wohnung_bezeichnung': '13.Hobbyraum'},
+      ],
+      'netze': [
+        {'id': 41, 'name': 'Lager', 'vlan_id': 931, 'innen': '931', 'wohnung_id': 12, 'wohnung_bezeichnung': '13.Hobbyraum', 'eigen': false, 'status': 'deployed'},
+      ],
+      'nur_technik': true,
+    },
   ];
+
+  /// Gegenstelle ausserhalb aller Wohnungsbloecke: darueber entscheidet die Technik (nur in ihrer Sicht).
+  final _technikGegenstellen = <Map<String, dynamic>>[
+    {
+      'vxlan_id': 8, 'adresse': '100.64.1.20', 'bezeichnung': 'Werkhof-Switch', 'freigabe': 'wartet', 'zustimmung_wohnung_id': null, 'zustimmung_technik': true,
+      'durch_technik': false, 'vermerk': null, 'vxlan_name': 'Werkhof', 'vni': 1005, 'besitz': 'technik', 'besitzer_bezeichnung': 'Technik', 'fuer_bezeichnung': null, 'fuer': 'Technik',
+    },
+  ];
+
+  /// So sieht die Technik ein VXLAN im ISP-Admin: als Besitzerin, mit allen beteiligten Wohnungen.
+  static Map<String, dynamic> _alsTechnik(Map<String, dynamic> v) => {
+        ...v,
+        'ist_besitzer': true,
+        'meine_wohnungen': <Object?>{if (v['besitz'] == 'wohnung' && v['besitzer_wohnung_id'] != null) v['besitzer_wohnung_id'], for (final w in (v['wohnungen'] as List)) w['wohnung_id']}.toList(),
+        'netze': [for (final n in (v['netze'] as List)) {...(n as Map<String, dynamic>), 'eigen': true}],
+      }..remove('nur_technik');
 
   /// Gegenstelle eines fremden VXLANs im eigenen Adressblock: wartet auf meine Zustimmung.
   final _fremdeGegenstellen = <Map<String, dynamic>>[
@@ -75,9 +120,13 @@ class VxAttrappe {
     return null;
   }
 
-  ApiAntwort? anfrage(String methode, String pfad, Map k, {required List<Map<String, dynamic>> netze}) {
+  /// [technik]: die Person ist Technik oder Praesident. Als Technik handelt sie nur ausdruecklich
+  /// (`als_technik` im Koerper, Liste ohne `nur=meine`) – wie der Server.
+  ApiAntwort? anfrage(String methode, String pfad, Map k, {required List<Map<String, dynamic>> netze, bool technik = false}) {
     final uri = Uri.parse(pfad);
     final p = uri.path, q = uri.queryParameters;
+    final admin = technik && q['nur'] != 'meine';
+    final alsTechnik = technik && k['als_technik'] == true;
     if (p == '/api/isp/usernetz-vrfs') {
       if (methode == 'GET') return q['wohnung_id'] == '3' ? (status: 200, json: {'vrfs': vrfs}) : _f(403, 'Nicht deine Wohnung');
       if (methode == 'POST') {
@@ -93,36 +142,43 @@ class VxAttrappe {
     if (!p.startsWith('/api/isp/vxlans')) return null;
     final rest = p.substring('/api/isp/vxlans'.length);
     if (rest.isEmpty && methode == 'GET') {
-      if (q['wohnung_id'] != null && q['wohnung_id'] != '3') return _f(403, 'Nicht deine Wohnung');
+      if (!admin && q['wohnung_id'] != null && q['wohnung_id'] != '3') return _f(403, 'Nicht deine Wohnung');
       return (
         status: 200,
-        json: {'vxlans': vxlans, 'vorgaben': {'unterlage': 'wireguard', 'port': 4789, 'mtu': 1500, 'lernen': false, 'port_wireguard': 51820, 'mtu_wireguard': 1370}, 'schleife_hinweis': schleife, 'is_admin': false}
+        json: {'vxlans': admin ? [for (final v in vxlans) _alsTechnik(v)] : [for (final v in vxlans) if (v['nur_technik'] != true) v], 'vorgaben': {'unterlage': 'wireguard', 'port': 4789, 'mtu': 1500, 'lernen': false, 'port_wireguard': 51820, 'mtu_wireguard': 1370}, 'schleife_hinweis': schleife, 'is_admin': technik}
       );
     }
     if (rest == '/zustimmungen' && methode == 'GET') {
       return (
         status: 200,
         json: {
-          'gegenstellen': _fremdeGegenstellen,
+          'gegenstellen': [..._fremdeGegenstellen, if (admin) ..._technikGegenstellen],
           'uebergaben': <Map<String, dynamic>>[],
           'aenderungen': [
             for (final v in vxlans)
-              if (v['ist_besitzer'] == true)
+              if (v['ist_besitzer'] == true || (admin && v['besitz'] == 'technik'))
                 for (final a in (v['aenderungen'] as List)) {...(a as Map<String, dynamic>), 'vxlan_id': v['id'], 'vxlan_name': v['name'], 'vni': v['vni'], 'beantragt_am': a['am']},
           ],
         }
       );
     }
     if (rest == '/formular' && methode == 'GET') {
-      if (q['wohnung_id'] != '3') return _f(403, 'Nicht deine Wohnung');
+      final wid = int.tryParse(q['wohnung_id'] ?? '');
+      if (wid != 3 && !(technik && _wohnungen.containsKey(wid))) return _f(403, 'Nicht deine Wohnung');
       final vx = q['vxlan_id'];
       return (
         status: 200,
         json: {
-          'wohnung_id': 3,
+          'wohnung_id': wid,
+          'router': {'bezeichnung': 'Usernetz-Router Haus 9'},
+          'bloecke': [
+            {'praefix': '100.64.99', 'von': 30, 'bis': 39, 'besitzerin': wid == 3, 'bezeichnung': 'RW9-3.OG'},
+            {'praefix': '100.64.139', 'von': 100, 'bis': 109, 'besitzerin': wid == 12, 'bezeichnung': '13.Hobbyraum'},
+          ],
+          'einheit_bereich': [10, 149],
           'netze': [
             for (final n in netze)
-              if (n['wohnung_id'] == 3 && n['is_owner'] == true && n['status'] == 'deployed')
+              if (wid == 3 && n['wohnung_id'] == 3 && n['is_owner'] == true && n['status'] == 'deployed')
                 {
                   'id': n['id'], 'name': n['gewuenschter_name'], 'vlan_id': n['vlan_id'], 'kind': n['kind'], 'with_wlan': n['with_wlan'], 'status': n['status'],
                   'vxlan_id': n['vxlan_id'], 'vxlan_innen': n['vxlan_innen'], 'art': n['art'], 'portfreigaben': 0, 'anderes_vxlan': null,
@@ -143,41 +199,51 @@ class VxAttrappe {
       );
     }
     if (rest.isEmpty && methode == 'POST') {
-      if (k['wohnung_id'] != 3) return _f(403, 'Nicht deine Wohnung');
-      if (k['schleife_bestaetigt'] != true) return _f(400, 'Bitte den Schleifen-Hinweis bestätigen', {'schleife_hinweis': schleife});
+      final wid = k['wohnung_id'];
+      if (wid is! int) return _f(400, 'wohnung_id Pflicht');
+      if (!alsTechnik && wid != 3) return _f(403, 'Nicht deine Wohnung');
+      final besitzTechnik = k['besitz'] == 'technik';
+      if (besitzTechnik && !alsTechnik) return _f(403, 'Nur die Technik (im ISP-Admin) legt VXLANs der Technik an');
+      if (!alsTechnik && k['schleife_bestaetigt'] != true) return _f(400, 'Bitte den Schleifen-Hinweis bestätigen', {'schleife_hinweis': schleife});
+      if (!_wohnungen.containsKey(wid)) return _f(400, 'Diese Wohnung hat keinen Hausblock (haus/einheit_nr) — VXLAN nur mit Einheit');
+      final wname = _wohnungen[wid]!;
       final f = _pruefen(k);
       if (f != null) return _f(400, f);
       if (vxlans.any((v) => v['vni'] == k['vni'])) return _f(409, 'VNI auf diesem Router belegt', {'vni_vorschlag': 1002});
       final wg = (k['unterlage'] ?? 'wireguard') == 'wireguard';
       vxlans.add({
         'id': _naechstes++, 'name': k['name'], 'vni': k['vni'], 'port': k['port'], 'quelle': k['quelle'], 'mtu': k['mtu'], 'lernen': k['lernen'] == true,
-        'besitz': 'wohnung', 'besitzer_wohnung_id': 3, 'besitzer_bezeichnung': 'RW9-3.OG', 'unterlage': wg ? 'wireguard' : 'klar',
+        'besitz': besitzTechnik ? 'technik' : 'wohnung', 'besitzer_wohnung_id': besitzTechnik ? null : wid, 'besitzer_bezeichnung': besitzTechnik ? 'Technik' : wname,
+        'unterlage': wg ? 'wireguard' : 'klar',
         'transfernetz': null, 'wg_schluessel': null, 'tunnel_port': k['port'],
         'router': {'id': 1, 'bezeichnung': 'Usernetz-Router Haus 9', 'art': 'routeros', 'client_vlan_id': 99},
         'gegenstellen': [
           for (final g in (k['gegenstellen'] as List? ?? const [])) {...(g as Map).cast<String, dynamic>(), 'transfer_ip': null, 'freigabe': 'wartet', 'wartet_auf': 'wohnung'},
         ],
-        'wohnungen': [{'wohnung_id': 3, 'eingeladen_am': null, 'angenommen_am': '2026-12-23T10:00:00Z', 'bezeichnung': 'RW9-3.OG'}],
-        'ist_besitzer': true, 'meine_wohnungen': [3], 'uebergabe': null, 'verwaist': false, 'angehalten': null,
-        'aenderungen': <Map<String, dynamic>>[], 'vermerke': <Map<String, dynamic>>[],
+        'wohnungen': [{'wohnung_id': wid, 'eingeladen_am': besitzTechnik ? '2026-12-23T10:00:00Z' : null, 'angenommen_am': besitzTechnik ? null : '2026-12-23T10:00:00Z', 'bezeichnung': wname}],
+        'ist_besitzer': wid == 3 && !besitzTechnik, 'meine_wohnungen': [if (wid == 3) 3], 'uebergabe': null, 'verwaist': false, 'angehalten': null,
+        'aenderungen': <Map<String, dynamic>>[],
+        'vermerke': [if (alsTechnik && !besitzTechnik) {'am': '2026-12-23T10:00:00Z', 'was': 'VXLAN «${k['name'] ?? 'VXLAN'}» (VNI ${k['vni']}) für die Wohnung angelegt', 'wohnung_bezeichnung': wname}],
+        if (wid != 3) 'nur_technik': true,
         'netze': [
-          for (final n in (k['netze'] as List? ?? const []))
+          for (final n in (besitzTechnik ? const [] : (k['netze'] as List? ?? const [])))
             {'id': (n as Map)['antrag_id'], 'name': netze.where((x) => x['id'] == n['antrag_id']).firstOrNull?['gewuenschter_name'], 'innen': '${n['innen']}', 'eigen': true, 'wohnung_bezeichnung': 'RW9-3.OG', 'status': 'deployed'},
         ],
       });
-      return (status: 200, json: vxlans.last);
+      return (status: 200, json: {...(alsTechnik ? _alsTechnik(vxlans.last) : vxlans.last), 'abgleich': null, 'technik_uebernommen': false});
     }
     final m = RegExp(r'^/(\d+)(/.*)?$').firstMatch(rest);
     if (m == null) return _f(404, 'Nicht gefunden');
     final v = _vx(m.group(1)!);
     if (v == null) return _f(404, 'VXLAN nicht gefunden');
     final teil = m.group(2) ?? '';
-    final besitzer = v['ist_besitzer'] == true;
+    final besitzer = v['ist_besitzer'] == true || alsTechnik;
+    if (v['nur_technik'] == true && !technik) return _f(403, 'Nicht erlaubt');
     final wohnungen = v['wohnungen'] as List;
     bool dabei(Object? w) => v['besitzer_wohnung_id'] == w || wohnungen.any((x) => x['wohnung_id'] == w && x['angenommen_am'] != null);
     switch ('$methode $teil') {
       case 'PUT ':
-        if (k.containsKey('gegenstellen') && k['schleife_bestaetigt'] != true) return _f(400, 'Bitte den Schleifen-Hinweis bestätigen', {'schleife_hinweis': schleife});
+        if (!alsTechnik && k.containsKey('gegenstellen') && k['schleife_bestaetigt'] != true) return _f(400, 'Bitte den Schleifen-Hinweis bestätigen', {'schleife_hinweis': schleife});
         if (!besitzer) {
           if (!dabei(k['wohnung_id'] ?? 3)) return _f(403, 'Nur Besitzerin und Teilnehmerinnen ändern das VXLAN');
           (v['aenderungen'] as List).add({'id': 40, 'wohnung_id': 3, 'bezeichnung': 'RW9-3.OG', 'daten': Map<String, dynamic>.from(k)..remove('schleife_bestaetigt'), 'am': '2026-12-23T10:00:00Z'});
@@ -224,7 +290,7 @@ class VxAttrappe {
       case 'DELETE ':
         if (!besitzer) return _f(403, 'Nur die Besitzerin löscht das VXLAN');
         final andere = (v['netze'] as List).where((n) => n['eigen'] != true).length;
-        if (andere > 0) return _f(409, 'Noch $andere Netz(e) anderer Wohnungen hängen am VXLAN');
+        if (andere > 0 && !alsTechnik) return _f(409, 'Noch $andere Netz(e) anderer Wohnungen hängen am VXLAN');
         vxlans.remove(v);
         return _ok();
       case 'POST /einladungen':
@@ -238,8 +304,22 @@ class VxAttrappe {
         if (w == null) return _f(404, 'Keine offene Einladung für diese Wohnung');
         w['angenommen_am'] = '2026-12-23T10:00:00Z';
         return _ok();
+      case 'POST /abgleich':
+        if (!technik) return _f(403, 'Nur Technik/Präsident');
+        if (abgleichFehler != null) return (status: 502, json: {'ok': false, 'errors': [{'error': abgleichFehler}]});
+        return _ok();
       case 'PUT /besitz':
-        if (!besitzer) return _f(403, 'Nur die Besitzerin übergibt');
+        if (!besitzer) return _f(403, 'Nur die Besitzerin übergibt den Besitz');
+        if (k['technik'] == true) {
+          if (!alsTechnik) return _f(403, 'Nur die Technik übernimmt selbst (im ISP-Admin)');
+          if (v['besitz'] == 'technik') return _f(400, 'Das VXLAN gehört schon der Technik');
+          (v['vermerke'] as List).add({'am': '2026-12-23T10:00:00Z', 'was': 'Die Technik hat den Besitz übernommen', 'wohnung_bezeichnung': v['besitzer_bezeichnung']});
+          v['besitz'] = 'technik';
+          v['besitzer_wohnung_id'] = null;
+          v['besitzer_bezeichnung'] = 'Technik';
+          v['ist_besitzer'] = false;
+          return _ok({'besitz': 'technik'});
+        }
         final w = wohnungen.where((x) => x['wohnung_id'] == k['wohnung_id'] && x['angenommen_am'] != null).firstOrNull;
         if (w == null) return _f(400, 'Nur an eine Wohnung, die die Einladung angenommen hat');
         v['uebergabe'] = {'wohnung_id': w['wohnung_id'], 'bezeichnung': w['bezeichnung'], 'am': '2026-12-23T10:00:00Z'};
@@ -253,15 +333,26 @@ class VxAttrappe {
           if (!besitzer) return _f(403, 'Nur die Besitzerin fragt erneut an');
           return _ok();
         }
-        return _f(403, 'Zustimmen kann nur, wer in der Wohnung dieses Adressblocks wohnt');
+        final g = (v['gegenstellen'] as List).where((g) => g['adresse'] == k['adresse']).firstOrNull;
+        if (g == null) return _f(404, 'Keine Gegenstelle mit Zustimmung unter dieser Adresse');
+        if (!alsTechnik) return _f(403, g['wartet_auf'] == 'technik' ? 'Diese Gegenstelle bewilligt die Technik (im ISP-Admin)' : 'Zustimmen kann nur, wer in der Wohnung dieses Adressblocks wohnt');
+        final frei = k['entscheid'] == 'ja';
+        g['freigabe'] = frei ? 'frei' : 'abgelehnt';
+        g['wartet_auf'] = null;
+        for (final z in _technikGegenstellen.where((z) => z['vxlan_id'] == v['id'] && z['adresse'] == k['adresse'])) {
+          z['freigabe'] = g['freigabe'];
+        }
+        return _ok();
     }
     final w = RegExp(r'^DELETE /wohnungen/(\d+)$').firstMatch('$methode $teil');
     if (w != null) {
       final id = int.parse(w.group(1)!);
       if (id == v['besitzer_wohnung_id']) return _f(400, 'Die Besitzer-Wohnung übergibt zuerst den Besitz');
-      if (!besitzer && id != 3) return _f(403, 'Nur die Besitzerin entfernt andere Wohnungen');
+      if (!besitzer && id != 3) return _f(403, 'Nicht erlaubt');
       wohnungen.removeWhere((x) => x['wohnung_id'] == id);
       if (id == 3 && !besitzer) vxlans.remove(v);
+      (v['netze'] as List).removeWhere((n) => n['wohnung_id'] == id);
+      if (alsTechnik) (v['vermerke'] as List).add({'am': '2026-12-23T10:00:00Z', 'was': 'Wohnung aus dem VXLAN genommen', 'wohnung_bezeichnung': _wohnungen[id]});
       return _ok({'entfernt': true});
     }
     final a = RegExp(r'^(POST|DELETE) /aenderungen/(\d+)$').firstMatch('$methode $teil');

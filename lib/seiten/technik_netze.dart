@@ -8,6 +8,7 @@ import '../daten_technik_netze.dart';
 import '../daten_technik_ports.dart' show tkFehlerText;
 import '../dienste.dart';
 import 'technik_senden.dart';
+import 'vxlan.dart';
 
 const _rahmen = OutlineInputBorder();
 const _fest = TextStyle(fontFamily: 'monospace');
@@ -162,6 +163,9 @@ class _TkNetzSeiteState extends State<TkNetzSeite> {
         if (_routerFehler) const Hinweis('Die Liste der Usernetz-Router lässt sich nicht laden: Router können gerade nicht gewählt werden.', art: HinweisArt.warnung),
         if (liste.isEmpty) Text('Keine offenen Netzwerk-Anträge.', style: TextStyle(color: f.onSurfaceVariant, fontStyle: FontStyle.italic)),
         for (final a in liste) _karte(a, t, f),
+        // wie im Web unter den Antraegen: VXLANs als direkte Eintraege der Technik, ohne Antrag
+        const SizedBox(height: 24),
+        VxlanSeite(api: widget.api, technik: true, eingebettet: true, fehlerAnzeige: widget.fehlerAnzeige),
       ]),
     );
   }

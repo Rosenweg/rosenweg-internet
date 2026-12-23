@@ -766,10 +766,117 @@ class TechnikAttrappe {
     return zeile == null ? null : (zeile: zeile, zusatz: zusatz);
   }
 
+  // ---- Routing am Edge (Reiter «Routing»): Routen und Umleitungen aller ----
+
+  var _naechsteRoute = 90;
+
+  /// Namen, deren DNS schon auf den Edge zeigt: eine Umleitung dorthin ist sofort aktiv.
+  final webDnsStimmt = <String>{'neu.rosenweg4303.example'};
+
+  final routen = <Map<String, dynamic>>[
+    {
+      'id': 71, 'hostname': 'tool.rosenweg4303.example', 'backend_url': 'http://10.0.9.20:8080', 'owner_email': 'technik@example.org', 'wohnung_bezeichnung': null,
+      'protocol': 'http', 'entry_point': 'websecure', 'ssl': true, 'auth_required': true, 'active': true, 'preserve_host': true, 'cert_resolver': 'cf',
+      'read_timeout_s': 0, 'strip_prefix': null, 'rate_limit_per_min': 120, 'notizen': 'Werkzeug der Technik', 'approval_status': 'approved', 'approval_reason': 'Admin-erstellt',
+    },
+    {
+      'id': 72, 'hostname': 'nas.haus9.example', 'backend_url': 'http://192.168.99.21:5000', 'owner_email': 'erika.muster@example.org', 'wohnung_bezeichnung': 'RW9-3.OG',
+      'protocol': 'http', 'entry_point': null, 'ssl': true, 'auth_required': false, 'active': false, 'preserve_host': true, 'cert_resolver': 'cf',
+      'read_timeout_s': 0, 'strip_prefix': null, 'rate_limit_per_min': null, 'notizen': null, 'approval_status': 'pending_admin',
+      'approval_reason': 'DNS ok — Backend wartet auf Admin-Freigabe',
+    },
+    {
+      'id': 73, 'hostname': 'mail.verein.example', 'backend_url': '10.0.9.30:993', 'owner_email': null, 'wohnung_bezeichnung': null,
+      'protocol': 'tcp_sni', 'entry_point': 'imaps', 'ssl': false, 'auth_required': false, 'active': true, 'preserve_host': true, 'cert_resolver': null,
+      'read_timeout_s': 0, 'strip_prefix': null, 'rate_limit_per_min': null, 'notizen': null, 'approval_status': 'approved', 'approval_reason': 'Admin-erstellt',
+    },
+  ];
+
+  final umleitungen = <Map<String, dynamic>>[
+    {
+      'id': 81, 'source_host': 'alt.beispiel.example', 'source_path': '/', 'target_url': 'https://www.beispiel.example/neu', 'http_code': 301, 'preserve_path': false,
+      'active': true, 'approval_status': 'approved', 'approval_reason': 'Auto-Approval: DNS zeigt auf uns', 'owner_email': 'erika.muster@example.org', 'wohnung_bezeichnung': 'RW9-3.OG',
+    },
+    {
+      'id': 82, 'source_host': 'kurz.verein.example', 'source_path': '/los', 'target_url': 'https://verein.example/anmeldung', 'http_code': 302, 'preserve_path': true,
+      'active': false, 'approval_status': 'pending_dns', 'approval_reason': 'DNS zeigt noch nicht auf uns', 'owner_email': 'max@beispiel.example', 'wohnung_bezeichnung': null,
+    },
+  ];
+
+  /// Routen und Umleitungen aus Sicht der Technik (der Server gibt ihr alle und erlaubt alles).
+  /// null: Unterpfade wie die DNS-Pruefung gehoeren der Bewohner-Attrappe.
+  ApiAntwort? _webTechnik(String methode, String p, Map<dynamic, dynamic> k) {
+    final m = RegExp(r'^/api/isp/(reverse-proxy|redirects)(?:/(\d+))?$').firstMatch(p);
+    if (m == null) return null;
+    final route = m.group(1) == 'reverse-proxy';
+    final liste = route ? routen : umleitungen;
+    final id = m.group(2);
+    if (id == null) {
+      if (methode == 'GET') return (status: 200, json: {route ? 'routes' : 'redirects': liste, 'is_admin': true});
+      if (methode != 'POST') return null;
+      if (route) {
+        final host = '${k['hostname'] ?? ''}'.toLowerCase();
+        if (host.isEmpty || '${k['backend_url'] ?? ''}'.isEmpty) return _nein(400, 'hostname + backend_url Pflicht');
+        if (!RegExp(r'^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$').hasMatch(host) || !host.contains('.')) return _nein(400, 'Ungültiger Hostname');
+        if (routen.any((r) => r['hostname'] == host)) return _nein(409, 'Hostname bereits vergeben');
+        final neu = <String, dynamic>{
+          'id': _naechsteRoute++, 'hostname': host, 'backend_url': k['backend_url'], 'owner_email': k['owner_email'] ?? 'technik@example.org', 'wohnung_bezeichnung': null,
+          'protocol': k['protocol'] ?? 'http', 'entry_point': k['entry_point'], 'ssl': k['ssl'] ?? true, 'auth_required': k['auth_required'] ?? false, 'active': true,
+          'preserve_host': k['preserve_host'] ?? true, 'cert_resolver': k['cert_resolver'] ?? 'cf', 'read_timeout_s': k['read_timeout_s'] ?? 0, 'strip_prefix': k['strip_prefix'],
+          'rate_limit_per_min': k['rate_limit_per_min'], 'notizen': k['notizen'], 'approval_status': 'approved', 'approval_reason': 'Admin-erstellt',
+        };
+        routen.add(neu);
+        return (status: 200, json: neu);
+      }
+      final host = '${k['source_host'] ?? ''}'.toLowerCase();
+      if (host.isEmpty || '${k['target_url'] ?? ''}'.isEmpty) return _nein(400, 'source_host + target_url Pflicht');
+      if (!RegExp(r'^https?://').hasMatch('${k['target_url']}')) return _nein(400, 'Ziel muss eine http(s)-URL sein');
+      if (umleitungen.any((u) => u['source_host'] == host && u['source_path'] == (k['source_path'] ?? '/'))) return _nein(409, 'source_host+path bereits vergeben');
+      final stimmt = webDnsStimmt.contains(host);
+      final neu = <String, dynamic>{
+        'id': _naechsteRoute++, 'source_host': host, 'source_path': k['source_path'] ?? '/', 'target_url': k['target_url'], 'http_code': k['http_code'] ?? 301,
+        'preserve_path': k['preserve_path'] ?? false, 'active': stimmt, 'approval_status': stimmt ? 'approved' : 'pending_dns',
+        'approval_reason': stimmt ? 'Auto-Approval: DNS zeigt auf uns' : 'DNS zeigt noch nicht auf uns', 'owner_email': k['owner_email'] ?? 'technik@example.org', 'wohnung_bezeichnung': null,
+      };
+      umleitungen.add(neu);
+      return (status: 200, json: neu);
+    }
+    final z = liste.where((x) => '${x['id']}' == id).firstOrNull;
+    if (z == null) return _nein(404, 'Nicht gefunden');
+    if (methode == 'DELETE') {
+      liste.remove(z);
+      return _ok;
+    }
+    if (methode != 'PUT') return null;
+    if (k['approval_status'] != null && !const ['approved', 'pending_admin', 'pending_dns', 'rejected'].contains(k['approval_status'])) return _nein(400, 'Ungültiger Freigabe-Status');
+    final erlaubt = route
+        ? const ['backend_url', 'ssl', 'auth_required', 'rate_limit_per_min', 'active', 'notizen', 'protocol', 'entry_point', 'cert_resolver', 'strip_prefix', 'preserve_host',
+            'read_timeout_s', 'hostname', 'owner_email', 'approval_status', 'approval_reason']
+        : const ['source_host', 'source_path', 'target_url', 'http_code', 'preserve_path', 'active', 'notizen', 'owner_email', 'approval_status', 'approval_reason'];
+    var geaendert = false;
+    for (final feld in erlaubt) {
+      if (k.containsKey(feld)) {
+        z[feld] = k[feld] == '' ? null : k[feld];
+        geaendert = true;
+      }
+    }
+    if (!geaendert) return _nein(400, 'Keine Änderungen');
+    return (status: 200, json: z);
+  }
+
   /// null: geht mich nichts an. [darf]: die Person ist Technik oder Praesident.
   ApiAntwort? anfrage(String methode, String pfad, Map<dynamic, dynamic> k, {required bool darf}) {
     final uri = Uri.parse(pfad);
     final p = uri.path;
+    // Routing: Bewohner bekommen auf denselben Pfaden ihre eigenen Eintraege (Bewohner-Attrappe)
+    if (darf) {
+      if (methode != 'GET' && perEmail && RegExp(r'^/api/isp/(reverse-proxy|redirects)(/\d+)?$').hasMatch(p)) {
+        perEmail = false;
+        return (status: 202, json: {'bestaetigung': 'email', 'id': 'kb_beispiel', 'email': 'e…@example.org', 'hinweis': 'Bitte den Link in der E-Mail bestätigen.', 'ablauf': '2026-12-24T12:00:00Z'});
+      }
+      final w = _webTechnik(methode, p, k);
+      if (w != null) return w;
+    }
     final anschluss = p == '/api/isp/subscribers' || RegExp(r'^/api/isp/subscribers/\d+').hasMatch(p);
     final fixIp = p == '/api/isp/fixed-ips' || RegExp(r'^/api/isp/fixed-ips/\d+$').hasMatch(p);
     final listen = p == '/api/isp/wohnungen-options' || p == '/api/isp/unifi-options';

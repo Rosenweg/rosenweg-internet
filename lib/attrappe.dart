@@ -66,6 +66,15 @@ class Attrappe implements Transport {
         if (an) 'Technik',
       ];
 
+  /// Die Person ist Praesident: sieht den Bereich «Technik», bekommt aber nicht, was der Server nur
+  /// der Gruppe Technik gibt (Problemmeldungen, Zugriffsprotokoll).
+  bool get praesident => (_ich['groups'] as List).contains('Präsident');
+  set praesident(bool an) => _ich['groups'] = [
+        for (final g in _ich['groups'] as List)
+          if (g != 'Präsident') g,
+        if (an) 'Präsident',
+      ];
+
   final _web = WebAttrappe();
   /// Geraete an allgemeinen Anschluessen (attrappe_allgemein.dart); Tests stellen daran.
   final allg = AllgAttrappe();
@@ -297,7 +306,7 @@ class Attrappe implements Transport {
     final z = erzwungen.remove('$methode $pfad');
     if (z != null) return z;
     final k = koerper is Map ? koerper : const {};
-    final t = tk.anfrage(methode, pfad, k, darf: technik);
+    final t = tk.anfrage(methode, pfad, k, darf: technik || praesident, nurTechnik: technik);
     if (t != null) return t;
     final fach = ohneWohnung ? null : (_web.anfrage(methode, pfad, k) ?? allg.anfrage(methode, pfad, k) ?? vx.fremdEntscheid(methode, pfad, k) ?? vx.anfrage(methode, pfad, k, netze: _netze, technik: technik));
     if (fach != null) return fach;

@@ -1335,6 +1335,137 @@ class TechnikAttrappe {
     return _nein(404, 'Nicht gefunden: $methode $p');
   }
 
+  /// Berichte aus «Problem melden» (Reiter «Problemmeldungen»), neueste zuerst; ganz, wie der Server sie haelt.
+  final problemmeldungen = <Map<String, dynamic>>[
+    {
+      'id': 5, 'paket': 'ch.rosenweg4303.telefon', 'version': '2.3.1', 'plattform': 'android', 'geraet': 'Pixel 7', 'beschreibung': 'Anruf bricht nach 10 Sekunden ab.',
+      'created_at': '2026-12-23T09:00:00Z', 'erledigt_at': null, 'erledigt_von': null, 'person_name': 'Erika Muster', 'person_email': 'erika@beispiel.example',
+      'ip': '10.9.3.20', 'kopf_json': {'app': '2.3.1', 'android': 15}, 'log_text': 'I/sip: REGISTER 200\nE/sip: BYE timeout',
+    },
+    {
+      'id': 4, 'paket': 'ch.rosenweg4303.internet', 'version': '0.21.0', 'plattform': 'linux-deb', 'geraet': 'desktop', 'beschreibung': null,
+      'created_at': '2026-12-22T18:30:00Z', 'erledigt_at': null, 'erledigt_von': null, 'person_name': null, 'person_email': null,
+      'ip': '10.9.1.7', 'kopf_json': <String, dynamic>{}, 'log_text': '',
+    },
+    {
+      'id': 3, 'paket': 'ch.rosenweg4303.telefon', 'version': '2.3.0', 'plattform': 'android', 'geraet': 'Galaxy A54', 'beschreibung': 'Klingelton fehlt.',
+      'created_at': '2026-12-20T07:15:00Z', 'erledigt_at': '2026-12-21T10:00:00Z', 'erledigt_von': 'technik@beispiel.example', 'person_name': 'Max Muster', 'person_email': 'max@beispiel.example',
+      'ip': '10.9.3.21', 'kopf_json': {'app': '2.3.0'}, 'log_text': 'W/audio: kein Ton',
+    },
+  ];
+
+  /// Zeilen des Zugriffsprotokolls, neueste zuerst.
+  final zugriffe = <Map<String, dynamic>>[
+    {'zeit': '2026-12-23T10:15:30Z', 'quelle': 'samba', 'server': 'fs-106', 'person_name': 'Erika Muster', 'konto': 'erika', 'person_email': 'erika@beispiel.example', 'user_id': 7, 'aktion': 'geaendert', 'ergebnis': 'ok', 'freigabe': 'verwaltung', 'pfad': 'Protokoll.odt', 'pfad_neu': null, 'anzahl': 3},
+    {'zeit': '2026-12-23T09:50:00Z', 'quelle': 'samba', 'server': 'fs-106', 'person_name': 'Erika Muster', 'konto': 'erika', 'person_email': 'erika@beispiel.example', 'user_id': 7, 'aktion': 'umbenannt', 'ergebnis': 'ok', 'freigabe': 'verwaltung', 'pfad': 'Entwurf.odt', 'pfad_neu': 'Protokoll.odt', 'anzahl': 1},
+    {'zeit': '2026-12-22T20:00:00Z', 'quelle': 'nextcloud', 'server': 'cloud', 'person_name': 'Max Muster', 'konto': 'max', 'person_email': 'max@beispiel.example', 'user_id': 8, 'aktion': 'geloescht', 'ergebnis': 'ok', 'freigabe': null, 'pfad': 'Fotos/alt.jpg', 'pfad_neu': null, 'anzahl': 1},
+    {'zeit': '2026-12-22T08:00:00Z', 'quelle': 'nextcloud', 'server': 'cloud', 'person_name': null, 'konto': 'muster', 'person_email': null, 'user_id': null, 'aktion': 'anmeldung_fehlgeschlagen', 'ergebnis': 'fehler', 'freigabe': null, 'pfad': null, 'pfad_neu': null, 'anzahl': 4},
+    {'zeit': '2026-12-21T12:00:00Z', 'quelle': 'samba', 'server': 'fs-107', 'person_name': null, 'konto': null, 'person_email': null, 'user_id': null, 'aktion': 'ordner_angelegt', 'ergebnis': 'ok', 'freigabe': 'haus9', 'pfad': 'Neu', 'pfad_neu': null, 'anzahl': 1},
+  ];
+
+  /// Tests: Seitengroesse des Zugriffsprotokolls (der Server blaettert mit `weiter`).
+  int zugriffSeite = 200;
+
+  /// Tests: der Server lehnt Problemmeldungen und Zugriffsprotokoll ab (Rolle entzogen).
+  bool berichteVerboten = false;
+
+  /// Nur Gruppe Technik (der Praesident bekommt 403 «Nur für Technik»).
+  ApiAntwort? _berichteTechnik(String methode, Uri uri, Map<dynamic, dynamic> k, {required bool nurTechnik}) {
+    final p = uri.path;
+    final q = uri.queryParameters;
+    final pm = RegExp(r'^/api/isp/noc/problemmeldungen(?:/(\d+)(/erledigt)?)?$').firstMatch(p);
+    if (pm == null && !p.startsWith('/api/isp/noc/zugriffe')) return null;
+    if (!nurTechnik || berichteVerboten) return _nein(403, 'Nur für Technik');
+    if (pm != null) {
+      if (pm.group(1) == null) {
+        if (methode != 'GET') return _nein(404, 'Nicht gefunden: $methode $p');
+        final status = q['status'] ?? 'offen';
+        final pakete = <String, ({int anzahl, int offen})>{};
+        for (final m in problemmeldungen) {
+          final a = pakete['${m['paket']}'] ?? (anzahl: 0, offen: 0);
+          pakete['${m['paket']}'] = (anzahl: a.anzahl + 1, offen: a.offen + (m['erledigt_at'] == null ? 1 : 0));
+        }
+        return (status: 200, json: {
+          'meldungen': [
+            for (final m in problemmeldungen)
+              if ((q['paket'] == null || q['paket'] == m['paket']) && (status == 'alle' || (status == 'offen') == (m['erledigt_at'] == null)))
+                {for (final f in const ['id', 'paket', 'version', 'plattform', 'geraet', 'beschreibung', 'created_at', 'erledigt_at', 'erledigt_von', 'person_name', 'person_email']) f: m[f]},
+          ],
+          'pakete': [for (final e in (pakete.entries.toList()..sort((a, b) => a.key.compareTo(b.key)))) {'paket': e.key, 'anzahl': e.value.anzahl, 'offen': e.value.offen}],
+          'aufbewahrung_tage': 90,
+        });
+      }
+      final m = problemmeldungen.where((m) => m['id'] == int.parse(pm.group(1)!)).firstOrNull;
+      if (m == null) return _nein(404, 'Meldung nicht gefunden');
+      if (pm.group(2) == null) return methode == 'GET' ? (status: 200, json: {'meldung': m}) : _nein(404, 'Nicht gefunden: $methode $p');
+      if (methode != 'POST') return _nein(404, 'Nicht gefunden: $methode $p');
+      final erledigt = k['erledigt'] ?? true;
+      if (erledigt is! bool) return _nein(400, 'erledigt: true oder false erwartet');
+      m['erledigt_at'] = erledigt ? '2026-12-23T20:00:00Z' : null;
+      m['erledigt_von'] = erledigt ? 'technik@beispiel.example' : null;
+      return (status: 200, json: {'id': m['id'], 'erledigt_at': m['erledigt_at'], 'erledigt_von': m['erledigt_von']});
+    }
+    if (methode != 'GET') return _nein(404, 'Nicht gefunden: $methode $p');
+    final von = DateTime.tryParse(q['von'] ?? '');
+    final bis = DateTime.tryParse(q['bis'] ?? '');
+    if (von != null && bis != null && von.isAfter(bis)) return _nein(400, 'von liegt nach bis');
+    final zeitraum = {'von': q['von'] ?? '2026-12-16T00:00:00Z', 'bis': q['bis'] ?? '2026-12-23T22:59:59Z'};
+    if (p == '/api/isp/noc/zugriffe') {
+      bool hat(Object? w, String? teil) => teil == null || '${w ?? ''}'.toLowerCase().contains(teil.toLowerCase());
+      final treffer = [
+        for (final z in zugriffe)
+          if ((q['quelle'] == null || z['quelle'] == q['quelle']) &&
+              (q['aktion'] == null || z['aktion'] == q['aktion']) &&
+              (q['server'] == null || z['server'] == q['server']) &&
+              hat(z['pfad'], q['pfad']) &&
+              (hat(z['person_name'], q['person']) || hat(z['konto'], q['person']) || hat(z['person_email'], q['person'])))
+            z,
+      ];
+      final ab = int.tryParse(q['weiter'] ?? '') ?? 0;
+      final ende = ab + zugriffSeite;
+      return (status: 200, json: {
+        'eintraege': treffer.skip(ab).take(zugriffSeite).toList(),
+        'weiter': ende < treffer.length ? '$ende' : null,
+        'zeitraum': zeitraum,
+        'aufbewahrung_tage': 90,
+      });
+    }
+    if (p == '/api/isp/noc/zugriffe/zeitleiste') {
+      const personen = [
+        {'id': 7, 'name': 'Erika Muster', 'username': 'erika', 'email': 'erika@beispiel.example'},
+        {'id': 8, 'name': 'Max Muster', 'username': 'max', 'email': 'max@beispiel.example'},
+      ];
+      Map<String, Object?>? person;
+      if (q['user_id'] != null) {
+        person = personen.where((x) => '${x['id']}' == q['user_id']).firstOrNull;
+        if (person == null) return _nein(404, 'Person nicht gefunden');
+      } else {
+        final t = (q['person'] ?? '').trim().toLowerCase();
+        if (t.length < 2) return _nein(400, 'person fehlt (mindestens 2 Zeichen)');
+        final passend = personen.where((x) => '${x['name']} ${x['username']} ${x['email']}'.toLowerCase().contains(t)).toList();
+        if (passend.length > 1) return (status: 200, json: {'mehrdeutig': true, 'personen': passend, 'zeitraum': zeitraum, 'aufbewahrung_tage': 90});
+        person = passend.firstOrNull ?? {'konto': q['person']};
+      }
+      final eigene = person['id'] == 7;
+      return (status: 200, json: {
+        'person': person,
+        'zeitraum': zeitraum,
+        'anzahl': eigene ? {'samba': 1, 'audit': 1, 'ssh': 1} : <String, int>{},
+        'gekuerzt': false,
+        'hinweise': eigene ? ['E-Mail-Archiv nicht erreichbar'] : <String>[],
+        'eintraege': eigene
+            ? [
+                {'zeit': '2026-12-23T10:15:30Z', 'quelle': 'samba', 'aktion': 'geaendert', 'ziel': 'verwaltung/Protokoll.odt', 'detail': 'fs-106'},
+                {'zeit': '2026-12-22T14:00:00Z', 'quelle': 'audit', 'aktion': 'update', 'ziel': 'isp_subscribers #4', 'detail': null},
+                {'zeit': '2026-12-21T06:00:00Z', 'quelle': 'ssh', 'aktion': 'sitzung_offen', 'ziel': 'pve1', 'detail': null},
+              ]
+            : <Object>[],
+        'aufbewahrung_tage': 90,
+      });
+    }
+    return _nein(404, 'Nicht gefunden: $methode $p');
+  }
+
   ApiAntwort? _webTechnik(String methode, String p, Map<dynamic, dynamic> k) {
     final m = RegExp(r'^/api/isp/(reverse-proxy|redirects)(?:/(\d+))?$').firstMatch(p);
     if (m == null) return null;
@@ -1395,7 +1526,7 @@ class TechnikAttrappe {
   }
 
   /// null: geht mich nichts an. [darf]: die Person ist Technik oder Praesident.
-  ApiAntwort? anfrage(String methode, String pfad, Map<dynamic, dynamic> k, {required bool darf}) {
+  ApiAntwort? anfrage(String methode, String pfad, Map<dynamic, dynamic> k, {required bool darf, bool? nurTechnik}) {
     final uri = Uri.parse(pfad);
     final p = uri.path;
     final vpn = _vpnTechnik(methode, uri, k, darf: darf);
@@ -1404,6 +1535,8 @@ class TechnikAttrappe {
     if (mail != null) return mail;
     final meldung = _meldungenTechnik(methode, uri, k, darf: darf);
     if (meldung != null) return meldung;
+    final bericht = _berichteTechnik(methode, uri, k, nurTechnik: nurTechnik ?? darf);
+    if (bericht != null) return bericht;
     // Routing: Bewohner bekommen auf denselben Pfaden ihre eigenen Eintraege (Bewohner-Attrappe)
     if (darf) {
       if (methode != 'GET' && perEmail && RegExp(r'^/api/isp/(reverse-proxy|redirects)(/\d+)?$').hasMatch(p)) {

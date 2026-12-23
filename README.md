@@ -34,11 +34,11 @@ Technik und Präsident.
 | Netz | Eigene Netze (Netzwerk-Anträge): ansehen, beantragen, offene ändern, zurückziehen/löschen, als Mitnutzer austragen; WLAN-Passwort des eigenen Netzes zeigen und ändern | `GET`/`POST /api/isp/vlan-requests`, `PUT`/`DELETE …/:id`, `PUT …/:id/wlan-passwort` |
 | Netz | Portweiterleitungen: ansehen, beantragen (Vorgabe nur Rosenweg-Netz mit Häuserwahl; „aus dem Internet“ als eigener Schalter mit Warnung), löschen; die Technik bewilligt | `GET`/`POST /api/isp/portfreigaben/me`, `DELETE …/me/:id` |
 | Netz | IPv6-Präfix (/60) für den eigenen Router: ansehen (Präfix, Netze, Einrichtung), beantragen, offenen Antrag zurückziehen; die Technik bestätigt | `GET`/`POST /api/isp/ipv6-client/me`, `DELETE …/me/:id` |
+| Netz | Für Fortgeschrittene: VRF-Wahl je Netz; VXLAN (anlegen, bearbeiten, Netze zuordnen, einladen/annehmen/austreten, Besitz übergeben, Zustimmungen, Änderungsanträge); Web-Routing (Reverse-Proxy, Umleitungen, DNS prüfen) | `/api/isp/usernetz-vrfs`, `/api/isp/vxlans…`, `/api/isp/reverse-proxy`, `/api/isp/redirects`, `/api/isp/dns-info` |
 | VPN | VPN-Konten (WireGuard, je Gerät eines); der Schlüssel entsteht auf dem Gerät, QR und Datei zum Import in die WireGuard-App | `/api/isp/vpn-accounts?nur=meine`, `…/options`, `POST` mit `public_key` |
-| Mail | Meine Mailboxen: ansehen, beantragen (gewöhnliche Adresse sofort, Funktionsadressen und ab der vierten nach Prüfung durch die Technik), Anfangspasswort einmal, neues Passwort | `/api/isp/mailbox-requests?nur=meine` |
+| Mail | Meine Mailboxen: ansehen, beantragen (gewöhnliche Adresse sofort, Funktionsadressen und ab der vierten nach Prüfung durch die Technik), Anfangspasswort einmal, neues Passwort, offenen Antrag zurücknehmen; Link zur Spam-Quarantäne; für Fortgeschrittene Mail-Relays (eigene Domain, MX prüfen) | `/api/isp/mailbox-requests?nur=meine`, `/api/isp/mail-relays` |
 
-Auf geteilten Telefonen nur lesend: Übersicht (ohne MAC-Änderung und Speedtest) und das Gast-WLAN.
-Web-Routing und Mail-Relays gibt es nicht in der App (weiter auf isp.rosenweg4303.ch).
+Auf geteilten Telefonen gelten dieselben Bereiche und Rechte wie am eigenen Gerät; nur „Abmelden“ fehlt (das macht Rosenweg Gerät).
 
 ### Störung melden
 

@@ -5,8 +5,12 @@ import 'package:rosenweg_basis/rosenweg_basis.dart';
 
 import '../daten.dart';
 import '../dienste.dart';
+import 'mail_relay.dart';
 
 const webmailAdresse = 'https://webmail.rosenweg9.ch';
+
+/// Was der Mailfilter als Spam zurueckhaelt; den Anmelde-Link schickt die Seite per Mail.
+const quarantaeneAdresse = 'https://quarantine.rosenweg9.ch/quarantine';
 
 /// Meine Mailboxen (nur eigene, auch fuer Technik und Praesident): ansehen, beantragen,
 /// Anfangspasswort einmal zeigen, Passwort neu setzen. Entscheid Stefan 28.11.2026.
@@ -60,6 +64,34 @@ class _MailSeiteState extends State<MailSeite> {
               _MailKarte(box: b, api: widget.api, dienste: widget.dienste, geaendert: _laden),
               const SizedBox(height: 8),
             ],
+            Abschnitt(
+              titel: 'Spam-Quarantäne',
+              symbol: Icons.shield_outlined,
+              erklaerung: 'Mails, die der Filter als Spam zurückhält, liegen in der Quarantäne. Dort kannst du sie ansehen, freigeben oder löschen. '
+                  'Die Seite fragt nach deiner Mail-Adresse und schickt dir den Anmelde-Link per Mail.',
+              kind: Align(
+                alignment: Alignment.centerLeft,
+                child: FilledButton.tonalIcon(
+                  onPressed: () => widget.dienste.oeffnen(Uri.parse(quarantaeneAdresse)),
+                  icon: const Icon(Icons.open_in_new),
+                  label: const Text('Spam-Quarantäne öffnen'),
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Abschnitt(
+              titel: 'Eigene Mail-Domain',
+              symbol: Icons.dns_outlined,
+              erklaerung: 'Für Fortgeschrittene: Du betreibst einen eigenen Mailserver für deine Domain. Rosenweg filtert Spam und reicht die Mails an ihn weiter (Mail-Relay).',
+              kind: Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton.icon(
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MailRelaySeite(api: widget.api))),
+                  icon: const Icon(Icons.chevron_right),
+                  label: const Text('Mail-Relays'),
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -107,6 +139,16 @@ class _MailKarteState extends State<_MailKarte> {
     }
   }
 
+  Future<void> _zurueck() async {
+    if (!await frage(context, 'Antrag zurücknehmen?', 'Der Antrag für ${widget.box.adresse} wird gelöscht. Die Adresse ist danach wieder frei.', ja: 'Zurücknehmen', gefaehrlich: true)) return;
+    try {
+      await widget.api.mailboxAntragZurueck(widget.box.id);
+    } catch (e) {
+      if (mounted) zeigeMeldung(context, fehlerText(e), fehler: true);
+    }
+    await widget.geaendert();
+  }
+
   @override
   Widget build(BuildContext context) {
     final b = widget.box;
@@ -134,7 +176,12 @@ class _MailKarteState extends State<_MailKarte> {
               OutlinedButton.icon(onPressed: _vergessen, icon: const Icon(Icons.delete_sweep_outlined), label: const Text('Anfangspasswort löschen')),
             TextButton.icon(onPressed: _neuesPasswort, icon: const Icon(Icons.password), label: const Text('Neues Passwort')),
           ]),
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text('Mailbox nicht mehr gebraucht? Löschen kann sie nur die Technik – bitte dort melden.', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: f.onSurfaceVariant)),
+          ),
         ],
+        if (b.status == 'pending') TextButton.icon(onPressed: _zurueck, icon: const Icon(Icons.delete_outline), label: const Text('Antrag zurücknehmen')),
       ]),
     );
   }

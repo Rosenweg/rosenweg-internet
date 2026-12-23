@@ -351,6 +351,9 @@ class NetzAntrag {
     this.groesse,
     this.geraete,
     this.internet = true,
+    this.wohnungId,
+    this.vrfId,
+    this.routerNeu = true,
   });
   final int id;
 
@@ -382,6 +385,11 @@ class NetzAntrag {
   final String? groesse;
   final int? geraete;
   final bool internet;
+  final int? wohnungId;
+  final int? vrfId;
+
+  /// false: das Haus laeuft noch auf dem alten Usernetz-Router; die VRF-Wahl wirkt erst nach der Umstellung.
+  final bool routerNeu;
 
   factory NetzAntrag.aus(Map<String, dynamic> j) {
     final vx = j['art'] == 'vxlan';
@@ -411,6 +419,9 @@ class NetzAntrag {
       groesse: _text(j['gewuenschte_groesse']),
       geraete: _zahl(j['geraete_anzahl']),
       internet: j['internet_zugriff'] != false,
+      wohnungId: _zahl(j['wohnung_id']),
+      vrfId: _zahl(j['vrf_id']),
+      routerNeu: j['router_art'] == 'routeros',
     );
   }
 
@@ -428,6 +439,10 @@ class NetzAntrag {
   String get artText => vxlan ? 'Netz im VXLAN' : (subnet ? 'Netz mit Router und DHCP' : 'Nur VLAN');
 
   /// Wie der Server: das WLAN des Netzes gibt es fuer Antragsteller und Mitnutzer, sobald es genehmigt ist.
+  /// Wie im Web: das VRF waehlt der Antragsteller fuer geroutete Netze (nicht VXLAN), auch nach der Genehmigung.
+  bool get vrfZeigen => subnet && !vxlan && status != 'rejected';
+  bool get vrfWaehlbar => vrfZeigen && eigentuemer && wohnungId != null;
+
   bool get wlanSichtbar => mitWlan && (eigentuemer || mitnutzer) && laeuft;
 }
 
@@ -1003,6 +1018,9 @@ class IspApi {
   }
 
   Future<void> mailboxPasswortVergessen(int id) => api.post('/api/isp/mailbox-requests/$id/clear-password');
+
+  /// Offenen Antrag zuruecknehmen. Eine aktive Mailbox loescht nur die Technik (Regel des Servers).
+  Future<void> mailboxAntragZurueck(int id) => api.delete('/api/isp/mailbox-requests/$id');
 }
 
 /// Benutzername fuer wg-control: nur Buchstaben, Ziffern, Leerzeichen und . _ @ - (hoechstens 80).

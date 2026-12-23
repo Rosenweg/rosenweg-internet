@@ -7,6 +7,8 @@ import '../dienste.dart';
 import 'anschluss.dart';
 import 'eigenes_netz.dart';
 import 'ipv6.dart';
+import 'vxlan.dart';
+import 'web_routing.dart';
 
 /// Netz: was ueber den Anschluss hinausgeht. Eigene Netze (Netzwerk-Antraege),
 /// Portweiterleitungen (Geraet von aussen erreichbar machen) und IPv6 fuer den eigenen Router. Die Regeln prueft der Server; jede
@@ -116,6 +118,33 @@ class _NetzSeiteState extends State<NetzSeite> {
             const SizedBox(height: 16),
             V6Teil(api: widget.api, daten: _v6, geaendert: _laden),
           ],
+          const SizedBox(height: 16),
+          Abschnitt(
+            titel: 'Für Fortgeschrittene',
+            symbol: Icons.tune,
+            erklaerung: 'Diese Funktionen braucht nur, wer eigene Server oder Router betreibt.',
+            kind: Column(children: [
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.public),
+                title: const Text('Web-Routing'),
+                subtitle: const Text('Einen Namen im Internet auf ein Gerät in deinem Netz führen (Reverse-Proxy) oder weiterleiten.'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => WebRoutingSeite(api: widget.api))),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.cable),
+                title: const Text('VXLAN'),
+                subtitle: const Text('Eigene Netze mit anderen Routern im Rosenweg-Netz verbinden.'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () async {
+                  await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => VxlanSeite(api: widget.api)));
+                  await _laden(); // Netze koennen ins VXLAN gewandert sein
+                },
+              ),
+            ]),
+          ),
         ],
       ),
     );

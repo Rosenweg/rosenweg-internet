@@ -1446,6 +1446,92 @@ class TechnikAttrappe {
     },
   ];
 
+  /// Tests: der Server lehnt das NOC-Lagebild ab (Rolle entzogen).
+  bool nocVerboten = false;
+
+  /// NOC-Lagebild: GET /api/isp/noc/dashboard. Die Befunde der Dienstwacht sind 30 Minuten, 2 Stunden
+  /// und 3 Tage alt (von jetzt gerechnet).
+  late final nocDashboard = <String, dynamic>{
+    'year_month': '2026-12',
+    'outbound': {
+      'monthly_total': 812,
+      'quota_limit': 1000,
+      'quota_pct': 81.2,
+      'quelle': 'smtp2go',
+      'zyklus': {'von': '2026-12-01T00:00:00Z', 'bis': '2026-12-31T23:59:59Z'},
+      'top_senders': [
+        {'sender_domain': 'rosenweg9.ch', 'count': 600},
+        {'sender_domain': 'beispiel.example', 'count': 212},
+      ],
+    },
+    'relays': {'active_count': 3, 'managed_count': 2, 'smarthost_count': 1},
+    'counts': {'subscribers_active': 14, 'vpn_active': 9, 'vpn_connected': 4, 'vpn_pending': 1, 'dienst_befunde': 3},
+    'pending': {'mailbox_requests': 2, 'vlan_requests': 1},
+    'dienst_wacht': [
+      {'host': 'pbx', 'knoten': 'pve1', 'unit': 'asterisk.service', 'zustand': 'failed', 'seit': _vor(const Duration(days: 3))},
+      {'host': 'fe-www', 'knoten': 'pve2', 'unit': 'nginx.service', 'zustand': 'failed', 'seit': _vor(const Duration(hours: 2))},
+      {'host': 'fe-www', 'knoten': 'pve2', 'unit': 'certbot.timer', 'zustand': 'inactive', 'seit': _vor(const Duration(minutes: 30))},
+    ],
+    'nextcloud': {'ok': true, 'version': '31.0.2'},
+    'relay_status': [
+      {'host': 'smtp-relay', 'alter_s': 60, 'queue_total': 0, 'deferred': 0, 'oldest_s': 0},
+      {'host': 'pmg', 'alter_s': 120, 'queue_total': 5, 'deferred': 2, 'oldest_s': 7200},
+    ],
+  };
+
+  static String _vor(Duration d) => DateTime.now().toUtc().subtract(d).toIso8601String();
+
+  /// NOC-Lagebild: GET /api/isp/noc/unifi.
+  final nocUnifi = <String, dynamic>{
+    'reachable': true,
+    'devices': {
+      'online': 13,
+      'total': 14,
+      'by_type': {
+        'ap': {'online': 6, 'total': 6},
+        'switch': {'online': 6, 'total': 7},
+        'gateway': {'online': 1, 'total': 1},
+      },
+    },
+    'clients': {'total': 87, 'wireless': 61, 'wired': 26, 'guest': 4},
+    'wan': {'up': true, 'gw_name': 'UDM Pro', 'ip': '203.0.113.5', 'uptime_s': 277920},
+    'health': [
+      {'subsystem': 'wan', 'status': 'ok', 'rx_bytes-r': 1537500, 'tx_bytes-r': 250000},
+      {'subsystem': 'wlan', 'status': 'warning'},
+      {'subsystem': 'lan', 'status': 'ok'},
+    ],
+    'wlans': {'enabled': 5, 'total': 7},
+    'top_aps': [
+      {'name': 'AP-RW9-EG', 'model': 'U6-Pro', 'num_sta': 21},
+      {'name': 'AP-RW13-OG', 'model': 'U6-LR', 'num_sta': 7},
+    ],
+    'anschluesse': [
+      {'label': 'RW9-1.OG links', 'zustand': 'aktiv', 'typ': 'glasfaser', 'vlan': 99, 'reserviert_ip': '10.9.1.20', 'switch': 'sw-rw9', 'port': 3, 'mac_hinterlegt': true},
+      {'label': 'RW13-Hobbyraum', 'zustand': 'fehler', 'typ': 'kupfer', 'vlan': 139, 'grund': 'Port down', 'mac_hinterlegt': false},
+      {'label': 'RW9-Werkstatt', 'zustand': 'wartet', 'mac_hinterlegt': true},
+    ],
+    'routers': [
+      {'label': 'rtr-muster', 'ok': true, 'lxc_id': 301, 'client_vlan': 1203},
+    ],
+    'frontends': [
+      {'label': 'fe-isp', 'ok': false, 'svc': 'isp'},
+    ],
+    'lxcs': [
+      {'label': 'mailcow', 'ok': true, 'vmid': 121, 'status': 'running'},
+    ],
+  };
+
+  /// NOC-Lagebild: GET /api/isp/noc/wetter.
+  final nocWetter = <String, dynamic>{'ampel': 'gelb', 'text': 'Windmesser seit 40 min still'};
+
+  /// NOC-Lagebild: Technik oder Präsident (requireTechnikOrPraesident).
+  ApiAntwort? _nocTechnik(String methode, String p, {required bool darf}) {
+    final daten = switch (p) { '/api/isp/noc/dashboard' => nocDashboard, '/api/isp/noc/unifi' => nocUnifi, '/api/isp/noc/wetter' => nocWetter, _ => null };
+    if (daten == null || methode != 'GET') return null;
+    if (!darf || nocVerboten) return _nein(403, 'Nur für Technik oder Präsident');
+    return (status: 200, json: daten);
+  }
+
   /// Verbindungsnachweis, DMARC, Netzwerk: adminOnly auf dem Server (403 «Admin-Rechte erforderlich»).
   ApiAntwort? _verbindungTechnik(String methode, Uri uri, {required bool darf}) {
     final p = uri.path;
@@ -1805,6 +1891,8 @@ class TechnikAttrappe {
     if (ap != null) return ap;
     final verbindung = _verbindungTechnik(methode, uri, darf: darf);
     if (verbindung != null) return verbindung;
+    final noc = _nocTechnik(methode, p, darf: darf);
+    if (noc != null) return noc;
     final bericht = _berichteTechnik(methode, uri, k, nurTechnik: nurTechnik ?? darf);
     if (bericht != null) return bericht;
     // Routing: Bewohner bekommen auf denselben Pfaden ihre eigenen Eintraege (Bewohner-Attrappe)

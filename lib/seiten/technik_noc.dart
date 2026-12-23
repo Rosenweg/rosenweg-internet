@@ -1,0 +1,612 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:material_ui/material_ui.dart';
+import 'package:rosenweg_basis/rosenweg_basis.dart';
+
+import '../daten.dart';
+import '../daten_technik_noc.dart';
+import '../daten_technik_ports.dart' show tkFehlerText;
+
+// Farben des Lagebilds wie im Web (dunkel, auch wenn die App hell ist – es ist dasselbe Bild
+// wie auf dem Wandbildschirm).
+const _grund = Color(0xFF0F172A);
+const _kachelGrund = Color(0xFF162033);
+const _rand = Color(0xFF334155);
+const _leise = Color(0xFF94A3B8);
+const _hell = Color(0xFFF1F5F9);
+const _text = Color(0xFFCBD5E1);
+const _cyan = Color(0xFF67E8F9);
+const _gruen = Color(0xFF34D399);
+const _gelb = Color(0xFFFBBF24);
+const _rot = Color(0xFFF87171);
+const _blau = Color(0xFF38BDF8);
+const _grau = Color(0xFF475569);
+
+const _fest = TextStyle(fontFamily: 'monospace');
+const _klein = TextStyle(fontFamily: 'monospace', fontSize: 11, color: _leise, height: 1.4);
+const _label = TextStyle(fontFamily: 'monospace', fontSize: 11, letterSpacing: 0.8, color: _leise);
+const _gross = TextStyle(fontSize: 28, fontWeight: FontWeight.bold, color: _hell, height: 1.1);
+const _mittel = TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: _hell, height: 1.15);
+
+Color nocFarbe(NocLampe l) => switch (l) {
+      NocLampe.gruen => _gruen,
+      NocLampe.gelb => _gelb,
+      NocLampe.rot => _rot,
+      NocLampe.blau => _blau,
+      NocLampe.grau => _grau,
+    };
+
+/// Die Lampe; Vorleser hören die Farbe.
+class NocLed extends StatelessWidget {
+  const NocLed(this.lampe, {super.key});
+  final NocLampe lampe;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: 'Lampe ${lampe.name}',
+        child: Container(width: 9, height: 9, decoration: BoxDecoration(color: nocFarbe(lampe), shape: BoxShape.circle)),
+      );
+}
+
+Widget _mitTitel(String titel, Widget kind) => titel.isEmpty ? kind : Tooltip(message: titel, child: kind);
+
+/// Eine Kachel des Lagebilds.
+class NocKachel extends StatelessWidget {
+  const NocKachel({super.key, required this.titel, required this.kinder, this.rechts, this.lampe});
+  final String titel;
+  final List<Widget> kinder;
+  final String? rechts;
+  final NocLampe? lampe;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(color: _kachelGrund, border: Border.all(color: _rand), borderRadius: BorderRadius.circular(10)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+          Row(children: [
+            if (lampe != null) Padding(padding: const EdgeInsets.only(right: 6), child: NocLed(lampe!)),
+            Expanded(child: Text(titel.toUpperCase(), style: _label, overflow: TextOverflow.ellipsis)),
+            if (rechts != null) Text(rechts!, style: _klein),
+          ]),
+          const SizedBox(height: 4),
+          ...kinder,
+        ]),
+      );
+}
+
+/// Raster wie im Web: zwei Spalten, ab 1024 px vier; breite Kacheln belegen zwei.
+class NocGitter extends StatelessWidget {
+  const NocGitter({super.key, required this.zellen});
+  final List<({bool breit, Widget kind})> zellen;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(builder: (context, c) {
+        const luecke = 12.0;
+        final spalten = c.maxWidth >= 1024 ? 4 : 2;
+        final b = (c.maxWidth - luecke * (spalten - 1)) / spalten;
+        return Wrap(spacing: luecke, runSpacing: luecke, children: [
+          for (final z in zellen) SizedBox(width: z.breit ? b * 2 + luecke : b, child: z.kind),
+        ]);
+      });
+}
+
+/// Zeile mit Name, Zahl und Balken (Top Sender, Top APs).
+class NocBalken extends StatelessWidget {
+  const NocBalken({super.key, required this.name, required this.zahl, required this.anteil, this.titel = '', this.farbe = const Color(0xFF06B6D4)});
+  final String name, zahl, titel;
+  final double anteil;
+  final Color farbe;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: _mitTitel(
+          titel,
+          Column(children: [
+            Row(children: [
+              Expanded(child: Text(name, style: _fest.copyWith(fontSize: 12, color: _text), overflow: TextOverflow.ellipsis)),
+              Text(zahl, style: _fest.copyWith(fontSize: 12, color: _hell)),
+            ]),
+            const SizedBox(height: 2),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(value: anteil.clamp(0, 1).toDouble(), minHeight: 4, backgroundColor: _rand, color: farbe),
+            ),
+          ]),
+        ),
+      );
+}
+
+/// Lampe mit Text in einem Rahmen (Anschlüsse, Subsysteme).
+class NocPille extends StatelessWidget {
+  const NocPille(this.punkt, {super.key});
+  final NocPunkt punkt;
+
+  @override
+  Widget build(BuildContext context) => _mitTitel(
+        punkt.titel,
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(color: _grund, border: Border.all(color: _rand), borderRadius: BorderRadius.circular(6)),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            NocLed(punkt.lampe),
+            const SizedBox(width: 6),
+            Flexible(child: Text(punkt.text.toUpperCase(), style: _fest.copyWith(fontSize: 10, color: _text), overflow: TextOverflow.ellipsis)),
+          ]),
+        ),
+      );
+}
+
+/// Überschrift eines Blocks: Lampe, Titel, Zusatz, rechts der Fehler.
+class NocBlockKopf extends StatelessWidget {
+  const NocBlockKopf({super.key, required this.lampe, required this.titel, this.zusatz = '', this.fehler = ''});
+  final NocLampe lampe;
+  final String titel, zusatz, fehler;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 20, bottom: 8),
+        child: Wrap(spacing: 8, runSpacing: 2, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          NocLed(lampe),
+          Text(titel.toUpperCase(), style: _fest.copyWith(fontSize: 11, letterSpacing: 0.8, color: _text)),
+          if (zusatz.isNotEmpty) Text(zusatz, style: _klein),
+          if (fehler.isNotEmpty) Text(fehler, style: _klein.copyWith(color: _rot)),
+        ]),
+      );
+}
+
+/// Die Uhr im Kopf; tickt für sich, damit nicht das ganze Lagebild jede Sekunde neu baut.
+class _Uhr extends StatefulWidget {
+  const _Uhr();
+
+  @override
+  State<_Uhr> createState() => _UhrState();
+}
+
+class _UhrState extends State<_Uhr> {
+  late final Timer _takt;
+
+  @override
+  void initState() {
+    super.initState();
+    _takt = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _takt.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = DateTime.now();
+    String z(int n) => n.toString().padLeft(2, '0');
+    return Text('${z(d.hour)}:${z(d.minute)}:${z(d.second)}', style: _klein);
+  }
+}
+
+/// Verlauf des WAN-Durchsatzes: Empfang (cyan) und Senden (grün), je Abruf ein Punkt.
+class _WanVerlauf extends CustomPainter {
+  _WanVerlauf(this.rx, this.tx, this.stellen);
+  final List<num> rx, tx;
+  final int stellen;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (rx.isEmpty) return;
+    final max = [1, ...rx, ...tx].reduce((a, b) => a > b ? a : b);
+    void linie(List<num> werte, Color farbe) {
+      final p = Path();
+      for (final (i, v) in werte.indexed) {
+        final x = i / (stellen - 1) * size.width;
+        final y = size.height - v / max * (size.height - 2);
+        i == 0 ? p.moveTo(x, y) : p.lineTo(x, y);
+      }
+      canvas.drawPath(
+          p,
+          Paint()
+            ..color = farbe
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.5);
+    }
+
+    linie(rx, _cyan);
+    linie(tx, const Color(0xFF6EE7B7));
+  }
+
+  @override
+  bool shouldRepaint(_WanVerlauf alt) => true;
+}
+
+/// Reiter «NOC» der Technik: das Lagebild aus isp-admin.html bzw. vom Wandbildschirm
+/// (js/noc-cockpit.js). Lädt wie das eingebettete Cockpit alle 30 Sekunden neu.
+class TkNocSeite extends StatefulWidget {
+  const TkNocSeite({super.key, required this.api, this.intervall = const Duration(seconds: 30), this.jetzt});
+  final IspApi api;
+  final Duration intervall;
+
+  /// Für Tests: die Uhr, an der das Alter der Befunde gemessen wird.
+  final DateTime Function()? jetzt;
+
+  @override
+  State<TkNocSeite> createState() => _TkNocSeiteState();
+}
+
+class _TkNocSeiteState extends State<TkNocSeite> {
+  static const _verlaufMax = 360;
+  NocDashboard? _d;
+  NocUnifi? _u;
+  NocWetter? _wetter;
+  bool? _mail;
+  bool _ampelnDa = false;
+  Object? _fehler;
+  bool _laedt = false;
+  final _rx = <num>[], _tx = <num>[];
+  final _takte = <Timer>[];
+
+  Duration _mind(int sek) => widget.intervall.inSeconds >= sek ? widget.intervall : Duration(seconds: sek);
+
+  @override
+  void initState() {
+    super.initState();
+    _alles();
+    _takte
+      ..add(Timer.periodic(widget.intervall, (_) => _laden()))
+      ..add(Timer.periodic(_mind(60), (_) => _ampeln()))
+      ..add(Timer.periodic(_mind(30), (_) => _wetterLaden()));
+  }
+
+  @override
+  void dispose() {
+    for (final t in _takte) {
+      t.cancel();
+    }
+    super.dispose();
+  }
+
+  void _alles() {
+    _laden();
+    _ampeln();
+    _wetterLaden();
+  }
+
+  /// Dashboard und UniFi zusammen, wie im Web; bei einem Fehler bleibt das letzte Bild stehen.
+  Future<void> _laden() async {
+    if (_laedt) return;
+    _laedt = true;
+    try {
+      final (d, u) = await (widget.api.tkNocDashboard(), widget.api.tkNocUnifi()).wait;
+      if (!mounted) return;
+      setState(() {
+        _fehler = null;
+        _d = d;
+        _u = u;
+        final rx = u.wanRx, tx = u.wanTx;
+        if (rx != null && tx != null) {
+          _rx.add(rx);
+          _tx.add(tx);
+          if (_rx.length > _verlaufMax) _rx.removeAt(0);
+          if (_tx.length > _verlaufMax) _tx.removeAt(0);
+        }
+      });
+    } on ParallelWaitError<(NocDashboard?, NocUnifi?), (AsyncError?, AsyncError?)> catch (e) {
+      if (mounted) setState(() => _fehler = (e.errors.$1 ?? e.errors.$2)?.error ?? e);
+    } on Object catch (e) {
+      if (mounted) setState(() => _fehler = e);
+    } finally {
+      _laedt = false;
+    }
+  }
+
+  /// Die Lampen der Mail-Dienste; ohne Antwort bleiben sie, wie sie waren.
+  Future<void> _ampeln() async {
+    final l = await widget.api.diensteLage();
+    if (!mounted || l.mail == null) return;
+    setState(() {
+      _mail = l.mail;
+      _ampelnDa = true;
+    });
+  }
+
+  Future<void> _wetterLaden() async {
+    final w = await widget.api.tkNocWetter();
+    if (mounted) setState(() => _wetter = w);
+  }
+
+  NocLampe get _mailLampe => !_ampelnDa ? NocLampe.gelb : nocLampe(_mail == true);
+
+  /// Gesamtlampe wie im Web: alle Mail-Lampen grün = grün, eine rot = rot, sonst gelb.
+  NocLampe get _gesamt => !_ampelnDa ? NocLampe.gelb : (_mail == true ? NocLampe.gruen : NocLampe.rot);
+
+  Widget _dienst(String id, String name, NocLampe lampe, {String? wert, String titel = ''}) => _mitTitel(
+        titel,
+        Container(
+          key: ValueKey('noc-svc-$id'),
+          width: 168,
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          decoration: BoxDecoration(color: _kachelGrund, border: Border.all(color: _rand), borderRadius: BorderRadius.circular(8)),
+          child: Row(children: [
+            NocLed(lampe),
+            const SizedBox(width: 8),
+            Expanded(child: Text(name, style: const TextStyle(fontSize: 12, color: _text), overflow: TextOverflow.ellipsis)),
+            if (wert != null) Flexible(child: Text(wert, style: _fest.copyWith(fontSize: 11, color: _hell), textAlign: TextAlign.right)),
+          ]),
+        ),
+      );
+
+  List<Widget> _dienste() {
+    final d = _d;
+    final relay = d?.warteschlange('smtp-relay'), pmg = d?.warteschlange('pmg');
+    final w = d?.befunde ?? 0;
+    return [
+      _dienst('pmg', 'PMG', _mailLampe),
+      _dienst('mailcow', 'Mailcow', _mailLampe),
+      _dienst('smtp2go', 'SMTP2GO', _ampelnDa ? NocLampe.gruen : NocLampe.gelb),
+      _dienst('quarantine', 'Quarantine', _mailLampe),
+      _dienst('webmail', 'Webmail', _mailLampe),
+      _dienst('wacht', 'Dienstwacht', d == null ? NocLampe.gelb : (w == 0 ? NocLampe.gruen : NocLampe.gelb),
+          wert: d == null ? '—' : '$w', titel: d == null ? '' : (w == 0 ? 'keine offenen Meldungen' : '$w offene Meldungen der Dienstwacht')),
+      _dienst('nextcloud', 'Nextcloud', d == null ? NocLampe.gelb : nocLampe(d.nextcloudOk), wert: d?.nextcloudWert ?? '—', titel: d?.nextcloudTitel ?? ''),
+      _dienst('q-relay', 'Relay-Queue', relay?.lampe ?? NocLampe.gelb, wert: relay?.wert ?? '—', titel: relay?.titel ?? ''),
+      _dienst('q-pmg', 'PMG-Queue', pmg?.lampe ?? NocLampe.gelb, wert: pmg?.wert ?? '—', titel: pmg?.titel ?? ''),
+      _dienst('wetter', 'Wetterstation', _wetter?.lampe ?? NocLampe.gelb, wert: _wetter?.wert ?? '—', titel: _wetter?.titel ?? ''),
+    ];
+  }
+
+  /// Offene Befunde der Dienstwacht, je Host eine Zeile; fehlt ganz, wenn nichts offen ist.
+  Widget _wacht(List<NocBefund> liste) {
+    final jetzt = widget.jetzt?.call() ?? DateTime.now();
+    bool frisch(DateTime? t) => t != null && jetzt.difference(t) < const Duration(days: 1);
+    final gruppen = nocWachtGruppen(liste);
+    final tag = liste.where((b) => frisch(b.seit)).length;
+    return Column(key: const ValueKey('noc-wacht'), crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      NocBlockKopf(lampe: NocLampe.gelb, titel: 'Dienstwacht · offene Befunde', zusatz: '${liste.length} in ${gruppen.length} · $tag seit 24 h'),
+      Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(color: _kachelGrund, border: Border.all(color: _rand), borderRadius: BorderRadius.circular(10)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (final g in gruppen)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                _mitTitel(g.knoten, Text(g.host, style: _fest.copyWith(fontSize: 12, color: frisch(g.seit) ? _gelb : _leise))),
+                Wrap(spacing: 12, children: [
+                  for (final b in g.dienste)
+                    Text.rich(
+                      TextSpan(style: _fest.copyWith(fontSize: 12, color: _text), children: [
+                        TextSpan(text: '${b.unit} '),
+                        TextSpan(text: b.zustand, style: TextStyle(color: b.zustand == 'failed' ? _rot : _gelb)),
+                        if (b.seit != null) TextSpan(text: ' ${nocSeit(b.seit!, jetzt)}', style: const TextStyle(color: _leise)),
+                      ]),
+                    ),
+                ]),
+              ]),
+            ),
+        ]),
+      ),
+    ]);
+  }
+
+  Widget _zahlMit(String zahl, String text, {Color? farbe}) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(zahl, style: farbe == null ? _gross : _gross.copyWith(color: farbe)),
+        Text(text, style: _klein),
+      ]);
+
+  Widget _mailGitter(NocDashboard? d, NocUnifi? u) {
+    final top = d?.topSender ?? const [];
+    final topMax = top.fold<int>(1, (m, t) => math.max(m, t.anzahl));
+    final anschluesse = u?.anschluesse ?? const <NocPunkt>[];
+    final subsysteme = u?.subsysteme ?? const <NocPunkt>[];
+    final anschlussText = u?.anschluesseText ?? '';
+    return NocGitter(zellen: [
+      (
+        breit: true,
+        kind: NocKachel(key: const ValueKey('noc-outbound'), titel: 'Outbound · ${d == null || d.monat.isEmpty ? '—' : d.monat}', kinder: [
+          Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+            Text(d == null ? '—' : nocZahl(d.outTotal), style: _gross),
+            const SizedBox(width: 8),
+            Text('/ ${d?.outLimit ?? 1000} free', style: _klein),
+          ]),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(value: ((d?.outProzent ?? 0) / 100).clamp(0, 1).toDouble(), minHeight: 6, backgroundColor: _rand, color: nocFarbe(d?.outLampe ?? NocLampe.gruen)),
+          ),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+            Text('${d?.outProzent ?? 0}%', style: _klein),
+            Text(d?.outZustand ?? 'OK', style: _klein),
+          ]),
+          if (d != null) Text(d.outQuelle, style: _klein),
+        ]),
+      ),
+      (
+        breit: false,
+        kind: NocKachel(key: const ValueKey('noc-relays'), titel: 'Mail-Relays', kinder: [
+          Text(d == null ? '—' : '${d.relaysAktiv}', style: _gross),
+          Text('${d?.relaysManaged ?? 0} managed · ${d?.relaysSmarthost ?? 0} smarthost', style: _klein),
+        ]),
+      ),
+      (
+        breit: true,
+        kind: NocKachel(key: const ValueKey('noc-anschluesse'), titel: 'Anschlüsse', kinder: [
+          Wrap(spacing: 16, runSpacing: 4, children: [
+            // sobald die Liste aus UniFi da ist, zählt sie (wie im Web)
+            _zahlMit(d == null && anschluesse.isEmpty ? '—' : '${anschluesse.isNotEmpty ? anschluesse.length : d!.anschluesse}', 'Client-Anschlüsse'),
+            _zahlMit(d == null ? '—' : '${d.vpnAktiv}', 'VPN aktiv', farbe: _cyan),
+          ]),
+          if (anschluesse.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Wrap(spacing: 6, runSpacing: 6, children: [for (final a in anschluesse) NocPille(a)])),
+          const SizedBox(height: 4),
+          Text('${d?.vpnVerbunden ?? 0} VPN verbunden · ${d?.vpnPending ?? 0} pending${anschlussText.isEmpty ? '' : ' · $anschlussText'}', style: _klein),
+        ]),
+      ),
+      (
+        breit: true,
+        kind: NocKachel(key: const ValueKey('noc-top'), titel: 'Top Sender (Monat)', rechts: d == null ? '—' : (top.isEmpty ? 'keine Sender' : '${top.length} Domains'), kinder: [
+          if (d == null) const Text('lade…', style: _klein),
+          if (d != null && top.isEmpty) const Text('Diesen Monat noch keine Outbound-Mails', style: _klein),
+          for (final t in top) NocBalken(name: t.domain, zahl: '${t.anzahl}', anteil: t.anzahl / topMax),
+        ]),
+      ),
+      (
+        breit: false,
+        kind: NocKachel(key: const ValueKey('noc-pending'), titel: 'Pending', kinder: [
+          Text(d == null ? '—' : '${d.pendingMailbox + d.pendingNetz}', style: _gross),
+          Text('${d?.pendingMailbox ?? 0} Mailbox-Anträge', style: _klein),
+          Text('${d?.pendingNetz ?? 0} Netzwerk-Anträge', style: _klein),
+        ]),
+      ),
+      (
+        breit: false,
+        kind: const NocKachel(titel: 'Pfade · live', kinder: [
+          Text(':25 → PMG inbound', style: _klein),
+          Text(':587/465 → submission', style: _klein),
+          Text(':993 → IMAPS passthrough', style: _klein),
+          Text('→ SMTP2GO outbound', style: _klein),
+        ]),
+      ),
+      (
+        breit: true,
+        kind: NocKachel(key: const ValueKey('noc-subsysteme'), titel: 'Subsystems', kinder: [
+          if (u == null) const Text('lade…', style: _klein),
+          if (u != null && subsysteme.isEmpty) const Text('keine Daten', style: _klein),
+          if (subsysteme.isNotEmpty) Wrap(spacing: 6, runSpacing: 6, children: [for (final s in subsysteme) NocPille(s)]),
+        ]),
+      ),
+    ]);
+  }
+
+  Widget _unifiGitter(NocUnifi? u) {
+    final aps = u?.topAps ?? const [];
+    final apMax = aps.fold<int>(1, (m, a) => math.max(m, a.clients));
+    return NocGitter(zellen: [
+      (
+        breit: false,
+        kind: NocKachel(key: const ValueKey('noc-geraete'), titel: 'Geräte online', kinder: [
+          Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+            Text(u == null ? '—' : '${u.geraeteOnline}', style: _gross),
+            const SizedBox(width: 8),
+            Text('/ ${u?.geraeteGesamt ?? 0}', style: _klein),
+          ]),
+          Text('${u?.aps ?? 0} APs · ${u?.switches ?? 0} Switches · ${u?.gateways ?? 0} GW', style: _klein),
+        ]),
+      ),
+      (
+        breit: false,
+        kind: NocKachel(key: const ValueKey('noc-clients'), titel: 'Clients', kinder: [
+          Text(u == null ? '—' : '${u.clients}', style: _gross),
+          Text('${u?.clientsWlan ?? 0} WiFi · ${u?.clientsKabel ?? 0} wired · ${u?.clientsGast ?? 0} guest', style: _klein),
+        ]),
+      ),
+      (
+        breit: true,
+        kind: NocKachel(key: const ValueKey('noc-wan'), titel: 'WAN', kinder: [
+          Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+            Text(u == null ? '—' : (u.wanUp ? 'UP' : 'DOWN'), style: u == null ? _gross : _gross.copyWith(color: u.wanUp ? _gruen : _rot)),
+            const SizedBox(width: 12),
+            Flexible(child: Text(u?.wanGateway ?? '—', style: _klein, overflow: TextOverflow.ellipsis)),
+          ]),
+          const SizedBox(height: 8),
+          Row(children: [
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('↓ DOWN', style: _label),
+                Text(u?.wanRx == null ? '—' : nocRate(u!.wanRx), style: _mittel.copyWith(color: _cyan)),
+              ]),
+            ),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('↑ UP', style: _label),
+                Text(u?.wanTx == null ? '—' : nocRate(u!.wanTx), style: _mittel.copyWith(color: _gruen)),
+              ]),
+            ),
+          ]),
+          const SizedBox(height: 8),
+          Container(
+            height: 56,
+            decoration: BoxDecoration(color: _grund, borderRadius: BorderRadius.circular(6)),
+            child: CustomPaint(key: const ValueKey('noc-wan-verlauf'), size: Size.infinite, painter: _WanVerlauf(List.of(_rx), List.of(_tx), _verlaufMax)),
+          ),
+          Text(u?.wanLaufzeit ?? '—', style: _klein),
+        ]),
+      ),
+      (
+        breit: false,
+        kind: NocKachel(key: const ValueKey('noc-wlans'), titel: 'WLANs', kinder: [
+          Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+            Text(u == null ? '—' : '${u.wlansAktiv}', style: _gross),
+            const SizedBox(width: 8),
+            Text('/ ${u?.wlansGesamt ?? 0} total', style: _klein),
+          ]),
+          const Text('aktiv broadcast', style: _klein),
+        ]),
+      ),
+      (
+        breit: true,
+        kind: NocKachel(key: const ValueKey('noc-aps'), titel: 'Top APs (nach Clients)', rechts: u == null ? '—' : (aps.isEmpty ? 'keine Daten' : '${aps.length} APs gelistet'), kinder: [
+          if (u == null) const Text('lade…', style: _klein),
+          if (u != null && aps.isEmpty) const Text('keine aktiven APs', style: _klein),
+          for (final a in aps) NocBalken(name: a.name, zahl: '${a.clients} Cli', anteil: a.clients / apMax, titel: '${a.name}${a.modell.isEmpty ? '' : ' (${a.modell})'}'),
+        ]),
+      ),
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = _d, u = _u;
+    final fehler = _fehler;
+    return Theme(
+      data: ThemeData(brightness: Brightness.dark, colorSchemeSeed: _cyan),
+      child: ColoredBox(
+        color: _grund,
+        child: DefaultTextStyle.merge(
+          style: const TextStyle(color: _text),
+          child: ListView(padding: const EdgeInsets.all(16), children: [
+            Wrap(spacing: 10, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, alignment: WrapAlignment.spaceBetween, children: [
+              Wrap(spacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                KeyedSubtree(key: const ValueKey('noc-gesamt'), child: NocLed(_gesamt)),
+                const Text('NETWORK · OPS · COCKPIT', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: _hell, letterSpacing: 0.6)),
+                const _Uhr(),
+              ]),
+              Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                Text('Auto-Refresh ${widget.intervall.inSeconds}s', style: _klein),
+                OutlinedButton(
+                  onPressed: _alles,
+                  style: OutlinedButton.styleFrom(foregroundColor: _hell, side: const BorderSide(color: _grau), visualDensity: VisualDensity.compact),
+                  child: const Text('↻ NOW', style: _fest),
+                ),
+              ]),
+            ]),
+            if (fehler != null)
+              Container(
+                key: const ValueKey('noc-fehler'),
+                margin: const EdgeInsets.only(top: 12),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(color: const Color(0x66881337), border: Border.all(color: const Color(0xFF9F1239)), borderRadius: BorderRadius.circular(8)),
+                child: Text(
+                    fehler is KeineBerechtigung
+                        ? 'Keine Berechtigung: Das Lagebild ist nur für Technik und Präsident. (${tkFehlerText(fehler)})'
+                        : 'Fehler: ${tkFehlerText(fehler)}',
+                    style: const TextStyle(color: Color(0xFFFECDD3), fontSize: 13)),
+              ),
+            const SizedBox(height: 14),
+            Wrap(spacing: 8, runSpacing: 8, children: _dienste()),
+            if (d != null && d.wacht.isNotEmpty) _wacht(d.wacht),
+            const SizedBox(height: 16),
+            _mailGitter(d, u),
+            NocBlockKopf(
+              lampe: u == null ? NocLampe.gelb : nocLampe(u.erreichbar),
+              titel: 'UniFi · Site Default',
+              zusatz: u == null || u.wanIp.isEmpty ? '' : '· ${u.wanIp}',
+              fehler: u?.fehlerText ?? '',
+            ),
+            _unifiGitter(u),
+          ]),
+        ),
+      ),
+    );
+  }
+}

@@ -20,6 +20,7 @@ import 'technik_berichte.dart';
 import 'technik_meldungen.dart';
 import 'technik_netz.dart';
 import 'technik_netze.dart';
+import 'technik_noc.dart';
 import 'technik_ports.dart';
 import 'technik_router.dart';
 import 'technik_v6.dart';
@@ -188,6 +189,11 @@ class _TechnikSeiteState extends State<TechnikSeite> {
         ReiterSeite(
           reiter: const ReiterEintrag(id: 'netzwerk', titel: 'Netzwerk', symbol: Icons.hub_outlined),
           seite: (_) => TkNetzwerkSeite(api: widget.api, dienste: widget.dienste),
+        ),
+        // Das Lagebild aus isp-admin.html (js/noc-cockpit.js); im Web steht es über den Reitern
+        ReiterSeite(
+          reiter: const ReiterEintrag(id: 'noc', titel: 'NOC', symbol: Icons.monitor_heart_outlined),
+          seite: (_) => TkNocSeite(api: widget.api),
         ),
       ]);
 }

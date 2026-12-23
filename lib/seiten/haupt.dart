@@ -89,6 +89,13 @@ class _HauptState extends State<Haupt> {
     return ListenableBuilder(listenable: sitzung.rechte, builder: (context, _) => _geruest(context, technik: sitzung.rechte.stand?.verwalter == true));
   }
 
+  /// Name der Person für die Begrüssung. Auf dem geteilten Telefon kennt die Anmeldung keinen
+  /// Namen – dann der Name, den der Server zur Person meldet (/api/auth/me).
+  String? get _name {
+    final n = widget.sitzung.name?.trim() ?? '';
+    return n.isNotEmpty ? n : widget.sitzung.rechte.stand?.name;
+  }
+
   Widget _geruest(BuildContext context, {required bool technik}) {
     final sitzung = widget.sitzung;
     return RosenwegGeruest(
@@ -104,7 +111,7 @@ class _HauptState extends State<Haupt> {
           titel: 'Übersicht',
           symbol: Icons.home_outlined,
           gewaehltSymbol: Icons.home,
-          seite: (_) => UebersichtSeite(api: _api, dienste: _dienste, meldungen: widget.hintergrund != null && !widget.sitzung.geteiltesTelefon, name: sitzung.name),
+          seite: (_) => UebersichtSeite(api: _api, dienste: _dienste, meldungen: widget.hintergrund != null && !widget.sitzung.geteiltesTelefon, name: _name),
         ),
         GeruestZiel(
           titel: 'WLAN',
@@ -129,7 +136,7 @@ class _HauptState extends State<Haupt> {
             titel: 'Mail',
             symbol: Icons.mail_outline,
             gewaehltSymbol: Icons.mail,
-            seite: (_) => MailSeite(api: _api, dienste: _dienste, name: sitzung.name),
+            seite: (_) => MailSeite(api: _api, dienste: _dienste, name: _name),
           ),
         ],
         if (technik)

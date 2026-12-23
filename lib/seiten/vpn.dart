@@ -75,13 +75,19 @@ class _VpnSeiteState extends State<VpnSeite> {
       body: RefreshIndicator(
         onRefresh: _laden,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
+          padding: const EdgeInsets.all(16),
           children: [
             const Hinweis('Mit dem VPN bist du unterwegs im Netz deines Hauses, als wärst du zuhause. '
                 'Du brauchst dafür die WireGuard-App. Ein VPN-Konto gilt für ein Gerät: lege für jedes Gerät ein eigenes an.'),
+            const SizedBox(height: 12),
+            // Der Knopf steht im Kopf der Liste (wie im Web) – kein schwebender Knopf, der eine Karte verdeckt
+            Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, runSpacing: 4, children: [
+              Text('Meine VPN-Konten', style: Theme.of(context).textTheme.titleMedium),
+              FilledButton.tonalIcon(onPressed: _neu, icon: const Icon(Icons.add), label: const Text('Neues VPN-Konto')),
+            ]),
             const SizedBox(height: 8),
             if (konten.isEmpty)
-              const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('Noch kein VPN-Konto. Unten kannst du eines anlegen.'))),
+              const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('Noch kein VPN-Konto. Oben kannst du eines anlegen.'))),
             for (final k in konten)
               Card(
                 child: ListTile(
@@ -106,7 +112,6 @@ class _VpnSeiteState extends State<VpnSeite> {
           ],
         ),
       ),
-      floatingActionButton: FloatingActionButton.extended(onPressed: _neu, icon: const Icon(Icons.add), label: const Text('Neues VPN-Konto')),
     );
   }
 }

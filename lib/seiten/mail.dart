@@ -64,15 +64,22 @@ class _MailSeiteState extends State<MailSeite> {
       body: RefreshIndicator(
         onRefresh: _laden,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
+          padding: const EdgeInsets.all(16),
           children: [
-            if (boxen.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('Du hast noch keine Mailbox bei Rosenweg. Unten kannst du eine beantragen.'))),
+            // Wie im Web: zuerst der Mail-Stack (isp.html), dann die Mailboxen mit dem Knopf im Kopf –
+            // kein schwebender Knopf, der eine Karte verdeckt
+            _MailStackKarte(laeuft: _mailLaeuft, oeffnen: widget.dienste.oeffnen),
+            const SizedBox(height: 12),
+            Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, runSpacing: 4, children: [
+              Text('Meine Mailboxen', style: Theme.of(context).textTheme.titleMedium),
+              FilledButton.tonalIcon(onPressed: _neu, icon: const Icon(Icons.add), label: const Text('Mailbox beantragen')),
+            ]),
+            const SizedBox(height: 8),
+            if (boxen.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('Du hast noch keine Mailbox bei Rosenweg. Oben kannst du eine beantragen.'))),
             for (final b in boxen) ...[
               _MailKarte(box: b, api: widget.api, dienste: widget.dienste, geaendert: _laden),
               const SizedBox(height: 8),
             ],
-            _MailStackKarte(laeuft: _mailLaeuft, oeffnen: widget.dienste.oeffnen),
-            const SizedBox(height: 8),
             Abschnitt(
               titel: 'Spam-Quarantäne',
               symbol: Icons.shield_outlined,
@@ -104,7 +111,6 @@ class _MailSeiteState extends State<MailSeite> {
           ],
         ),
       ),
-      floatingActionButton: FloatingActionButton.extended(onPressed: _neu, icon: const Icon(Icons.add), label: const Text('Mailbox beantragen')),
     );
   }
 }

@@ -930,6 +930,99 @@ class TechnikAttrappe {
 
   /// Routen und Umleitungen aus Sicht der Technik (der Server gibt ihr alle und erlaubt alles).
   /// null: Unterpfade wie die DNS-Pruefung gehoeren der Bewohner-Attrappe.
+  /// VPN-Konten aller (Reiter «VPN-Konten»); die eigenen der angemeldeten Person fuehrt die Haupt-Attrappe.
+  final vpnKonten = <Map<String, dynamic>>[
+    {
+      'id': 21, 'user_email': 'anna@example.org', 'bezeichnung': 'Homeoffice', 'assigned_ip': '100.64.99.221', 'active': true, 'gesperrt': false, 'gesperrt_grund': null,
+      'schluessel': 'server', 'backend': 'wireguard', 'username': 'peer-21', 'last_connect_at': '2026-12-22T18:05:00Z', 'notizen': 'vlan=99 name=Laptop Anna',
+    },
+    {
+      'id': 22, 'user_email': 'bruno@example.org', 'bezeichnung': null, 'assigned_ip': '100.64.139.222', 'active': true, 'gesperrt': false, 'gesperrt_grund': null,
+      'schluessel': 'geraet', 'backend': 'wireguard', 'username': 'peer-22', 'last_connect_at': null, 'notizen': 'vlan=139 name=bruno@example.org',
+    },
+    {
+      'id': 23, 'user_email': 'carla@example.org', 'bezeichnung': 'Altes Handy', 'assigned_ip': '100.64.99.223', 'active': false, 'gesperrt': true,
+      'gesperrt_grund': 'kein Wohnsitz mehr', 'schluessel': 'server', 'backend': 'wireguard', 'username': 'peer-23', 'last_connect_at': null, 'notizen': 'vlan=99 name=Handy',
+    },
+  ];
+  var _naechstesVpn = 30;
+
+  /// Antwort von «Zugänge ohne Wohnsitz prüfen».
+  Map<String, dynamic> vpnWohnsitz = {
+    'wohnen': 1,
+    'automatisch_sperren': true,
+    'sperren_faellig': <Object>[],
+    'melden': [
+      {'id': 22, 'user_email': 'bruno@example.org', 'art': 'kein_wohnsitz', 'art_text': 'wohnt nicht (mehr) hier', 'bezeichnung': null, 'assigned_ip': '100.64.139.222', 'vlan': 139, 'station': false},
+    ],
+  };
+
+  /// ISP-Protokoll, neueste zuerst.
+  final ispProtokoll = <Map<String, dynamic>>[
+    {'zeit': '2026-12-21T09:30:00Z', 'name': 'Tina Technik', 'email': 'technik@example.org', 'art': 'technik', 'aktion': 'vpn-konfiguration-angesehen', 'ziel': 'VPN #21 · anna@example.org', 'detail': null},
+    {'zeit': '2026-12-20T16:00:00Z', 'name': null, 'email': 'technik@example.org', 'art': 'technik', 'aktion': 'wlan-passwort-angesehen', 'ziel': 'Netz 12', 'detail': 'Werkstatt'},
+  ];
+
+  /// Personen, die laut Objektverwaltung in einer Wohnung wohnen (E-Mail → Heim-VLAN).
+  static const _vpnHeim = {'technik@example.org': 99, 'anna@example.org': 99, 'bruno@example.org': 139, 'dora@example.org': 20};
+
+  static String vpnKonfig(int id) => '[Interface]\nPrivateKey = TECHNIK-PRIVAT-NUR-ATTRAPPE-$id=\nAddress = 100.64.99.$id/32\nDNS = 100.64.99.1\n\n[Peer]\nPublicKey = SERVER-OEFFENTLICH-NUR-ATTRAPPE=\nEndpoint = vpn.example.org:51820\nAllowedIPs = 0.0.0.0/0, ::/0\n';
+
+  /// [darf] = Technik/Praesident. Null = nicht hier (z. B. die eigenen VPN-Konten der Person).
+  ApiAntwort? _vpnTechnik(String methode, Uri uri, Map<dynamic, dynamic> k, {required bool darf}) {
+    final p = uri.path;
+    const basis = '/api/isp/vpn-accounts';
+    final nurTechnik = p == '$basis/wohnsitz' || p == '/api/isp/protokoll' || RegExp('^$basis/\\d+/sperren\$').hasMatch(p);
+    if (nurTechnik && !darf) return _nein(403, 'Nur Technik/Präsident');
+    if (!darf) return null;
+    if (methode == 'GET' && p == '$basis/wohnsitz') return (status: 200, json: vpnWohnsitz);
+    if (methode == 'GET' && p == '/api/isp/protokoll') return (status: 200, json: {'eintraege': ispProtokoll});
+    if (methode == 'GET' && p == basis && uri.queryParameters['nur'] != 'meine') return (status: 200, json: {'vpn_accounts': vpnKonten, 'is_admin': true, 'nur_meine': false});
+    // Anlegen aus der Technik-Sicht: ohne VLAN-Wahl und ohne eigenen Schluessel (wie das Formular im ISP-Admin)
+    if (methode == 'POST' && p == basis && !k.containsKey('vlan')) {
+      final name = '${k['name'] ?? ''}';
+      if (!RegExp(r'^[A-Za-z0-9_ .@-]{1,80}$').hasMatch(name)) return _nein(400, 'Name: nur Buchstaben, Ziffern, Leerzeichen und . _ @ - (max. 80)');
+      final email = '${k['user_email'] ?? 'technik@example.org'}'.toLowerCase();
+      final vlan = _vpnHeim[email];
+      if (vlan == null) {
+        return _nein(400, 'VPN ins Hausnetz gibt es nur für Personen, die in einer Wohnung wohnen (ab dem Einzugsdatum). In der Objektverwaltung ist für dich keine solche Wohnung erfasst.');
+      }
+      final id = _naechstesVpn++;
+      final zeile = <String, dynamic>{
+        'id': id, 'user_email': email, 'bezeichnung': k['bezeichnung'], 'assigned_ip': '100.64.$vlan.$id', 'active': true, 'gesperrt': false, 'gesperrt_grund': null,
+        'schluessel': 'server', 'backend': 'wireguard', 'username': 'peer-$id', 'last_connect_at': null, 'notizen': 'vlan=$vlan name=$name',
+      };
+      vpnKonten.add(zeile);
+      return (status: 200, json: {...zeile, 'config': vpnKonfig(id), 'vlan': vlan});
+    }
+    final m = RegExp('^$basis/(\\d+)(/sperren)?\$').firstMatch(p);
+    if (m == null) return null;
+    final v = vpnKonten.where((x) => x['id'] == int.parse(m.group(1)!)).firstOrNull;
+    // nicht in der Technik-Liste: ein eigenes Konto der angemeldeten Person (Haupt-Attrappe)
+    if (v == null) return m.group(2) != null ? _nein(404, 'Nicht gefunden') : null;
+    if (m.group(2) != null) {
+      if (methode != 'POST') return null;
+      if (v['gesperrt'] == true) return (status: 200, json: {'ok': true, 'schon_gesperrt': true});
+      final grund = '${k['grund'] ?? ''}'.isEmpty ? 'von der Technik gesperrt' : '${k['grund']}';
+      v
+        ..['gesperrt'] = true
+        ..['active'] = false
+        ..['gesperrt_grund'] = grund;
+      ispProtokoll.insert(0, {'zeit': '2026-12-23T20:00:00Z', 'name': 'Tina Technik', 'email': 'technik@example.org', 'art': 'technik', 'aktion': 'vpn-gesperrt', 'ziel': 'VPN #${v['id']} · ${v['user_email']}', 'detail': grund});
+      return (status: 200, json: {'ok': true});
+    }
+    if (methode == 'DELETE') {
+      vpnKonten.remove(v);
+      return (status: 200, json: {'ok': true});
+    }
+    if (methode == 'PUT') {
+      if (!k.containsKey('bezeichnung')) return _nein(400, 'Keine Änderungen');
+      v['bezeichnung'] = '${k['bezeichnung'] ?? ''}'.isEmpty ? null : k['bezeichnung'];
+      return (status: 200, json: v);
+    }
+    return null;
+  }
+
   ApiAntwort? _webTechnik(String methode, String p, Map<dynamic, dynamic> k) {
     final m = RegExp(r'^/api/isp/(reverse-proxy|redirects)(?:/(\d+))?$').firstMatch(p);
     if (m == null) return null;
@@ -993,6 +1086,8 @@ class TechnikAttrappe {
   ApiAntwort? anfrage(String methode, String pfad, Map<dynamic, dynamic> k, {required bool darf}) {
     final uri = Uri.parse(pfad);
     final p = uri.path;
+    final vpn = _vpnTechnik(methode, uri, k, darf: darf);
+    if (vpn != null) return vpn;
     // Routing: Bewohner bekommen auf denselben Pfaden ihre eigenen Eintraege (Bewohner-Attrappe)
     if (darf) {
       if (methode != 'GET' && perEmail && RegExp(r'^/api/isp/(reverse-proxy|redirects)(/\d+)?$').hasMatch(p)) {

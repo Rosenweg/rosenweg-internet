@@ -55,10 +55,51 @@ class TechnikAttrappe {
     },
   ];
 
-  /// Netzwerk-Antraege aller (hier nur, was «Direkt anlegen» braucht: eingerichtete eigene Netze).
+  /// Naechstes Einrichten eines Netzes (beim Genehmigen oder Provisionieren) gelingt nur zum Teil.
+  bool provFehler = false;
+
+  /// Die Vorschau zum Genehmigen kann kein Subnetz zuteilen.
+  bool vorschauFehler = false;
+
+  /// WLAN-Passwoerter stehen nie in der Liste: nur einzeln ueber …/wlan-passwort.
+  final netzPasswort = <int, String>{12: 'Beispiel-Buero-42'};
+
+  /// Usernetz-Router (hier nur fuer die Auswahl beim Genehmigen und Zuweisen).
+  final router = <Map<String, dynamic>>[
+    {'id': 1, 'client_vlan_id': 99, 'art': 'routeros', 'routeros_switch': 'r9-wohnungen', 'lxc_id': null, 'bezeichnung': 'Haus 9', 'active': true},
+    {'id': 2, 'client_vlan_id': 139, 'art': 'lxc', 'routeros_switch': null, 'lxc_id': 213, 'bezeichnung': 'Haus 13', 'active': true},
+    {'id': 3, 'client_vlan_id': 118, 'art': 'lxc', 'routeros_switch': null, 'lxc_id': 218, 'bezeichnung': 'ausser Betrieb', 'active': false},
+  ];
+
+  /// Netzwerk-Antraege aller, in der Reihenfolge des Servers: offen, genehmigt, in Betrieb, abgelehnt.
   final netzAntraege = <Map<String, dynamic>>[
-    {'id': 12, 'kind': 'subnet', 'status': 'deployed', 'gewuenschter_name': 'büro', 'subnet_v4': '10.99.12.0/24', 'antragsteller_email': 'erika.muster@example.org'},
-    {'id': 13, 'kind': 'subnet', 'status': 'pending', 'gewuenschter_name': 'labor', 'subnet_v4': null, 'antragsteller_email': 'nora.neu@example.org'},
+    {
+      'id': 13, 'kind': 'subnet', 'art': 'vlan', 'status': 'pending', 'gewuenschter_name': 'labor', 'zweck': 'Messgeräte getrennt vom Hausnetz',
+      'antragsteller_email': 'nora.neu@example.org', 'mitnutzer_emails': <String>[], 'with_wlan': true, 'wohnung_bezeichnung': '13.EG.2', 'stweg': 'RW13',
+      'gewuenschte_groesse': '/28', 'geraete_anzahl': 6, 'internet_zugriff': true, 'vlan_id': null, 'subnet_v4': null, 'assigned_router_id': null,
+      'dhcp_gateway': null, 'dhcp_range_from': null, 'dhcp_range_to': null, 'unifi_network_id': null, 'ablehnung_grund': null, 'notizen_technik': null,
+    },
+    {
+      'id': 14, 'kind': 'subnet', 'art': 'vlan', 'status': 'approved', 'gewuenschter_name': 'werkbank', 'zweck': 'Maschinen im Hobbyraum',
+      'antragsteller_email': 'nora.neu@example.org', 'mitnutzer_emails': ['max@beispiel.example'], 'with_wlan': true, 'wohnung_bezeichnung': '13.EG.2', 'stweg': 'RW13',
+      'gewuenschte_groesse': '/28', 'geraete_anzahl': 4, 'internet_zugriff': false, 'vlan_id': 1305, 'subnet_v4': '192.168.113.16/28', 'assigned_router_id': 2,
+      'dhcp_gateway': '192.168.113.17', 'dhcp_range_from': '192.168.113.18', 'dhcp_range_to': '192.168.113.30', 'unifi_network_id': null,
+      'ablehnung_grund': null, 'notizen_technik': 'Router-CT 213 war im Wartungsfenster',
+    },
+    {
+      'id': 12, 'kind': 'subnet', 'art': 'vlan', 'status': 'deployed', 'gewuenschter_name': 'büro', 'zweck': 'Büro im dritten Stock',
+      'antragsteller_email': 'erika.muster@example.org', 'mitnutzer_emails': <String>[], 'with_wlan': true, 'wohnung_bezeichnung': 'RW9-3.OG', 'stweg': 'RW9',
+      'gewuenschte_groesse': '/24', 'geraete_anzahl': 20, 'internet_zugriff': true, 'vlan_id': 912, 'subnet_v4': '10.99.12.0/24', 'assigned_router_id': 1,
+      'dhcp_gateway': '10.99.12.1', 'dhcp_range_from': '10.99.12.10', 'dhcp_range_to': '10.99.12.250', 'unifi_network_id': '65f0aa11bb22cc33dd44ee12',
+      'ablehnung_grund': null, 'notizen_technik': null, 'vrf_name': null,
+    },
+    {
+      'id': 11, 'kind': 'vlan', 'art': 'vlan', 'status': 'rejected', 'gewuenschter_name': null, 'zweck': 'Gäste-WLAN fürs ganze Haus',
+      'antragsteller_email': 'hans.beispiel@example.org', 'mitnutzer_emails': <String>[], 'with_wlan': false, 'wohnung_bezeichnung': null, 'stweg': null,
+      'gewuenschte_groesse': null, 'geraete_anzahl': null, 'internet_zugriff': true, 'vlan_id': null, 'subnet_v4': null, 'assigned_router_id': null,
+      'dhcp_gateway': null, 'dhcp_range_from': null, 'dhcp_range_to': null, 'unifi_network_id': null,
+      'ablehnung_grund': 'Dafür gibt es das Gastnetz', 'notizen_technik': null,
+    },
   ];
 
   var _naechsterV6 = 63;
@@ -608,6 +649,123 @@ class TechnikAttrappe {
     }
   }
 
+  /// Zeile der Liste, wie der Server sie der Technik schickt: mit den Angaben des Routers, ohne das Passwort.
+  Map<String, dynamic> _netzZeile(Map<String, dynamic> z) {
+    final r = router.where((x) => x['id'] == z['assigned_router_id']).firstOrNull;
+    return {
+      ...z,
+      'router_client_vlan_id': r?['client_vlan_id'], 'router_bezeichnung': r?['bezeichnung'], 'router_lxc_id': r?['lxc_id'], 'router_art': r?['art'],
+      'router_routeros_switch': r?['routeros_switch'], 'wlan_password': null, 'has_wlan_password': netzPasswort.containsKey(z['id']),
+      'is_owner': false, 'is_mitnutzer': false,
+    };
+  }
+
+  /// UniFi-Netz, WLAN-Passwort und Router einrichten; gelingt es, ist das Netz in Betrieb.
+  Map<String, dynamic> _netzEinrichten(Map<String, dynamic> z) {
+    final id = z['id'] as int;
+    final schritte = <Map<String, dynamic>>[
+      if (z['unifi_network_id'] == null) {'step': 'unifi_network', 'ok': true, 'unifi_network_id': '65f0aa11bb22cc33dd44ee$id'} else {'step': 'unifi_network', 'ok': true, 'skipped': 'already_exists', 'unifi_network_id': z['unifi_network_id']},
+      if (z['with_wlan'] == true) netzPasswort.containsKey(id) ? {'step': 'ppsk', 'ok': true, 'skipped': 'already_set'} : {'step': 'ppsk', 'ok': true},
+    ];
+    z['unifi_network_id'] ??= '65f0aa11bb22cc33dd44ee$id';
+    if (z['with_wlan'] == true) netzPasswort.putIfAbsent(id, () => 'Beispiel-Netz-$id');
+    final r = router.where((x) => x['id'] == z['assigned_router_id']).firstOrNull;
+    final ct = r != null && r['art'] != 'routeros';
+    if (provFehler) {
+      provFehler = false;
+      return {
+        'ok': false, 'steps': schritte, 'has_wlan_password': netzPasswort.containsKey(id), 'unifi_network_id': z['unifi_network_id'],
+        'errors': [
+          {'step': ct ? 'router_lxc' : 'router_routeros', 'error': 'Router nicht erreichbar'},
+        ],
+        'router_lxc_script': ct ? '#!/bin/sh\n# Beispiel: Netz $id auf CT ${r?['lxc_id']} einrichten\npct exec ${r?['lxc_id']} -- usernetz-einrichten ${z['vlan_id']}' : null,
+      };
+    }
+    if (z['kind'] == 'subnet' && r != null) schritte.add({'step': ct ? 'router_lxc' : 'router_routeros', 'ok': true});
+    if (z['status'] == 'approved') z['status'] = 'deployed';
+    return {'ok': true, 'steps': schritte, 'errors': <Object>[], 'has_wlan_password': netzPasswort.containsKey(id), 'unifi_network_id': z['unifi_network_id'], 'router_lxc_script': null};
+  }
+
+  static const _netzAdminFelder = ['status', 'vlan_id', 'subnet_v4', 'ablehnung_grund', 'notizen_technik', 'dhcp_range_from', 'dhcp_range_to', 'dhcp_gateway', 'assigned_router_id'];
+
+  ApiAntwort _netzTechnik(String methode, Map<String, dynamic> z, String zusatz, Map<dynamic, dynamic> k) {
+    final id = z['id'] as int;
+    if (zusatz == '/wlan-passwort' && methode == 'GET') {
+      final pw = netzPasswort[id];
+      return pw == null ? _nein(404, 'Für dieses Netz ist kein WLAN-Passwort hinterlegt') : (status: 200, json: {'wlan_password': pw});
+    }
+    if (zusatz == '/allocation-preview' && methode == 'GET') {
+      final r = z['assigned_router_id'] ?? (z['stweg'] == 'RW13' ? 2 : 1);
+      return (
+        status: 200,
+        json: {
+          'request_id': id, 'kind': z['kind'], 'with_wlan': z['with_wlan'], 'suggested_vlan_id': z['stweg'] == 'RW13' ? 1306 : 913, 'assigned_router_id': r,
+          if (z['kind'] == 'subnet' && !vorschauFehler) 'allocation': {'cidr': '192.168.113.32/28', 'gateway': '192.168.113.33', 'dhcp_from': '192.168.113.34', 'dhcp_to': '192.168.113.46'},
+          if (z['kind'] == 'subnet' && vorschauFehler) 'allocation_error': 'Pool des Routers ist erschöpft',
+        },
+      );
+    }
+    final laeuft = z['status'] == 'approved' || z['status'] == 'deployed';
+    if (zusatz == '/provision-plan' && methode == 'GET') {
+      final r = router.where((x) => x['id'] == z['assigned_router_id']).firstOrNull;
+      final sub = z['kind'] == 'subnet';
+      return (
+        status: 200,
+        json: {
+          'request': {'id': id, 'with_wlan': z['with_wlan']},
+          'router': r == null ? null : {'lxc_id': r['lxc_id'], 'art': r['art'], 'routeros_switch': r['routeros_switch'], 'client_vlan_id': r['client_vlan_id'], 'bezeichnung': r['bezeichnung']},
+          'issues': [
+            if (z['vlan_id'] == null) 'vlan_id fehlt (Antrag noch nicht approved?)',
+            if (sub && z['subnet_v4'] == null) 'subnet_v4 fehlt (CIDR z.B. 100.64.99.16/28)',
+            if (sub && r == null) 'assigned_router_id fehlt (Tab "Router zuweisen")',
+          ],
+          'unifi_network_will_be_created': z['unifi_network_id'] == null,
+          'ppsk_will_be_added': z['with_wlan'] == true && !netzPasswort.containsKey(id),
+          'router_lxc_script': sub && r != null && r['art'] != 'routeros' ? '#!/bin/sh\n# Beispiel: Netz $id auf CT ${r['lxc_id']} einrichten' : null,
+        },
+      );
+    }
+    if (zusatz == '/provision' && methode == 'POST') {
+      if (!laeuft) return _nein(500, 'Status "${z['status']}" — Antrag muss zuerst approved sein');
+      return (status: 200, json: _netzEinrichten(z));
+    }
+    if (zusatz.isNotEmpty || methode != 'PUT') return _nein(404, 'Nicht gefunden: $methode $zusatz');
+    final vlan = k['vlan_id'];
+    if (vlan != null && vlan != z['vlan_id']) {
+      final doppelt = netzAntraege.where((x) => x['vlan_id'] == vlan && x['id'] != id && (x['status'] == 'approved' || x['status'] == 'deployed')).firstOrNull;
+      if (doppelt != null) return _nein(409, 'VLAN-ID $vlan ist bereits an Antrag #${doppelt['id']} vergeben');
+    }
+    final geaendert = [for (final f in [..._netzAdminFelder, 'mitnutzer_emails', 'deployed_at']) if (k.containsKey(f)) f];
+    if (geaendert.isEmpty) return _nein(400, 'Keine Änderungen');
+    if (k.containsKey('mitnutzer_emails')) {
+      final liste = [for (final e in (k['mitnutzer_emails'] as List? ?? const [])) '$e'.trim().toLowerCase()];
+      if (liste.any((e) => !RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(e))) return _nein(400, 'Ungültige E-Mail-Adresse bei den Mitnutzern');
+      z['mitnutzer_emails'] = liste;
+    }
+    final vorher = z['status'];
+    for (final f in _netzAdminFelder) {
+      if (k.containsKey(f)) z[f] = k[f] == '' ? null : k[f];
+    }
+    final wurdeGenehmigt = k['status'] == 'approved' && vorher != 'approved' && vorher != 'deployed';
+    final vollstaendig = z['vlan_id'] != null && z['subnet_v4'] != null && z['dhcp_gateway'] != null && z['dhcp_range_from'] != null && z['dhcp_range_to'] != null && z['assigned_router_id'] != null;
+    if (wurdeGenehmigt && z['kind'] == 'subnet' && vollstaendig) {
+      final p = _netzEinrichten(z);
+      return (status: 200, json: {..._netzZeile(z), 'provisioning': p});
+    }
+    return (status: 200, json: _netzZeile(z));
+  }
+
+  /// Ein Antrag der Technik-Liste samt dem Rest des Pfads; null: gehoert nicht hierher.
+  ({Map<String, dynamic> zeile, String zusatz})? _netzEinzel(String methode, String p) {
+    final m = RegExp(r'^/api/isp/vlan-requests/(\d+)(/wlan-passwort|/allocation-preview|/provision-plan|/provision)?$').firstMatch(p);
+    if (m == null || methode == 'DELETE') return null;
+    final zusatz = m.group(2) ?? '';
+    // Das WLAN-Passwort setzen (PUT) duerfen Bewohner an ihren eigenen Netzen – nicht hier
+    if (zusatz == '/wlan-passwort' && methode != 'GET') return null;
+    final zeile = netzAntraege.where((x) => '${x['id']}' == m.group(1)).firstOrNull;
+    return zeile == null ? null : (zeile: zeile, zusatz: zusatz);
+  }
+
   /// null: geht mich nichts an. [darf]: die Person ist Technik oder Praesident.
   ApiAntwort? anfrage(String methode, String pfad, Map<dynamic, dynamic> k, {required bool darf}) {
     final uri = Uri.parse(pfad);
@@ -621,7 +779,12 @@ class TechnikAttrappe {
     final netzListe = darf && p == '/api/isp/vlan-requests' && methode == 'GET' && uri.queryParameters['nur'] != 'meine';
     // Antraege aller; die eigenen der Bewohner (/me) gehoeren nicht hierher
     final v6Technik = p == '/api/isp/ipv6-client' || RegExp(r'^/api/isp/ipv6-client/(\d+/|geraete/)').hasMatch(p);
+    // Einzelne Antraege der Technik-Liste; die eigenen Netze der Bewohner fuehrt die Haupt-Attrappe
+    final netzEinzel = _netzEinzel(methode, p);
+    final routerListe = p == '/api/isp/client-vlan-routers' && methode == 'GET';
     final meins = anschluss ||
+        netzEinzel != null ||
+        routerListe ||
         portfreigabe ||
         v6Technik ||
         netzListe ||
@@ -644,7 +807,9 @@ class TechnikAttrappe {
     if (anschluss) return _anschluss(methode, p, k);
     if (portfreigabe) return _portfreigabe(methode, p, k);
     if (v6Technik) return _v6Technik(methode, p, k);
-    if (netzListe) return (status: 200, json: {'vlan_requests': netzAntraege});
+    if (netzListe) return (status: 200, json: {'vlan_requests': [for (final z in netzAntraege) _netzZeile(z)], 'is_admin': true, 'nur_meine': false});
+    if (routerListe) return (status: 200, json: {'client_vlan_routers': router, 'pve_error': null});
+    if (netzEinzel != null) return _netzTechnik(methode, netzEinzel.zeile, netzEinzel.zusatz, k);
     if (fixIp) return _fixIp(methode, p, k);
     if (p == '/api/isp/erschliessung') {
       _erschlAbgleichen();

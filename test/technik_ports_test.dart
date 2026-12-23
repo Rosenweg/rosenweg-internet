@@ -59,7 +59,7 @@ void main() {
     // Die Liste der Netzwerk-Antraege: Bewohner bekommen vom Server ihre eigenen (kein 403), die Technik mit «nur=meine» ebenso
     expect(at.anfrage('GET', '/api/isp/vlan-requests', {}, darf: false), isNull);
     expect(at.anfrage('GET', '/api/isp/vlan-requests?nur=meine', {}, darf: true), isNull);
-    expect(((at.anfrage('GET', '/api/isp/vlan-requests', {}, darf: true)!.json as Map)['vlan_requests'] as List).length, 2);
+    expect(((at.anfrage('GET', '/api/isp/vlan-requests', {}, darf: true)!.json as Map)['vlan_requests'] as List).length, 4);
 
     expect(at.anfrage('POST', '/api/isp/portfreigaben/90/bewilligen', {}, darf: true)!.status, 409); // schon aktiv
     expect(at.anfrage('POST', '/api/isp/portfreigaben/90/ablehnen', {'grund': 'x'}, darf: true)!.status, 409);

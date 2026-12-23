@@ -1335,6 +1335,45 @@ class TechnikAttrappe {
     return _nein(404, 'Nicht gefunden: $methode $p');
   }
 
+  /// Stand der App-Versionen (Reiter «App-Versionen»), wie GET /api/isp/apps-stand ihn weiterreicht.
+  final appsStand = <String, dynamic>{
+    'apps': [
+      {
+        'paket': 'ch.rosenweg4303.vm', 'plattform': 'windows', 'name': 'Rosenweg VM', 'aktuell': '1.3.0', 'aktuell_code': null, 'geraete': 2, 'veraltet': 2, 'anteil_veraltet': 1.0,
+        'liste': [
+          {'geraet': 'cccccccccccc', 'art': 'eigen', 'version': '1.2.0', 'version_code': null, 'veraltet': true, 'system': 'Windows 11', 'zuletzt': 1798020000},
+          {'geraet': 'dddddddddddd', 'art': 'station', 'version': '1.1.0', 'version_code': null, 'veraltet': true, 'system': 'Windows 10', 'zuletzt': 1797900000},
+        ],
+      },
+      {
+        'paket': 'ch.rosenweg4303.notes', 'plattform': 'android', 'name': 'Rosenweg Notizen', 'aktuell': '1.2.0', 'aktuell_code': 20, 'geraete': 3, 'veraltet': 1, 'anteil_veraltet': 0.333,
+        'liste': [
+          {'geraet': 'aaaaaaaaaaaa', 'art': 'eigen', 'version': '1.1.0', 'version_code': 19, 'veraltet': true, 'system': 'Android SDK 36', 'zuletzt': 1798000000},
+          {'geraet': 'Telefon 2098', 'art': 'telefon', 'version': '', 'version_code': 20, 'veraltet': false, 'system': '', 'zuletzt': 1798000100},
+          {'geraet': 'bbbbbbbbbbbb', 'art': 'eigen', 'version': '1.2.0', 'version_code': 20, 'veraltet': false, 'system': 'Android SDK 35', 'zuletzt': 1798000200},
+        ],
+      },
+      {
+        'paket': 'ch.rosenweg4303.salz', 'plattform': 'linux-deb', 'name': 'Rosenweg Salz', 'aktuell': '', 'aktuell_code': null, 'geraete': 1, 'veraltet': 0, 'anteil_veraltet': 0,
+        'liste': [
+          {'geraet': 'eeeeeeeeeeee', 'art': 'eigen', 'version': '1.0.0', 'version_code': null, 'veraltet': null, 'system': 'Debian 13', 'zuletzt': null},
+        ],
+      },
+    ],
+    'geraete': 6,
+    'alter_tage': 30,
+  };
+
+  /// Tests: Antwort statt der Liste (z. B. 502 der Telefonanlage, 404 eines Servers ohne die Abfrage).
+  ApiAntwort? appsStandStoerung;
+
+  ApiAntwort? _appsStandTechnik(String methode, String p, {required bool darf}) {
+    if (p != '/api/isp/apps-stand') return null;
+    if (!darf) return _nein(403, 'Nur für Technik oder Präsident');
+    if (methode != 'GET') return _nein(404, 'Nicht gefunden: $methode $p');
+    return appsStandStoerung ?? (status: 200, json: appsStand);
+  }
+
   /// Berichte aus «Problem melden» (Reiter «Problemmeldungen»), neueste zuerst; ganz, wie der Server sie haelt.
   final problemmeldungen = <Map<String, dynamic>>[
     {
@@ -1535,6 +1574,8 @@ class TechnikAttrappe {
     if (mail != null) return mail;
     final meldung = _meldungenTechnik(methode, uri, k, darf: darf);
     if (meldung != null) return meldung;
+    final stand = _appsStandTechnik(methode, uri.path, darf: darf);
+    if (stand != null) return stand;
     final bericht = _berichteTechnik(methode, uri, k, nurTechnik: nurTechnik ?? darf);
     if (bericht != null) return bericht;
     // Routing: Bewohner bekommen auf denselben Pfaden ihre eigenen Eintraege (Bewohner-Attrappe)

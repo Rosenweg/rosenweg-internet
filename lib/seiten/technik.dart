@@ -13,6 +13,7 @@ import '../daten_technik_ports.dart';
 import '../daten_technik_v6.dart';
 import '../dienste.dart';
 import 'technik_anschluss.dart';
+import 'technik_ap.dart';
 import 'technik_appstand.dart';
 import 'technik_mail.dart';
 import 'technik_berichte.dart';
@@ -163,6 +164,16 @@ class _TechnikSeiteState extends State<TechnikSeite> {
         ReiterSeite(
           reiter: ReiterEintrag(id: 'zugriffe', titel: 'Zugriffsprotokoll', symbol: Icons.manage_search, sichtbar: _nurTechnik),
           seite: (_) => TkZugriffeSeite(api: widget.api, dienste: widget.dienste),
+        ),
+        // accesspoints.html: der Server gibt die Access Points nur der Gruppe Technik
+        ReiterSeite(
+          reiter: ReiterEintrag(id: 'accesspoints', titel: 'Access Points', symbol: Icons.wifi_tethering, sichtbar: _nurTechnik),
+          seite: (_) => TkAccessPointsSeite(api: widget.api, dienste: widget.dienste),
+        ),
+        // wlan.html, «Alle WLAN-Passwörter (Admin)»: Technik und Präsident, erst auf Tipp
+        ReiterSeite(
+          reiter: const ReiterEintrag(id: 'wlanalle', titel: 'WLAN-Passwörter', symbol: Icons.wifi_password_outlined),
+          seite: (_) => TkWlanAlleSeite(api: widget.api, dienste: widget.dienste),
         ),
       ]);
 }

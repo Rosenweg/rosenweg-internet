@@ -13,9 +13,9 @@ import 'technik_senden.dart';
 const _rahmen = OutlineInputBorder();
 const _fest = TextStyle(fontFamily: 'monospace');
 
-/// Fehler einer Liste als ruhiger Hinweis in der Seite. Beide Reiter gibt der Server nur der Technik.
-class _Fehler extends StatelessWidget {
-  const _Fehler({required this.fehler, required this.nochmals});
+/// Fehler einer Liste als ruhiger Hinweis in der Seite – für Reiter, die der Server nur der Gruppe Technik gibt.
+class TkNurTechnikFehler extends StatelessWidget {
+  const TkNurTechnikFehler({super.key, required this.fehler, required this.nochmals});
   final Object fehler;
   final VoidCallback nochmals;
 
@@ -190,7 +190,7 @@ class _TkProblemSeiteState extends State<TkProblemSeite> {
         ]),
         const SizedBox(height: 12),
         if (_fehler != null)
-          _Fehler(fehler: _fehler!, nochmals: _laden)
+          TkNurTechnikFehler(fehler: _fehler!, nochmals: _laden)
         else if (liste!.isEmpty)
           Text('Keine Meldungen.', style: TextStyle(color: f.onSurfaceVariant, fontStyle: FontStyle.italic))
         else
@@ -501,7 +501,7 @@ class _TkZugriffeSeiteState extends State<TkZugriffeSeite> {
         if (_info != null && _fehler == null) Text(_info!, style: grau),
         const SizedBox(height: 4),
         if (_fehler != null)
-          _Fehler(fehler: _fehler!, nochmals: _laden)
+          TkNurTechnikFehler(fehler: _fehler!, nochmals: _laden)
         else if (_zeilen.isEmpty && _laedt)
           const Padding(padding: EdgeInsets.all(16), child: Center(child: Text('Lade…')))
         else if (_zeilen.isEmpty)

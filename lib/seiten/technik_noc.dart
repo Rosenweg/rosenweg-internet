@@ -10,6 +10,7 @@ import '../daten_technik_noc.dart';
 import '../daten_technik_ports.dart' show tkFehlerText;
 import '../dienste.dart';
 import 'technik_noc_geraete.dart';
+import 'technik_noc_server.dart';
 
 // Farben des Lagebilds wie im Web (dunkel, auch wenn die App hell ist – es ist dasselbe Bild
 // wie auf dem Wandbildschirm).
@@ -623,6 +624,7 @@ class _TkNocSeiteState extends State<TkNocSeite> {
             NocStationenBlock(api: widget.api, intervall: _mind(15), jetzt: _jetzt),
             NocFernwartungBlock(api: widget.api, intervall: _mind(30), jetzt: _jetzt),
             NocAppsBlock(api: widget.api, dienste: widget.dienste, intervall: _mind(60), jetzt: _jetzt),
+            NocServerBlock(api: widget.api, intervall: _mind(30), jetzt: _jetzt),
           ]),
         ),
       ),

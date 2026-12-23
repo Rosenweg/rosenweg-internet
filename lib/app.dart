@@ -13,7 +13,7 @@ const appAngaben = RosenwegApp(
   name: 'Rosenweg ISP',
   ordner: 'rosenweg-internet',
   beschreibung: 'WLAN, VPN, Anschluss und Störungen im Rosenweg-Netz.',
-  quelle: 'https://github.com/Rosenweg/rosenweg-internet',
+  quelle: 'https://github.com/Rosenweg/rosenweg-isp',
   logo: AssetImage('assets/logo/rosenweg-internet-512.png'),
   // Farbe des Anmeldeschirms wie der Logo-Grund (assets/logo/erzeugen.sh GRUPPE);
   // neue-app.sh setzt sie aus werkzeug/logo/flutter-apps.txt

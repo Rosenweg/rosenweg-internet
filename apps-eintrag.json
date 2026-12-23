@@ -2,7 +2,7 @@
   "_hinweis": "Eintrag fuer das App-Register (Rosenweg/Website apps-register.json, Abschnitt 'apps', Schluessel = 'app'). Erst damit nimmt die Anlage Releases dieses Repos an. Logo: assets/logo/rosenweg-internet-192.png nach www img/apps/rosenweg-internet.png.",
   "app": "internet",
   "name": "Rosenweg ISP",
-  "repo": "Rosenweg/rosenweg-internet",
+  "repo": "Rosenweg/rosenweg-isp",
   "paket": "ch.rosenweg4303.internet",
   "logo": "/img/apps/rosenweg-internet.png?v=20261128",
   "reihenfolge": 110,

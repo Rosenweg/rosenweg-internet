@@ -61,6 +61,66 @@ class TechnikAttrappe {
     {'id': 13, 'kind': 'subnet', 'status': 'pending', 'gewuenschter_name': 'labor', 'subnet_v4': null, 'antragsteller_email': 'nora.neu@example.org'},
   ];
 
+  var _naechsterV6 = 63;
+
+  /// Naechstes Vergeben, Umstellen oder Entziehen eines IPv6-/60: die UDM nimmt die Route nicht an (502, nichts geaendert).
+  bool routeFehler = false;
+
+  static const v6Frei = '2a02:16a:1400:f940::/60';
+
+  /// Antraege auf ein IPv6-/60 fuer Client-Router aller, in der Reihenfolge des Servers: offen, aktiv, Rest.
+  final v6 = <Map<String, dynamic>>[
+    {
+      'id': 61, 'subscriber_id': 1, 'geraet_mac': 'd8:3a:dd:10:20:31', 'geraet_bezeichnung': 'Fritzbox Büro', 'geraet_ip': '100.64.99.52', 'status': 'beantragt',
+      'praefix': null, 'praefix_historie': null, 'wohnung_bezeichnung': 'RW9-3.OG', 'haus': 9, 'anschluss_status': 'aktiv', 'ablehnung_grund': null,
+      'created_at': '2026-12-22T08:30:00Z', 'bearbeitet_am': null, 'bearbeitet_von': null, 'next_hop': null, 'erstellt_von': 'erika.muster@example.org',
+    },
+    {
+      'id': 60, 'subscriber_id': 1, 'geraet_mac': '94:2a:6f:1c:3b:af', 'geraet_bezeichnung': 'Router am Anschluss', 'geraet_ip': '100.64.99.50', 'status': 'aktiv',
+      'praefix': '2a02:16a:1400:f930::/60', 'praefix_historie': '2a02:16a:1400:f930::/60', 'wohnung_bezeichnung': 'RW9-3.OG', 'haus': 9, 'anschluss_status': 'aktiv',
+      'ablehnung_grund': null, 'created_at': '2026-12-10T08:00:00Z', 'bearbeitet_am': '2026-12-11T09:00:00Z', 'bearbeitet_von': 'technik@example.org',
+      'next_hop': '2a02:16a:1400:9:962a:6fff:fe1c:3baf', 'erstellt_von': 'erika.muster@example.org',
+    },
+    {
+      'id': 58, 'subscriber_id': 9, 'geraet_mac': '02:cc:00:00:00:09', 'geraet_bezeichnung': null, 'geraet_ip': null, 'status': 'abgelehnt',
+      'praefix': null, 'praefix_historie': null, 'wohnung_bezeichnung': 'Hobbyraum 9-U2', 'haus': 9, 'anschluss_status': 'geplant',
+      'ablehnung_grund': 'Anschluss ist noch nicht in Betrieb', 'created_at': '2026-12-02T08:00:00Z', 'bearbeitet_am': '2026-12-03T09:00:00Z',
+      'bearbeitet_von': 'technik@example.org', 'next_hop': null, 'erstellt_von': 'nora.neu@example.org',
+    },
+    {
+      'id': 57, 'subscriber_id': 1, 'geraet_mac': 'd8:3a:dd:10:20:40', 'geraet_bezeichnung': 'Alter Router', 'geraet_ip': null, 'status': 'entzogen',
+      'praefix': null, 'praefix_historie': '2a02:16a:1400:f920::/60', 'wohnung_bezeichnung': 'RW9-3.OG', 'haus': 9, 'anschluss_status': 'aktiv',
+      'ablehnung_grund': null, 'created_at': '2026-11-02T08:00:00Z', 'bearbeitet_am': '2026-11-20T09:00:00Z', 'bearbeitet_von': 'technik@example.org',
+      'next_hop': '2a02:16a:1400:9::40', 'erstellt_von': 'erika.muster@example.org',
+    },
+  ];
+
+  /// Geraete je Anschluss, die ein /60 bekommen koennen, mit dem Vorschlag fuer den Next Hop.
+  final v6Geraete = <int, List<Map<String, dynamic>>>{
+    1: [
+      {
+        'ip': '100.64.99.50', 'mac': '94:2a:6f:1c:3b:af', 'bezeichnung': 'Router am Anschluss', 'anschluss_router': true,
+        'vorschlag': {'nexthop': '2a02:16a:1400:9:962a:6fff:fe1c:3baf', 'quelle': 'gesehen-eui64', 'hinweis': null, 'gesehen': ['2a02:16a:1400:9:962a:6fff:fe1c:3baf'], 'hausnetz64': '2a02:16a:1400:9::/64'},
+      },
+      {
+        'ip': '100.64.99.52', 'mac': 'd8:3a:dd:10:20:31', 'bezeichnung': 'Fritzbox Büro',
+        'vorschlag': {
+          'nexthop': '2a02:16a:1400:9:da3a:ddff:fe10:2031', 'quelle': 'gesehen-eui64', 'hinweis': null,
+          'gesehen': ['2a02:16a:1400:9:da3a:ddff:fe10:2031', '2a02:16a:1400:9::1234'], 'hausnetz64': '2a02:16a:1400:9::/64',
+        },
+      },
+      {
+        'ip': '100.64.99.53', 'mac': 'd8:3a:dd:10:20:32', 'bezeichnung': null,
+        'vorschlag': {
+          'nexthop': '2a02:16a:1400:9:da3a:ddff:fe10:2032', 'quelle': 'berechnet-eui64', 'hinweis': 'Gerät einschalten und Adresse prüfen', 'gesehen': <String>[],
+          'hausnetz64': '2a02:16a:1400:9::/64',
+        },
+      },
+    ],
+    6: [],
+    9: [],
+  };
+
   /// Naechstes Speichern eines Anschlusses: der Abgleich mit UniFi geht nicht (Status faellt auf «geplant»).
   bool syncFehler = false;
 
@@ -424,6 +484,130 @@ class TechnikAttrappe {
     return _nein(404, 'Nicht gefunden: $methode $p');
   }
 
+  /// Wie der Server (nextHopPruefen), soweit es die App betrifft; der Wortlaut ist der der Attrappe.
+  static String? _nextHop(Object? v) {
+    final s = '${v ?? ''}'.trim().toLowerCase();
+    if (s.isEmpty) return null;
+    return RegExp(r'^2[0-9a-f]{3}:[0-9a-f:]+$').hasMatch(s) ? s : null;
+  }
+
+  ApiAntwort _v6Vergeben(Map<String, dynamic> z, String nextHop) {
+    if (z['geraet_ip'] == null) return _nein(409, 'Das Gerät hat keine Reservierung mehr am Anschluss');
+    if (routeFehler) {
+      routeFehler = false;
+      return _nein(502, 'UDM-Route nicht angelegt: Zeit abgelaufen — nichts vergeben');
+    }
+    z
+      ..['status'] = 'aktiv'
+      ..['praefix'] = v6Frei
+      ..['praefix_historie'] = v6Frei
+      ..['next_hop'] = nextHop
+      ..['bearbeitet_von'] = 'technik@example.org'
+      ..['bearbeitet_am'] = '2026-12-23T18:00:00Z';
+    return (
+      status: 200,
+      json: {
+        'ok': true, 'praefix': v6Frei, 'next_hop': nextHop,
+        'udm_route': {'aktion': 'anlegen', 'name': 'client-router', 'netz': v6Frei, 'nexthop': nextHop},
+      },
+    );
+  }
+
+  ApiAntwort _v6Technik(String methode, String p, Map<dynamic, dynamic> k) {
+    Map<String, dynamic> vorschlag(Map<String, dynamic> z) =>
+        (v6Geraete[z['subscriber_id']] ?? const []).where((g) => g['mac'] == z['geraet_mac']).firstOrNull?['vorschlag'] as Map<String, dynamic>? ??
+        {'nexthop': null, 'quelle': null, 'hinweis': null, 'gesehen': <String>[], 'hausnetz64': null};
+    if (p == '/api/isp/ipv6-client' && methode == 'GET') {
+      return (
+        status: 200,
+        json: {
+          'offen': v6.where((z) => z['status'] == 'beantragt').length,
+          'antraege': [
+            for (final z in v6) {...z, if (z['status'] == 'beantragt') ...{'vorschlag': vorschlag(z), 'naechstes_praefix': v6Frei}},
+          ],
+        },
+      );
+    }
+    if (p == '/api/isp/ipv6-client' && methode == 'POST') {
+      final sid = k['subscriber_id'];
+      final mac = '${k['mac'] ?? ''}'.trim().toLowerCase();
+      if (sid is! int || !RegExp(r'^[0-9a-f]{2}(:[0-9a-f]{2}){5}$').hasMatch(mac)) return _nein(400, 'Anschluss und Gerät (MAC) angeben');
+      final nh = _nextHop(k['next_hop']);
+      if (nh == null) return _nein(400, 'Next Hop muss eine globale IPv6-Adresse sein');
+      final g = (v6Geraete[sid] ?? const []).where((x) => x['mac'] == mac).firstOrNull;
+      if (g == null) return _nein(400, 'Das Gerät hat keine Reservierung an diesem Anschluss und ist nicht der Router am Anschluss');
+      if (v6.any((z) => z['subscriber_id'] == sid && z['geraet_mac'] == mac && (z['status'] == 'beantragt' || z['status'] == 'aktiv'))) {
+        return _nein(409, 'Für dieses Gerät gibt es schon einen offenen oder aktiven Antrag — dort bestätigen');
+      }
+      final s = anschluesse.where((x) => x['id'] == sid).firstOrNull;
+      final z = <String, dynamic>{
+        'id': _naechsterV6, 'subscriber_id': sid, 'geraet_mac': mac, 'geraet_bezeichnung': g['bezeichnung'], 'geraet_ip': g['ip'], 'status': 'beantragt',
+        'praefix': null, 'praefix_historie': null, 'wohnung_bezeichnung': s?['wohnung_bezeichnung'], 'haus': 9, 'anschluss_status': s?['status'],
+        'ablehnung_grund': null, 'created_at': '2026-12-23T18:00:00Z', 'bearbeitet_am': null, 'bearbeitet_von': null, 'next_hop': null,
+        'erstellt_von': 'technik@example.org',
+      };
+      final r = _v6Vergeben(z, nh);
+      // nichts vergeben -> kein Antrag bleibt haengen
+      if (r.status != 200) return r;
+      _naechsterV6++;
+      v6.insert(0, z);
+      return (status: 200, json: {...r.json as Map<String, dynamic>, 'id': z['id']});
+    }
+    final gm = RegExp(r'^/api/isp/ipv6-client/geraete/(\d+)$').firstMatch(p);
+    if (gm != null && methode == 'GET') {
+      final g = v6Geraete[int.parse(gm.group(1)!)];
+      if (g == null) return _nein(404, 'Anschluss nicht gefunden');
+      return (status: 200, json: {'haus': 9, 'naechstes_praefix': v6Frei, 'geraete': g});
+    }
+    final m = RegExp(r'^/api/isp/ipv6-client/(\d+)/(bestaetigen|next-hop|ablehnen|entziehen)$').firstMatch(p);
+    if (m == null || methode != 'POST') return _nein(404, 'Nicht gefunden: $methode $p');
+    final z = v6.where((x) => '${x['id']}' == m.group(1)).firstOrNull;
+    switch (m.group(2)) {
+      case 'bestaetigen':
+        final nh = _nextHop(k['next_hop']);
+        if (nh == null) return _nein(400, 'Next Hop muss eine globale IPv6-Adresse sein');
+        if (z == null) return _nein(404, 'Antrag nicht gefunden');
+        if (z['status'] != 'beantragt') return _nein(409, 'Status «${z['status']}» — nur offene Anträge bestätigen');
+        return _v6Vergeben(z, nh);
+      case 'next-hop':
+        final nh = _nextHop(k['next_hop']);
+        if (nh == null) return _nein(400, 'Next Hop muss eine globale IPv6-Adresse sein');
+        if (z == null) return _nein(404, 'Antrag nicht gefunden');
+        if (z['status'] != 'aktiv') return _nein(409, 'Nur bei aktiven Präfixen');
+        if (routeFehler) {
+          routeFehler = false;
+          return _nein(500, 'UDM nicht erreichbar');
+        }
+        z
+          ..['next_hop'] = nh
+          ..['bearbeitet_am'] = '2026-12-23T18:00:00Z';
+        return (status: 200, json: {'ok': true, 'next_hop': nh});
+      case 'ablehnen':
+        final grund = '${k['grund'] ?? ''}'.trim();
+        if (grund.isEmpty || grund.length > 500) return _nein(400, 'Grund fehlt oder ist ungültig (höchstens 500 Zeichen)');
+        if (z == null || z['status'] != 'beantragt') return _nein(409, 'Nur offene Anträge ablehnen (aktive entziehen)');
+        z
+          ..['status'] = 'abgelehnt'
+          ..['ablehnung_grund'] = grund
+          ..['bearbeitet_von'] = 'technik@example.org'
+          ..['bearbeitet_am'] = '2026-12-23T18:00:00Z';
+        return _ok;
+      default:
+        if (z == null) return _nein(404, 'Antrag nicht gefunden');
+        if (z['status'] != 'aktiv') return _nein(409, 'Nur aktive Präfixe entziehen');
+        if (routeFehler) {
+          routeFehler = false;
+          return _nein(502, 'UDM-Route nicht gelöscht: Zeit abgelaufen — Präfix bleibt vergeben');
+        }
+        z
+          ..['status'] = 'entzogen'
+          ..['praefix'] = null
+          ..['bearbeitet_von'] = 'technik@example.org'
+          ..['bearbeitet_am'] = '2026-12-23T18:00:00Z';
+        return (status: 200, json: {'ok': true, 'routen_geloescht': 1});
+    }
+  }
+
   /// null: geht mich nichts an. [darf]: die Person ist Technik oder Praesident.
   ApiAntwort? anfrage(String methode, String pfad, Map<dynamic, dynamic> k, {required bool darf}) {
     final uri = Uri.parse(pfad);
@@ -435,8 +619,11 @@ class TechnikAttrappe {
     // Die Liste aller Netzwerk-Antraege gibt es nur fuer die Technik und nur ohne «nur=meine»; alle andern
     // bekommen vom Server ihre eigenen (kein 403) – das und das Anlegen (POST) gehoert nicht hierher
     final netzListe = darf && p == '/api/isp/vlan-requests' && methode == 'GET' && uri.queryParameters['nur'] != 'meine';
+    // Antraege aller; die eigenen der Bewohner (/me) gehoeren nicht hierher
+    final v6Technik = p == '/api/isp/ipv6-client' || RegExp(r'^/api/isp/ipv6-client/(\d+/|geraete/)').hasMatch(p);
     final meins = anschluss ||
         portfreigabe ||
+        v6Technik ||
         netzListe ||
         fixIp ||
         listen ||
@@ -456,6 +643,7 @@ class TechnikAttrappe {
     if (p == '/api/isp/unifi-options') return (status: 200, json: unifi);
     if (anschluss) return _anschluss(methode, p, k);
     if (portfreigabe) return _portfreigabe(methode, p, k);
+    if (v6Technik) return _v6Technik(methode, p, k);
     if (netzListe) return (status: 200, json: {'vlan_requests': netzAntraege});
     if (fixIp) return _fixIp(methode, p, k);
     if (p == '/api/isp/erschliessung') {

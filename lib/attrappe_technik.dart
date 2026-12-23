@@ -1023,6 +1023,218 @@ class TechnikAttrappe {
     return null;
   }
 
+  /// Mail-Relays aller (Reiter «Mailserver/PMG»). 1 und 2 sind die Domains, deren Mailboxen der Rosenweg verwaltet.
+  final mailRelays = <Map<String, dynamic>>[
+    {
+      'id': 1, 'domain': 'beispiel.example', 'target_host': '100.64.2.33', 'target_port': 25, 'target_use_mx': false, 'dkim_selector': 'dkim', 'approval_status': 'approved',
+      'approval_reason': null, 'active': true, 'notizen': null, 'owner_email': 'technik@example.org', 'mailcow_managed': true, 'allowed_groups': ['r9-eigentuemer'],
+      'outbound_via_smarthost': true, 'outbound_this_month': 42, 'smtp2go_dkim_verified': true, 'smtp2go_rpath_verified': true, 'smtp2go_dns_records': <Object>[],
+      'smtp2go_last_verify_at': '2026-12-20T08:00:00Z', 'imap_sni_hostname': 'imap.beispiel.example', 'imap_host': '100.64.2.33', 'imap_port': 993,
+      'smtps_sni_hostname': 'smtp.beispiel.example', 'smtps_host': '100.64.2.33', 'smtps_port': 465,
+    },
+    {
+      'id': 2, 'domain': 'haus9.example', 'target_host': '100.64.2.33', 'target_port': 25, 'target_use_mx': false, 'dkim_selector': null, 'approval_status': 'approved',
+      'approval_reason': null, 'active': true, 'notizen': null, 'owner_email': 'technik@example.org', 'mailcow_managed': true, 'allowed_groups': null,
+      'outbound_via_smarthost': false, 'outbound_this_month': 0, 'smtp2go_dkim_verified': false, 'smtp2go_rpath_verified': false, 'smtp2go_dns_records': null,
+      'smtp2go_last_verify_at': null, 'imap_sni_hostname': null, 'imap_host': null, 'imap_port': 993, 'smtps_sni_hostname': null, 'smtps_host': null, 'smtps_port': 465,
+    },
+    {
+      'id': 3, 'domain': 'verein.example', 'target_host': 'mail.verein.example', 'target_port': 2525, 'target_use_mx': false, 'dkim_selector': null, 'approval_status': 'pending_admin',
+      'approval_reason': 'DNS ok — Ziel wartet auf Admin-Freigabe', 'active': false, 'notizen': 'Vereinsserver im Keller', 'owner_email': 'anna@example.org', 'mailcow_managed': false,
+      'allowed_groups': null, 'outbound_via_smarthost': false, 'outbound_this_month': 0, 'smtp2go_dkim_verified': false, 'smtp2go_rpath_verified': false, 'smtp2go_dns_records': null,
+      'smtp2go_last_verify_at': null, 'imap_sni_hostname': 'imap.verein.example', 'imap_host': '100.64.99.40', 'imap_port': 993, 'smtps_sni_hostname': null, 'smtps_host': null, 'smtps_port': 465,
+    },
+    {
+      'id': 4, 'domain': 'neu.example', 'target_host': 'neu.example', 'target_port': 25, 'target_use_mx': true, 'dkim_selector': null, 'approval_status': 'pending_dns',
+      'approval_reason': null, 'active': false, 'notizen': null, 'owner_email': 'bruno@example.org', 'mailcow_managed': false, 'allowed_groups': null,
+      'outbound_via_smarthost': true, 'outbound_this_month': 0, 'smtp2go_dkim_verified': false, 'smtp2go_rpath_verified': false,
+      'smtp2go_dns_records': [
+        {'purpose': 'DKIM', 'type': 'CNAME', 'name': 's1._domainkey.neu.example', 'value': 'dkim.smtp2go.example'},
+        {'purpose': 'Return-Path', 'type': 'CNAME', 'name': 'em1.neu.example', 'value': 'return.smtp2go.example'},
+      ],
+      'smtp2go_last_verify_at': null, 'imap_sni_hostname': null, 'imap_host': null, 'imap_port': 993, 'smtps_sni_hostname': null, 'smtps_host': null, 'smtps_port': 465,
+    },
+  ];
+  var _naechstesRelay = 10;
+
+  /// Tests: zeigt der MX der Domain auf den Mailfilter? Scheitert der Versanddienst bzw. der Mailserver?
+  bool mailMxStimmt = false;
+  String? smarthostFehler;
+  String? mailcowFehler;
+
+  /// Mailbox-Antraege und Mailboxen aller. 62 ist geteilt (die Technik sieht das Anfangspasswort), 63 persoenlich.
+  final mailboxen = <Map<String, dynamic>>[
+    {
+      'id': 61, 'relay_id': 1, 'local_part': 'anna', 'domain': 'beispiel.example', 'status': 'pending', 'auto_approved': false, 'antragsteller_email': 'anna@example.org',
+      'assigned_user_email': 'anna@example.org', 'full_name': 'Anna Beispiel', 'quota_mb': 2048, 'approved_by': null, 'notizen': 'für die Arbeit', 'approval_reason': null,
+      'initial_password': null, 'has_initial_password': false,
+    },
+    {
+      'id': 62, 'relay_id': 2, 'local_part': 'waschkueche', 'domain': 'haus9.example', 'status': 'approved', 'auto_approved': false, 'antragsteller_email': 'technik@example.org',
+      'assigned_user_email': null, 'full_name': 'Waschküche', 'quota_mb': 1024, 'approved_by': 'technik@example.org', 'notizen': null, 'approval_reason': null,
+      'initial_password': 'Beispiel-Shared-1234', 'has_initial_password': true,
+    },
+    {
+      'id': 63, 'relay_id': 1, 'local_part': 'carla', 'domain': 'beispiel.example', 'status': 'approved', 'auto_approved': true, 'antragsteller_email': 'carla@example.org',
+      'assigned_user_email': 'carla@example.org', 'full_name': null, 'quota_mb': 1024, 'approved_by': null, 'notizen': null, 'approval_reason': null,
+      'initial_password': null, 'has_initial_password': true,
+    },
+    {
+      'id': 64, 'relay_id': 1, 'local_part': 'info', 'domain': 'beispiel.example', 'status': 'rejected', 'auto_approved': false, 'antragsteller_email': 'bruno@example.org',
+      'assigned_user_email': 'bruno@example.org', 'full_name': null, 'quota_mb': 1024, 'approved_by': 'technik@example.org', 'notizen': null, 'approval_reason': 'Funktionsadresse',
+      'initial_password': null, 'has_initial_password': false,
+    },
+  ];
+  var _naechsteMailbox = 70;
+
+  static const _personen = <Map<String, dynamic>>[
+    {'email': 'anna@example.org', 'name': 'Anna Beispiel'},
+    {'email': 'bruno@example.org', 'name': 'Bruno Muster'},
+    {'email': 'carla@example.org', 'name': null},
+  ];
+
+  /// [darf] = Technik/Praesident. Null = nicht hier (Bewohner-Sicht der Haupt-Attrappe).
+  ApiAntwort? _mailTechnik(String methode, Uri uri, Map<dynamic, dynamic> k, {required bool darf}) {
+    final p = uri.path;
+    final nurTechnik = p == '/api/isp/user-search' ||
+        p == '/api/isp/admin-create-mailbox' ||
+        RegExp(r'^/api/isp/mailbox-requests/\d+/(approve|reject)$').hasMatch(p) ||
+        RegExp(r'^/api/isp/mail-relays/\d+/smarthost$').hasMatch(p);
+    if (nurTechnik && !darf) return _nein(403, 'Nur für Technik oder Präsident');
+    if (!darf) return null;
+    if (methode == 'GET' && p == '/api/isp/mail-relays') return (status: 200, json: {'mail_relays': mailRelays, 'is_admin': true, 'current_month': '2026-12'});
+    if (methode == 'GET' && p == '/api/isp/mailbox-requests' && uri.queryParameters['nur'] != 'meine') {
+      return (status: 200, json: {'requests': mailboxen, 'is_admin': true, 'nur_meine': false});
+    }
+    if (methode == 'GET' && p == '/api/isp/user-search') {
+      final q = (uri.queryParameters['q'] ?? '').trim().toLowerCase();
+      return (status: 200, json: {'users': q.length < 2 ? <Object>[] : [for (final u in _personen) if ('${u['email']} ${u['name'] ?? ''}'.toLowerCase().contains(q)) u]});
+    }
+    if (methode == 'POST' && p == '/api/isp/admin-create-mailbox') {
+      final lokal = '${k['local_part'] ?? ''}'.toLowerCase().replaceAll(RegExp(r'[^a-z0-9._-]'), '');
+      if (k['relay_id'] == null || lokal.isEmpty) return _nein(400, 'relay_id + local_part Pflicht');
+      final r = mailRelays.where((r) => r['id'] == k['relay_id']).firstOrNull;
+      if (r == null) return _nein(404, 'Mail-Relay nicht gefunden');
+      if (r['mailcow_managed'] != true) return _nein(400, 'Domain nicht von Rosenweg verwaltet');
+      if (mailboxen.any((m) => m['local_part'] == lokal && m['domain'] == r['domain'])) return _nein(409, 'Diese Mailbox existiert bereits');
+      if (mailcowFehler != null) return _nein(502, mailcowFehler!);
+      final person = '${k['assigned_user_email'] ?? ''}'.trim().toLowerCase();
+      final zeile = <String, dynamic>{
+        'id': _naechsteMailbox++, 'relay_id': r['id'], 'local_part': lokal, 'domain': r['domain'], 'status': 'approved', 'auto_approved': false,
+        'antragsteller_email': 'technik@example.org', 'assigned_user_email': person.isEmpty ? null : person, 'full_name': k['full_name'], 'quota_mb': k['quota_mb'] ?? 1024,
+        'approved_by': 'technik@example.org', 'notizen': k['notizen'], 'approval_reason': null,
+        'initial_password': person.isEmpty ? 'Beispiel-Direkt-2468' : null, 'has_initial_password': true,
+      };
+      mailboxen.insert(0, zeile);
+      return (status: 200, json: {...zeile, 'username': '$lokal@${r['domain']}'});
+    }
+    final box = RegExp(r'^/api/isp/mailbox-requests/(\d+)(/[a-z-]+)?$').firstMatch(p);
+    if (box != null) {
+      final m = mailboxen.where((m) => m['id'] == int.parse(box.group(1)!)).firstOrNull;
+      // nicht in der Technik-Liste: eine eigene Mailbox der angemeldeten Person (Haupt-Attrappe)
+      if (m == null) return null;
+      final adresse = '${m['local_part']}@${m['domain']}';
+      final geteilt = m['assigned_user_email'] == null;
+      switch ('$methode ${box.group(2) ?? ''}') {
+        case 'DELETE ':
+          mailboxen.remove(m);
+          return (status: 200, json: {'ok': true});
+        case 'POST /approve':
+          if (m['status'] == 'approved') return _nein(400, 'Bereits approved');
+          if (mailcowFehler != null) return _nein(502, mailcowFehler!);
+          m
+            ..['status'] = 'approved'
+            ..['approved_by'] = 'technik@example.org'
+            ..['approval_reason'] = '${k['reason'] ?? ''}'.isEmpty ? null : k['reason']
+            ..['initial_password'] = geteilt ? 'Beispiel-Neu-1357' : null
+            ..['has_initial_password'] = true;
+          return (status: 200, json: {'ok': true, 'username': adresse, 'assigned': !geteilt, if (geteilt) 'initial_password': 'Beispiel-Neu-1357' else 'msg': 'Initial-PW liegt für den User unter "Meine Mailboxen" bereit'});
+        case 'POST /reject':
+          m
+            ..['status'] = 'rejected'
+            ..['approved_by'] = 'technik@example.org'
+            ..['approval_reason'] = '${k['reason'] ?? ''}'.isEmpty ? null : k['reason'];
+          return (status: 200, json: {'ok': true});
+        case 'POST /reset-password':
+          if (m['status'] != 'approved') return _nein(400, 'Mailbox ist nicht aktiv');
+          m
+            ..['initial_password'] = geteilt ? 'Beispiel-Zurueck-9753' : null
+            ..['has_initial_password'] = true;
+          return (status: 200, json: {'ok': true, if (geteilt) 'new_password': 'Beispiel-Zurueck-9753' else 'msg': 'Neues PW liegt für den User unter "Meine Mailboxen" bereit'});
+        case 'POST /clear-password':
+          m
+            ..['initial_password'] = null
+            ..['has_initial_password'] = false;
+          return (status: 200, json: {'ok': true});
+      }
+      return _nein(404, 'Nicht gefunden: $methode $p');
+    }
+    if (methode == 'POST' && p == '/api/isp/mail-relays') {
+      if ('${k['domain'] ?? ''}'.isEmpty || '${k['target_host'] ?? ''}'.isEmpty) return _nein(400, 'domain + target_host Pflicht');
+      if (mailRelays.any((r) => r['domain'] == k['domain'])) return _nein(409, 'Domain bereits registriert');
+      final zeile = <String, dynamic>{
+        ...mailRelays[1],
+        for (final e in k.entries) '${e.key}': e.value,
+        'id': _naechstesRelay++,
+        'owner_email': k['owner_email'] ?? 'technik@example.org',
+        // auch fuer die Technik entscheidet die DNS-Pruefung (ohne skip_approval)
+        'approval_status': mailMxStimmt ? 'approved' : 'pending_dns',
+        'approval_reason': null,
+        'active': mailMxStimmt,
+        'outbound_via_smarthost': false,
+      };
+      mailRelays.add(zeile);
+      return (status: 200, json: zeile);
+    }
+    final rel = RegExp(r'^/api/isp/mail-relays/(\d+)(/[a-z/-]+)?$').firstMatch(p);
+    if (rel == null) return null;
+    final r = mailRelays.where((r) => r['id'] == int.parse(rel.group(1)!)).firstOrNull;
+    if (r == null) return _nein(404, 'Nicht gefunden');
+    switch ('$methode ${rel.group(2) ?? ''}') {
+      case 'PUT ':
+        if (k.isEmpty) return _nein(400, 'Keine Änderungen');
+        for (final e in k.entries) {
+          r['${e.key}'] = e.value;
+        }
+        return (status: 200, json: r);
+      case 'DELETE ':
+        mailRelays.remove(r);
+        return (status: 200, json: {'ok': true});
+      case 'POST /smarthost':
+        if (k['enable'] != true) {
+          r['outbound_via_smarthost'] = false;
+          return (status: 200, json: {'ok': true, 'outbound_via_smarthost': false});
+        }
+        if (smarthostFehler != null) return _nein(502, smarthostFehler!);
+        r
+          ..['outbound_via_smarthost'] = true
+          ..['smtp2go_dkim_verified'] = false
+          ..['smtp2go_rpath_verified'] = false
+          ..['smtp2go_dns_records'] = [
+            {'purpose': 'DKIM', 'type': 'CNAME', 'name': 's1._domainkey.${r['domain']}', 'value': 'dkim.smtp2go.example'},
+          ]
+          ..['smtp2go_last_verify_at'] = '2026-12-23T20:00:00Z';
+        return (status: 200, json: {'ok': true, 'outbound_via_smarthost': true});
+      case 'POST /smarthost/recheck':
+        if (r['outbound_via_smarthost'] != true) return _nein(400, 'Smarthost ist für diese Domain nicht aktiviert');
+        if (smarthostFehler != null) return _nein(502, smarthostFehler!);
+        r
+          ..['smtp2go_dkim_verified'] = true
+          ..['smtp2go_rpath_verified'] = true
+          ..['smtp2go_last_verify_at'] = '2026-12-23T20:00:00Z';
+        return (status: 200, json: {'status': <String, dynamic>{}});
+      case 'POST /recheck-dns':
+        if (!mailMxStimmt) {
+          return (status: 200, json: {'matches': false, 'erwartet': 'pmg.rosenweg4303.ch', 'mx': [{'exchange': 'mx.fremd.example', 'priority': 10}]});
+        }
+        r
+          ..['approval_status'] = 'pending_admin'
+          ..['approval_reason'] = 'DNS ok — Ziel wartet auf Admin-Freigabe';
+        return (status: 200, json: {'matches': true, 'erwartet': 'pmg.rosenweg4303.ch', 'mx': [{'exchange': 'pmg.rosenweg4303.ch', 'priority': 10}], 'updated': {'approval_status': 'pending_admin', 'active': false}});
+    }
+    return _nein(404, 'Nicht gefunden: $methode $p');
+  }
+
   ApiAntwort? _webTechnik(String methode, String p, Map<dynamic, dynamic> k) {
     final m = RegExp(r'^/api/isp/(reverse-proxy|redirects)(?:/(\d+))?$').firstMatch(p);
     if (m == null) return null;
@@ -1088,6 +1300,8 @@ class TechnikAttrappe {
     final p = uri.path;
     final vpn = _vpnTechnik(methode, uri, k, darf: darf);
     if (vpn != null) return vpn;
+    final mail = _mailTechnik(methode, uri, k, darf: darf);
+    if (mail != null) return mail;
     // Routing: Bewohner bekommen auf denselben Pfaden ihre eigenen Eintraege (Bewohner-Attrappe)
     if (darf) {
       if (methode != 'GET' && perEmail && RegExp(r'^/api/isp/(reverse-proxy|redirects)(/\d+)?$').hasMatch(p)) {

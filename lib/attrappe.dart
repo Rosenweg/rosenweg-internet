@@ -32,6 +32,61 @@ class Attrappe implements Transport {
   };
 
   var _mac = '94:2a:6f:1c:3b:af';
+  var _gastnetz = false;
+  var _naechsteReservierung = 22;
+
+  /// Eigene Reservierungen im Block 100.64.99.30–39 (Einheit 3): letzte Stelle -> Angaben.
+  final _reserviert = <int, Map<String, dynamic>>{
+    31: {'id': 21, 'mac': 'd8:3a:dd:10:20:31', 'bezeichnung': 'Drucker Büro'},
+  };
+
+  /// Geraete, die gerade ohne Reservierung eine Adresse des Blocks benutzen.
+  final _clients = <int, Map<String, dynamic>>{
+    32: {'mac': '3c:22:fb:10:20:32', 'name': 'laptop-erika'},
+  };
+
+  Map<String, dynamic> _adressblock() => {
+        'haus': 9,
+        'einheit_nr': 3,
+        'vlan': 99,
+        'netz': '100.64.99.0/24',
+        'angaben': {'ip': null, 'praefix': 24, 'maske': '255.255.255.0', 'gateway': '100.64.99.1', 'dns': ['100.64.99.1']},
+        'adressen': [
+          for (var n = 30; n < 40; n++)
+            {
+              'ip': '100.64.99.$n',
+              'letzte': n,
+              'zweck': n == 30 ? 'Usernetz-Router (Einheit) – von der Technik vorgegeben' : null,
+              'technik': n == 30,
+              'belegt': n == 30 || _reserviert.containsKey(n) || _clients.containsKey(n),
+              'quelle': _clients.containsKey(n) ? 'client' : (_reserviert.containsKey(n) ? 'reservierung' : (n == 30 ? 'technik' : null)),
+              'mac': _clients[n]?['mac'] ?? _reserviert[n]?['mac'],
+              'name': _reserviert[n]?['bezeichnung'] ?? _clients[n]?['name'],
+              'reserviert': _reserviert.containsKey(n),
+              'eigene_reservierung_id': _reserviert[n]?['id'],
+            },
+        ],
+      };
+
+  /// Wie der Server (reservierungAnlegen): Block, Technik-Adresse, MAC, Bezeichnung, frei.
+  ApiAntwort _reservieren(Map k) {
+    final m = RegExp(r'^100\.64\.99\.(\d{1,3})$').firstMatch('${k['ip'] ?? ''}'.trim());
+    final n = m == null ? null : int.parse(m.group(1)!);
+    if (n == null || n < 30 || n > 39) return (status: 400, json: {'error': 'Die Adresse liegt nicht in deinem Adressblock'});
+    if (n == 30) return (status: 400, json: {'error': 'Diese Adresse (Usernetz-Router (Einheit) – von der Technik vorgegeben) verwaltet die Technik'});
+    final mac = '${k['mac'] ?? ''}'.toLowerCase();
+    if (!RegExp(r'^[0-9a-f]{2}(:[0-9a-f]{2}){5}$').hasMatch(mac)) return (status: 400, json: {'error': 'Keine gültige MAC-Adresse'});
+    final bez = '${k['bezeichnung'] ?? ''}'.trim();
+    if (bez.isEmpty || bez.length > 80) return (status: 400, json: {'error': 'Bezeichnung fehlt oder ist ungültig (höchstens 80 Zeichen)'});
+    if (_clients.containsKey(n) && _clients[n]!['mac'] != mac) return (status: 409, json: {'error': 'Die Adresse wird gerade von einem anderen Gerät benutzt'});
+    if (_reserviert.containsKey(n)) return (status: 409, json: {'error': 'Die Adresse ist schon reserviert'});
+    if (mac == _mac || _reserviert.values.any((r) => r['mac'] == mac)) {
+      return (status: 409, json: {'error': 'Diese MAC ist schon einem Anschluss oder einer Reservierung zugeordnet'});
+    }
+    final id = _naechsteReservierung++;
+    _reserviert[n] = {'id': id, 'mac': mac, 'bezeichnung': bez};
+    return (status: 200, json: {'ok': true, 'id': id, 'ip': '100.64.99.$n', 'mac': mac, 'bezeichnung': bez});
+  }
   var _naechsteVpn = 3;
   var _naechsteMail = 12;
   final _vpn = <Map<String, dynamic>>[
@@ -92,6 +147,8 @@ class Attrappe implements Transport {
                       'zustand': 'aktiv',
                       'grund': 'Gerät da unter 100.64.99.50 (router)',
                       'statisch': {'ip': '100.64.99.50', 'praefix': 24, 'maske': '255.255.255.0', 'gateway': '100.64.99.1', 'dns': ['100.64.99.1']},
+                      'gastnetz': _gastnetz,
+                      'adressblock': _adressblock(),
                     }
                   ],
           }
@@ -99,6 +156,12 @@ class Attrappe implements Transport {
       case 'PUT /api/isp/subscribers/me/1/mac':
         _mac = '${k['mac']}';
         return (status: 200, json: {'ok': true, 'mac': _mac});
+      case 'POST /api/isp/subscribers/me/1/reservierungen':
+        return _reservieren(k);
+      case 'PUT /api/isp/subscribers/me/1/gastnetz':
+        if (k['an'] is! bool) return (status: 400, json: {'error': 'an (true/false) fehlt'});
+        _gastnetz = k['an'] as bool;
+        return (status: 200, json: {'ok': true, 'gastnetz': _gastnetz});
       case 'GET /api/wifi':
         return (
           status: 200,
@@ -198,6 +261,13 @@ class Attrappe implements Transport {
         }
         _mail.add({'id': id, 'local_part': lokal, 'domain': domain, 'status': 'approved', 'has_initial_password': true, 'initial_password': 'Beispiel-Neu-5678'});
         return (status: 200, json: {'id': id, 'status': 'approved', 'auto_approved': true, 'initial_password': 'Beispiel-Neu-5678', 'username': '$lokal@$domain', 'local_part': lokal});
+    }
+    final res = RegExp(r'^DELETE /api/isp/subscribers/me/1/reservierungen/(\d+)$').firstMatch('$methode $pfad');
+    if (res != null) {
+      final n = _reserviert.entries.where((e) => '${e.value['id']}' == res.group(1)).firstOrNull?.key;
+      if (n == null) return (status: 404, json: {'error': 'Reservierung nicht gefunden'});
+      _reserviert.remove(n);
+      return (status: 200, json: {'ok': true});
     }
     final m = RegExp(r'^(PUT|DELETE|POST) /api/isp/(vpn-accounts|mailbox-requests)/(\d+)(/[a-z-]+)?$').firstMatch('$methode $pfad');
     if (m != null) {

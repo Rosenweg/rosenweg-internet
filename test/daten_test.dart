@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:rosenweg_basis/rosenweg_basis.dart';
 import 'package:rosenweg_internet/daten.dart';
-import 'package:rosenweg_internet/seiten/uebersicht.dart';
+import 'package:rosenweg_internet/seiten/anschluss.dart';
 import 'package:rosenweg_internet/speedtest.dart';
 import 'package:rosenweg_internet/stoerung.dart';
 
@@ -34,6 +35,48 @@ void main() {
     expect(d.karten[2].antragsteller, isFalse);
     expect(d.karten[2].hinweis, contains('a@example.org'));
     expect(d.gastSsid, 'Rosenweg-Guest');
+  });
+
+  test('Anschluss: Adressblock, Gastnetz und was sich reservieren laesst', () {
+    final a = Anschluss.aus({
+      'id': 1,
+      'label': 'RW9-3.OG',
+      'switch': 'sw-haus9',
+      'port': 12,
+      'gastnetz': true,
+      'adressblock': {
+        'einheit_nr': 3,
+        'vlan': 99,
+        'netz': '100.64.99.0/24',
+        'angaben': {'maske': '255.255.255.0', 'praefix': 24, 'gateway': '100.64.99.1', 'dns': ['100.64.99.1']},
+        'adressen': [
+          {'ip': '100.64.99.30', 'zweck': 'Usernetz-Router', 'technik': true, 'belegt': true, 'quelle': 'technik'},
+          {'ip': '100.64.99.31', 'belegt': true, 'quelle': 'reservierung', 'mac': 'D8:3A:DD:10:20:31', 'name': 'Drucker', 'reserviert': true, 'eigene_reservierung_id': 21},
+          {'ip': '100.64.99.32', 'belegt': true, 'quelle': 'client', 'mac': '3c:22:fb:10:20:32', 'name': 'laptop'},
+          {'ip': '100.64.99.33', 'belegt': true, 'quelle': 'client', 'mac': 'd8:3a:dd:10:20:31'},
+          {'ip': '100.64.99.34', 'belegt': true, 'quelle': 'client', 'mac': 'kaputt'},
+          {'ip': '100.64.99.35', 'belegt': false},
+        ],
+      },
+    });
+    expect(a.gastnetz, isTrue);
+    expect(a.hatPort, isTrue);
+    final b = a.adressblock!;
+    expect(b.bereich, '100.64.99.30 – 100.64.99.35');
+    expect(b.freie.map((x) => x.ip), ['100.64.99.35']);
+    expect(b.adressen.map((x) => x.statusText), ['reserviert', 'belegt (reserviert)', 'belegt', 'belegt', 'belegt', 'frei']);
+    expect(b.adressen[1].eigeneReservierung, 21);
+    expect(b.adressen[1].mac, 'd8:3a:dd:10:20:31');
+    // festhalten: nur ein laufendes Geraet ohne Reservierung, mit sauberer MAC, die noch keine Reservierung hat
+    expect(b.adressen.map(b.festhaltbar), [null, null, '3c:22:fb:10:20:32', null, null, null]);
+
+    final ohne = Anschluss.aus({'id': 2, 'adressblock': null, 'adressblock_hinweis': 'Adressblock noch nicht zugeteilt'});
+    expect(ohne.adressblock, isNull);
+    expect(ohne.adressblockHinweis, 'Adressblock noch nicht zugeteilt');
+    expect(ohne.hatPort, isFalse);
+    expect(bezeichnungFehler(''), isNotNull);
+    expect(bezeichnungFehler('<b>'), isNotNull);
+    expect(bezeichnungFehler('Drucker Büro'), isNull);
   });
 
   test('VPN-Konto: VLAN aus den Notizen, Name, gesperrt', () {
@@ -76,6 +119,7 @@ void main() {
   group('Speedtest gegen einen LibreSpeed-Nachbau auf dem eigenen Rechner', () {
     late HttpServer server;
     final pfade = <String>[];
+    final block = Uint8List(64 * 1024)..fillRange(0, 64 * 1024, 7);
 
     setUp(() async {
       pfade.clear();
@@ -84,8 +128,12 @@ void main() {
         pfade.add('${r.method} ${r.uri.path}');
         if (r.uri.path.endsWith('garbage.php')) {
           r.response.headers.contentType = ContentType.binary;
+          // Ein fertiger Block, in Portionen gesendet: Server und Messung teilen sich im Test
+          // einen Isolate. 200 frisch gebaute Listen am Stueck haben auf einem langsamen oder
+          // belasteten Rechner das kurze Messfenster blockiert (Download unter 1 Mbit/s).
           for (var i = 0; i < 200; i++) {
-            r.response.add(List.filled(64 * 1024, 7));
+            r.response.add(block);
+            if (i % 8 == 7) await r.response.flush().catchError((_) {});
           }
           await r.response.close().catchError((_) {});
         } else {

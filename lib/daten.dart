@@ -28,6 +28,9 @@ class Anschluss {
     this.zustand = '',
     this.grund,
     this.statisch,
+    this.gastnetz = false,
+    this.adressblock,
+    this.adressblockHinweis,
   });
 
   final int id;
@@ -48,6 +51,17 @@ class Anschluss {
   final String? grund;
   final Map<String, dynamic>? statisch;
 
+  /// Gastnetz Rosenweg an der Dose zugeschaltet (getaggt, VLAN 8).
+  final bool gastnetz;
+
+  /// Adressblock der Einheit im Hausnetz; null, solange keiner zugeteilt ist
+  /// (dann steht der Grund in [adressblockHinweis]).
+  final Adressblock? adressblock;
+  final String? adressblockHinweis;
+
+  /// Gastnetz und Freigaben an der Dose brauchen einen Switch-Port (Regel des Servers).
+  bool get hatPort => schalter != null && port != null;
+
   factory Anschluss.aus(Map<String, dynamic> j) => Anschluss(
         id: _zahl(j['id']) ?? 0,
         name: _text(j['label']) ?? 'Anschluss',
@@ -64,6 +78,9 @@ class Anschluss {
         zustand: _text(j['zustand']) ?? '',
         grund: _text(j['grund']),
         statisch: j['statisch'] is Map<String, dynamic> ? j['statisch'] as Map<String, dynamic> : null,
+        gastnetz: j['gastnetz'] == true,
+        adressblock: j['adressblock'] is Map<String, dynamic> ? Adressblock.aus(j['adressblock'] as Map<String, dynamic>) : null,
+        adressblockHinweis: _text(j['adressblock_hinweis']),
       );
 
   String get zustandText => switch (zustand) {
@@ -74,6 +91,91 @@ class Anschluss {
       };
 
   String? get bandbreite => downMbps == null ? null : '$downMbps/${upMbps ?? downMbps} Mbit/s';
+}
+
+/// Der Adressblock einer Einheit im Hausnetz (Feld `adressblock` von GET /api/isp/subscribers/me):
+/// zehn Adressen, die erste gibt die Technik vor, die anderen kann man fuer Geraete reservieren.
+class Adressblock {
+  const Adressblock({this.einheitNr, this.vlan, this.netz, this.angaben, this.adressen = const []});
+  final int? einheitNr;
+  final int? vlan;
+  final String? netz;
+
+  /// Maske, Gateway, DNS des Hausnetzes (fuer das Einrichten von Hand).
+  final Map<String, dynamic>? angaben;
+  final List<BlockAdresse> adressen;
+
+  factory Adressblock.aus(Map<String, dynamic> j) => Adressblock(
+        einheitNr: _zahl(j['einheit_nr']),
+        vlan: _zahl(j['vlan']),
+        netz: _text(j['netz']),
+        angaben: j['angaben'] is Map<String, dynamic> ? j['angaben'] as Map<String, dynamic> : null,
+        adressen: [for (final a in (j['adressen'] as List? ?? const [])) if (a is Map<String, dynamic> && _text(a['ip']) != null) BlockAdresse.aus(a)],
+      );
+
+  /// "100.64.99.30 – 100.64.99.39"
+  String get bereich => adressen.isEmpty ? '' : '${adressen.first.ip} – ${adressen.last.ip}';
+
+  /// Frei fuer eine neue Reservierung (nicht von der Technik, nicht belegt).
+  List<BlockAdresse> get freie => [for (final a in adressen) if (a.frei) a];
+
+  /// MACs, die im Block schon eine Reservierung haben (der Server erlaubt eine je MAC).
+  Set<String> get reservierteMacs => {for (final a in adressen) if (a.reserviert && a.mac != null) a.mac!};
+
+  /// Das Geraet, das diese Adresse gerade ohne Reservierung benutzt, darf sie festhalten
+  /// (jede andere MAC lehnt der Server ab). Liefert seine MAC oder null.
+  String? festhaltbar(BlockAdresse a) {
+    final m = a.mac;
+    if (a.technik || a.quelle != 'client' || a.reserviert || m == null) return null;
+    if (!RegExp(r'^[0-9a-f]{2}(:[0-9a-f]{2}){5}$').hasMatch(m) || reservierteMacs.contains(m)) return null;
+    return m;
+  }
+}
+
+class BlockAdresse {
+  const BlockAdresse({
+    required this.ip,
+    this.zweck,
+    this.technik = false,
+    this.belegt = false,
+    this.quelle,
+    this.mac,
+    this.name,
+    this.reserviert = false,
+    this.eigeneReservierung,
+  });
+  final String ip;
+
+  /// Wofuer die Technik die Adresse vorgibt (nur bei [technik]).
+  final String? zweck;
+  final bool technik;
+  final bool belegt;
+
+  /// 'client' (ein Geraet laeuft damit) | 'reservierung' | 'technik' | null
+  final String? quelle;
+  final String? mac;
+  final String? name;
+  final bool reserviert;
+
+  /// Nummer der eigenen Reservierung: nur diese kann man loesen.
+  final int? eigeneReservierung;
+
+  bool get frei => !technik && !belegt;
+
+  factory BlockAdresse.aus(Map<String, dynamic> j) => BlockAdresse(
+        ip: _text(j['ip'])!,
+        zweck: _text(j['zweck']),
+        technik: j['technik'] == true,
+        belegt: j['belegt'] == true,
+        quelle: _text(j['quelle']),
+        mac: _text(j['mac'])?.toLowerCase(),
+        name: _text(j['name']),
+        reserviert: j['reserviert'] == true,
+        eigeneReservierung: _zahl(j['eigene_reservierung_id']),
+      );
+
+  /// Wie im Web: "reserviert" (Technik), "belegt", "belegt (reserviert)", "frei".
+  String get statusText => technik ? 'reserviert' : (belegt ? (quelle == 'reservierung' ? 'belegt (reserviert)' : 'belegt') : 'frei');
 }
 
 enum WlanArt { haus, kooperation, eigenesNetz }
@@ -339,6 +441,16 @@ class IspApi {
   }
 
   Future<void> macSetzen(int id, String mac) => api.put('/api/isp/subscribers/me/$id/mac', {'mac': mac});
+
+  /// Adresse im eigenen Block fuer ein Geraet reservieren. Der Server prueft Block, MAC,
+  /// ob die Adresse frei ist und ob das Geraet an der eigenen Dose bzw. im Haus haengt.
+  Future<void> adresseReservieren(int anschluss, {required String ip, required String mac, required String bezeichnung}) =>
+      api.post('/api/isp/subscribers/me/$anschluss/reservierungen', {'ip': ip, 'mac': mac, 'bezeichnung': bezeichnung});
+
+  Future<void> reservierungLoesen(int anschluss, int reservierung) => api.delete('/api/isp/subscribers/me/$anschluss/reservierungen/$reservierung');
+
+  /// Gastnetz Rosenweg an der eigenen Dose zu- oder abschalten.
+  Future<void> gastnetzSetzen(int anschluss, bool an) => api.put('/api/isp/subscribers/me/$anschluss/gastnetz', {'an': an});
 
   Future<WlanDaten> wlan() async => WlanDaten.aus(await api.objekt('/api/wifi'));
 

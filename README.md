@@ -29,7 +29,7 @@ Technik und Präsident.
 
 | Reiter | Inhalt | API |
 |---|---|---|
-| Übersicht | Lage im eigenen Haus (Wartungen, Störungen), Mein Anschluss mit Geräte-MAC, Störung melden, Speedtest | `GET /api/isp/stoerungen/meine`, `/api/isp/status-summary`, `/api/isp/subscribers/me`, `PUT …/me/:id/mac` |
+| Übersicht | Lage im eigenen Haus (Wartungen, Störungen), Mein Anschluss (Adressblock: Adresse reservieren/lösen; Gastnetz an der Dose; Geräte-MAC), Störung melden, Speedtest | `GET /api/isp/stoerungen/meine`, `/api/isp/status-summary`, `/api/isp/subscribers/me`, `PUT …/me/:id/mac`, `POST`/`DELETE …/me/:id/reservierungen`, `PUT …/me/:id/gastnetz` |
 | WLAN | Haus-WLAN: Passwort erst nach „Zeigen“, QR nur zum Scannen, nichts zum Teilen. Gast-WLAN: QR gross und teilbar | `GET /api/wifi` |
 | VPN | VPN-Konten (WireGuard, je Gerät eines); der Schlüssel entsteht auf dem Gerät, QR und Datei zum Import in die WireGuard-App | `/api/isp/vpn-accounts?nur=meine`, `…/options`, `POST` mit `public_key` |
 | Mail | Meine Mailboxen: ansehen, beantragen (gewöhnliche Adresse sofort, Funktionsadressen und ab der vierten nach Prüfung durch die Technik), Anfangspasswort einmal, neues Passwort | `/api/isp/mailbox-requests?nur=meine` |

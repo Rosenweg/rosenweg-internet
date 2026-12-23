@@ -54,7 +54,7 @@ void main() {
   });
 
   testWidgets('Stoerung melden: Reparatur, Kategorie netzwerk, Anschluss im Text', (t) async {
-    await zeigen(t, const Size(412, 1600));
+    await zeigen(t, const Size(412, 3200)); // die Anschluss-Karte mit offenem Adressblock ist lang
     await t.dragUntilVisible(find.text('Störung melden').last, find.byType(ListView).first, const Offset(0, -200));
     await t.tap(find.widgetWithText(FilledButton, 'Störung melden'));
     await t.pumpAndSettle();
@@ -104,6 +104,86 @@ void main() {
     final put = a.anfragen.lastWhere((r) => r.methode == 'PUT');
     expect(put.pfad, '/api/isp/subscribers/me/1/mac');
     expect((put.koerper as Map)['mac'], 'aa:bb:cc:dd:ee:02');
+  });
+
+  testWidgets('Adressblock: freie Adresse reservieren (MAC geprueft, normalisiert), eigene loesen', (t) async {
+    final a = await zeigen(t, const Size(412, 3200));
+    // eigene Reservierung vorhanden -> der Block ist offen
+    expect(find.text('100.64.99.30 · Einheit 3 · 100.64.99.0/24'), findsNothing);
+    expect(find.text('100.64.99.30 – 100.64.99.39 · Einheit 3 · 100.64.99.0/24'), findsOneWidget);
+    expect(find.text('100.64.99.31'), findsOneWidget);
+    expect(find.textContaining('Drucker Büro'), findsOneWidget);
+    expect(find.text('belegt (reserviert)'), findsOneWidget);
+    expect(find.text('Lösen'), findsOneWidget); // nur die eigene Reservierung
+    // .30 gibt die Technik vor: keine Aktion; .32 belegt ein Geraet ohne Reservierung, .33-.39 sind frei
+    expect(find.text('Reservieren'), findsNWidgets(8));
+
+    await t.tap(find.text('Reservieren').at(1)); // 100.64.99.33
+    await t.pumpAndSettle();
+    expect(find.text('Adresse reservieren'), findsNWidgets(2)); // Knopf im Block und Titel des Dialogs
+    final dialog = find.byType(AlertDialog);
+    await t.tap(find.descendant(of: dialog, matching: find.text('Reservieren')));
+    await t.pumpAndSettle();
+    expect(find.textContaining('12 Zeichen'), findsOneWidget);
+    expect(find.textContaining('Bitte eine Bezeichnung'), findsOneWidget);
+    await t.enterText(find.descendant(of: dialog, matching: find.byType(TextField)).at(0), 'B8-27-EB-10-20-33');
+    await t.enterText(find.descendant(of: dialog, matching: find.byType(TextField)).at(1), 'Bastelrechner');
+    await t.tap(find.descendant(of: dialog, matching: find.text('Reservieren')));
+    await t.pumpAndSettle();
+    final post = a.anfragen.lastWhere((r) => r.methode == 'POST');
+    expect(post.pfad, '/api/isp/subscribers/me/1/reservierungen');
+    expect(post.koerper, {'ip': '100.64.99.33', 'mac': 'b8:27:eb:10:20:33', 'bezeichnung': 'Bastelrechner'});
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.textContaining('Bastelrechner'), findsOneWidget);
+    expect(find.text('Lösen'), findsNWidgets(2));
+
+    await t.tap(find.text('Lösen').first); // Drucker Büro, 100.64.99.31
+    await t.pumpAndSettle();
+    expect(find.text('Reservierung lösen?'), findsOneWidget);
+    await t.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Lösen')));
+    await t.pumpAndSettle();
+    expect(a.anfragen.last.methode, 'GET'); // danach neu geladen
+    expect(a.anfragen.any((r) => r.methode == 'DELETE' && r.pfad == '/api/isp/subscribers/me/1/reservierungen/21'), isTrue);
+    expect(find.textContaining('Drucker Büro'), findsNothing);
+  });
+
+  testWidgets('Adressblock: laufendes Geraet festhalten (MAC fest), Ablehnung des Servers steht im Dialog', (t) async {
+    final a = await zeigen(t, const Size(412, 3200));
+    await t.tap(find.text('Reservieren').first); // 100.64.99.32, belegt durch laptop-erika
+    await t.pumpAndSettle();
+    final dialog = find.byType(AlertDialog);
+    final mac = t.widget<TextField>(find.descendant(of: dialog, matching: find.byType(TextField)).at(0));
+    expect(mac.readOnly, isTrue);
+    expect(mac.controller!.text, '3c:22:fb:10:20:32');
+    await t.enterText(find.descendant(of: dialog, matching: find.byType(TextField)).at(1), 'Laptop');
+    a.erzwungen['POST /api/isp/subscribers/me/1/reservierungen'] = (status: 409, json: {'error': 'Per WLAN geht das nur über einen Access Point in Rosenweg 9.'});
+    await t.tap(find.descendant(of: dialog, matching: find.text('Reservieren')));
+    await t.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget); // bleibt offen
+    expect(find.textContaining('nur über einen Access Point in Rosenweg 9'), findsOneWidget);
+    await t.tap(find.descendant(of: dialog, matching: find.text('Reservieren')));
+    await t.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.textContaining('Laptop'), findsWidgets);
+  });
+
+  testWidgets('Gastnetz an der Dose: Zuschalten fragt nach, Abschalten nicht', (t) async {
+    final a = await zeigen(t, const Size(412, 3200));
+    expect(t.widget<SwitchListTile>(find.byType(SwitchListTile)).value, isFalse);
+    await t.tap(find.byType(SwitchListTile));
+    await t.pumpAndSettle();
+    expect(find.text('Gastnetz an deiner Dose zuschalten?'), findsOneWidget);
+    expect(a.anfragen.any((r) => r.methode == 'PUT'), isFalse);
+    await t.tap(find.text('Zuschalten'));
+    await t.pumpAndSettle();
+    final put = a.anfragen.lastWhere((r) => r.methode == 'PUT');
+    expect(put.pfad, '/api/isp/subscribers/me/1/gastnetz');
+    expect(put.koerper, {'an': true});
+    expect(t.widget<SwitchListTile>(find.byType(SwitchListTile)).value, isTrue);
+    await t.tap(find.byType(SwitchListTile));
+    await t.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect((a.anfragen.lastWhere((r) => r.methode == 'PUT').koerper as Map)['an'], isFalse);
   });
 
   testWidgets('WLAN: Haus-Passwort erst nach Zeigen, kein Teilen; Gast-QR teilbar', (t) async {
@@ -223,10 +303,12 @@ void main() {
   });
 
   testWidgets('Geteiltes Telefon: dieselben Bereiche und Rechte wie am eigenen Geraet', (t) async {
-    await zeigen(t, const Size(412, 1600), geteilt: true);
+    await zeigen(t, const Size(412, 3200), geteilt: true);
     expect(find.text('VPN'), findsWidgets);
     expect(find.text('Mail'), findsWidgets);
     expect(find.textContaining('MAC ändern'), findsWidgets);
+    expect(find.text('Adresse reservieren'), findsOneWidget);
+    expect(find.byType(SwitchListTile), findsOneWidget);
     expect(find.text('Messen'), findsWidgets);
   });
 

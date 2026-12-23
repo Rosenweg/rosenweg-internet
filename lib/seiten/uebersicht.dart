@@ -10,6 +10,7 @@ import '../daten.dart';
 import '../dienste.dart';
 import '../speedtest.dart';
 import '../stoerung.dart';
+import 'anschluss.dart';
 
 /// Zustand des eigenen Anschlusses, bekannte Stoerungen im Haus, "Stoerung melden"
 /// (Rosenweg Reparatur) und der Speedtest ins Haus.
@@ -94,7 +95,7 @@ class _UebersichtSeiteState extends State<UebersichtSeite> {
                   'Fehlt er trotzdem, melde dich bei der Technik.'),
             ),
           for (final a in anschluesse) ...[
-            _AnschlussKarte(anschluss: a, api: widget.api, geaendert: _laden),
+            AnschlussKarte(anschluss: a, api: widget.api, geaendert: _laden),
             const SizedBox(height: 8),
           ],
           Abschnitt(
@@ -160,148 +161,6 @@ class _LageKarte extends StatelessWidget {
       ]),
     );
   }
-}
-
-class _AnschlussKarte extends StatelessWidget {
-  const _AnschlussKarte({required this.anschluss, required this.api, required this.geaendert});
-  final Anschluss anschluss;
-  final IspApi api;
-  final Future<void> Function() geaendert;
-
-  @override
-  Widget build(BuildContext context) {
-    final a = anschluss;
-    final f = Theme.of(context).colorScheme;
-    final farbe = switch (a.zustand) { 'aktiv' => Colors.green.shade700, 'fehler' => f.error, _ => f.onSurfaceVariant };
-    final s = a.statisch;
-    return Abschnitt(
-      titel: 'Mein Anschluss',
-      symbol: Icons.router_outlined,
-      erklaerung: 'Die Netzwerkdose deiner Wohnung und das Gerät, das daran hängt (meist dein Router).',
-      kind: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        ListTile(
-          contentPadding: EdgeInsets.zero,
-          leading: Icon(Icons.circle, size: 14, color: farbe),
-          title: Text(a.zustandText),
-          subtitle: a.grund == null ? null : Text(a.grund!),
-        ),
-        _Zeile('Wohnung', a.name),
-        if (a.bandbreite != null) _Zeile('Geschwindigkeit', a.bandbreite!),
-        if (a.netz != null) _Zeile('Netz', a.netz!),
-        if (a.schalter != null) _Zeile('Anschlusspunkt', '${a.schalter}${a.port != null ? ', Port ${a.port}' : ''}'),
-        _Zeile('Geräte-MAC', a.mac ?? 'nicht hinterlegt'),
-        if (s != null)
-          ExpansionTile(
-            tilePadding: EdgeInsets.zero,
-            title: const Text('Angaben für eine feste Adresse'),
-            children: [
-              _Zeile('IP-Adresse', '${s['ip'] ?? a.reserviertIp ?? '–'}'),
-              _Zeile('Maske', '${s['maske'] ?? '–'}'),
-              _Zeile('Gateway', '${s['gateway'] ?? '–'}'),
-              _Zeile('DNS', (s['dns'] as List?)?.join(', ') ?? '–'),
-            ],
-          ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: TextButton.icon(
-            onPressed: () => _macAendern(context),
-            icon: const Icon(Icons.edit_outlined),
-            label: Text(a.mac == null ? 'Geräte-MAC eintragen' : 'Router gewechselt? MAC ändern'),
-          ),
-        ),
-      ]),
-    );
-  }
-
-  Future<void> _macAendern(BuildContext context) async {
-    final mac = await showDialog<String>(context: context, builder: (_) => _MacDialog(alt: anschluss.mac));
-    if (mac == null || !context.mounted) return;
-    try {
-      await api.macSetzen(anschluss.id, mac);
-      if (context.mounted) zeigeMeldung(context, 'Die MAC ist geändert. Der Anschluss braucht kurz, bis er das neue Gerät kennt.');
-      await geaendert();
-    } catch (e) {
-      if (context.mounted) zeigeMeldung(context, fehlerText(e), fehler: true);
-    }
-  }
-}
-
-/// 12 Hex-Zeichen, auch mit : - . oder Leerzeichen; Ergebnis `94:2a:6f:1c:3b:af`, sonst null.
-String? macNormal(String eingabe) {
-  final h = eingabe.toLowerCase().replaceAll(RegExp(r'[\s:.\-]'), '');
-  if (!RegExp(r'^[0-9a-f]{12}$').hasMatch(h)) return null;
-  return [for (var i = 0; i < 12; i += 2) h.substring(i, i + 2)].join(':');
-}
-
-/// Fehlertext zur Eingabe oder null, wenn sie passt (dieselben Regeln wie die API).
-String? macFehler(String eingabe) {
-  final m = macNormal(eingabe);
-  if (m == null) return 'Das sind keine 12 Zeichen 0–9 und a–f. Beispiel: 94:2a:6f:1c:3b:af';
-  if (m == '00:00:00:00:00:00' || m == 'ff:ff:ff:ff:ff:ff') return 'Das ist keine Geräte-Adresse.';
-  if (int.parse(m.substring(0, 2), radix: 16) & 1 == 1) return 'Das ist eine Gruppen-Adresse (zweites Zeichen ungerade), keine Geräte-MAC.';
-  return null;
-}
-
-class _MacDialog extends StatefulWidget {
-  const _MacDialog({this.alt});
-  final String? alt;
-
-  @override
-  State<_MacDialog> createState() => _MacDialogState();
-}
-
-class _MacDialogState extends State<_MacDialog> {
-  late final _c = TextEditingController(text: widget.alt ?? '');
-  String? _fehler;
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  void _weiter() {
-    final f = macFehler(_c.text);
-    if (f != null) return setState(() => _fehler = f);
-    Navigator.pop(context, macNormal(_c.text));
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-        title: const Text('Geräte-MAC'),
-        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Die MAC-Adresse ist die Kennung deines Geräts. '
-              'Sie steht auf dem Router (Aufkleber) oder in seinen Einstellungen. '
-              'Mit einem neuen Router trägst du hier die neue ein.'),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _c,
-            autofocus: true,
-            autocorrect: false,
-            decoration: InputDecoration(labelText: 'MAC-Adresse', hintText: '94:2a:6f:1c:3b:af', errorText: _fehler, border: const OutlineInputBorder()),
-            onSubmitted: (_) => _weiter(),
-          ),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Abbrechen')),
-          FilledButton(onPressed: _weiter, child: const Text('Speichern')),
-        ],
-      );
-}
-
-class _Zeile extends StatelessWidget {
-  const _Zeile(this.name, this.wert);
-  final String name;
-  final String wert;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(width: 130, child: Text(name, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))),
-          Expanded(child: SelectableText(wert)),
-        ]),
-      );
 }
 
 class _SpeedtestKarte extends StatefulWidget {

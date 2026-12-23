@@ -66,10 +66,135 @@ class TechnikAttrappe {
 
   /// Usernetz-Router (hier nur fuer die Auswahl beim Genehmigen und Zuweisen).
   final router = <Map<String, dynamic>>[
-    {'id': 1, 'client_vlan_id': 99, 'art': 'routeros', 'routeros_switch': 'r9-wohnungen', 'lxc_id': null, 'bezeichnung': 'Haus 9', 'active': true},
-    {'id': 2, 'client_vlan_id': 139, 'art': 'lxc', 'routeros_switch': null, 'lxc_id': 213, 'bezeichnung': 'Haus 13', 'active': true},
-    {'id': 3, 'client_vlan_id': 118, 'art': 'lxc', 'routeros_switch': null, 'lxc_id': 218, 'bezeichnung': 'ausser Betrieb', 'active': false},
+    {
+      'id': 1, 'client_vlan_id': 99, 'art': 'routeros', 'routeros_switch': 'r9-wohnungen', 'lxc_id': null, 'bezeichnung': 'Haus 9', 'active': true,
+      'pve_host': null, 'mgmt_ip': '100.64.99.1', 'upstream_gateway': '10.0.99.1', 'notizen': null,
+    },
+    {
+      'id': 2, 'client_vlan_id': 139, 'art': 'lxc', 'routeros_switch': null, 'lxc_id': 213, 'bezeichnung': 'Haus 13', 'active': true,
+      'pve_host': 'pve2', 'mgmt_ip': '100.64.139.1', 'upstream_gateway': '10.0.139.1', 'notizen': 'Umzug auf RouterOS geplant',
+    },
+    {
+      'id': 3, 'client_vlan_id': 118, 'art': 'lxc', 'routeros_switch': null, 'lxc_id': 218, 'bezeichnung': 'ausser Betrieb', 'active': false,
+      'pve_host': null, 'mgmt_ip': null, 'upstream_gateway': null, 'notizen': null,
+    },
   ];
+
+  /// Router-CTs, die es im Cluster gibt (LXC-ID → Knoten); was fehlt, laesst sich anlegen.
+  final routerCts = <int, String>{213: 'pve2'};
+
+  /// Tests: der Cluster laesst sich nicht abfragen bzw. das Anlegen scheitert.
+  String? pveFehler;
+  String? bootstrapFehler;
+  var _naechsterRouter = 4;
+
+  static const _initScript = '#!/usr/bin/env bash\n# Inner-Setup für die Router-LXCs\nset -euo pipefail\napt-get install -y -q dnsmasq nftables iproute2\n';
+
+  /// IPv6-Verzeichnis (nur lesen).
+  final v6Verzeichnis = <Map<String, dynamic>>[
+    {
+      'praefix': '2a02:16a:1400:f000::/60', 'zweck': 'rk', 'bereich': 'rk', 'router_lxc_id': null, 'router_art': null, 'router_routeros_switch': null,
+      'router_bezeichnung': null, 'usernetze': 0, 'bemerkung': 'Kooperation', 'erstellt_am': '2026-11-02T09:00:00Z', 'erstellt_von': null,
+    },
+    {
+      'praefix': '2a02:16a:1400:f090::/60', 'zweck': 'usernetz-router', 'bereich': 'haeuser', 'router_lxc_id': null, 'router_art': 'routeros',
+      'router_routeros_switch': 'r9-wohnungen', 'router_bezeichnung': 'Haus 9', 'usernetze': 2, 'bemerkung': null, 'erstellt_am': '2026-12-01T10:00:00Z',
+      'erstellt_von': 'technik@example.org',
+    },
+    {
+      'praefix': '2a02:16a:1400:f900::/60', 'zweck': 'client-router', 'bereich': 'einheiten', 'router_lxc_id': null, 'router_art': null, 'router_routeros_switch': null,
+      'router_bezeichnung': null, 'subscriber_id': 1, 'wohnung_bezeichnung': 'RW9-3.OG', 'next_hop': '2a02:16a:1400:9::1234', 'usernetze': 0, 'bemerkung': null,
+      'erstellt_am': '2026-12-15T10:00:00Z', 'erstellt_von': 'technik@example.org',
+    },
+  ];
+
+  /// Router mit dem Stand, den der Server live dazu liefert (Cluster bzw. RouterOS-Geraet).
+  Map<String, dynamic> _routerZeile(Map<String, dynamic> r) {
+    final ros = r['art'] == 'routeros';
+    final knoten = routerCts[r['lxc_id']];
+    return {
+      ...r,
+      'assigned_count': netzAntraege.where((a) => a['assigned_router_id'] == r['id'] && const ['approved', 'deployed'].contains(a['status'])).length,
+      'live_node': ros ? r['routeros_switch'] : (pveFehler == null ? knoten : null),
+      'live_status': ros ? 'running' : (pveFehler != null ? null : (knoten != null ? 'running' : 'missing')),
+      if (ros) 'live_usernetze': [{'vlan': 907}, {'vlan': 912}],
+      if (ros) 'live_fehler': null,
+    };
+  }
+
+  Map<String, dynamic> _ctAnlegen(Map<String, dynamic> r) {
+    final lxc = r['lxc_id'] as int;
+    if (routerCts.containsKey(lxc)) return {'vmid': lxc, 'node': routerCts[lxc], 'hostname': 'router-vlan${r['client_vlan_id']}', 'skipped': 'existiert schon'};
+    routerCts[lxc] = 'pve${lxc % 3 + 1}';
+    return {'vmid': lxc, 'node': routerCts[lxc], 'hostname': 'router-vlan${r['client_vlan_id']}'};
+  }
+
+  /// Usernetz-Router hinterlegen, aendern, loeschen, CTs anlegen (alles nur Technik).
+  ApiAntwort? _routerTechnik(String methode, String p, Map<dynamic, dynamic> k) {
+    if (p == '/api/isp/ipv6-praefixe' && methode == 'GET') return (status: 200, json: {'praefixe': v6Verzeichnis});
+    const basis = '/api/isp/client-vlan-routers';
+    if (p == basis && methode == 'GET') return (status: 200, json: {'client_vlan_routers': [for (final r in router) _routerZeile(r)], 'pve_error': pveFehler});
+    if (p == '$basis/bootstrap-all' && methode == 'POST') {
+      if (bootstrapFehler != null) return _nein(500, bootstrapFehler!);
+      return (
+        status: 200,
+        json: {
+          'results': [
+            for (final r in router)
+              if (r['active'] == true && r['art'] != 'routeros') {'router_id': r['id'], 'lxc_id': r['lxc_id'], 'ok': true, ..._ctAnlegen(r)},
+          ],
+          'init_script': _initScript,
+        }
+      );
+    }
+    String? pruefen(Map<dynamic, dynamic> b, {int? ausser}) {
+      final art = b['art'] == 'routeros' ? 'routeros' : 'lxc';
+      final vlan = b['client_vlan_id'];
+      if (vlan == null || (art == 'lxc' && b['lxc_id'] == null) || (art == 'routeros' && '${b['routeros_switch'] ?? ''}'.isEmpty)) {
+        return art == 'lxc' ? 'client_vlan_id und lxc_id sind Pflicht' : 'client_vlan_id und routeros_switch sind Pflicht';
+      }
+      if (vlan is! int || vlan < 1 || vlan > 4094) return 'client_vlan_id muss 1-4094 sein';
+      if (art == 'lxc' && (b['lxc_id'] is! int || (b['lxc_id'] as int) < 100)) return 'lxc_id muss eine valide CT-ID sein';
+      if (art == 'routeros' && !const ['r9-wohnungen', 'r11-wohnungen', 'r13-wohnungen'].contains(b['routeros_switch'])) return 'RouterOS-Gerät "${b['routeros_switch']}" ist nicht in ROUTEROS_SWITCHES';
+      return null;
+    }
+
+    const felder = ['client_vlan_id', 'bezeichnung', 'lxc_id', 'pve_host', 'mgmt_ip', 'upstream_gateway', 'active', 'notizen', 'art', 'routeros_switch'];
+    if (p == basis && methode == 'POST') {
+      final f = pruefen(k);
+      if (f != null) return _nein(400, f);
+      if (router.any((r) => r['client_vlan_id'] == k['client_vlan_id'])) return _nein(409, 'Client-VLAN bereits vergeben');
+      final neu = <String, dynamic>{'id': _naechsterRouter++, for (final n in felder) n: k[n], 'art': k['art'] == 'routeros' ? 'routeros' : 'lxc', 'active': k['active'] ?? true};
+      router.add(neu);
+      return (status: 200, json: neu);
+    }
+    final m = RegExp(r'^/api/isp/client-vlan-routers/(\d+)(/bootstrap)?$').firstMatch(p);
+    if (m == null) return null;
+    final r = router.where((x) => '${x['id']}' == m.group(1)).firstOrNull;
+    final belegt = r == null ? 0 : netzAntraege.where((a) => a['assigned_router_id'] == r['id'] && const ['approved', 'deployed'].contains(a['status'])).length;
+    if (m.group(2) != null) {
+      if (methode != 'POST') return null;
+      if (r == null) return _nein(404, 'Nicht gefunden');
+      if (r['art'] == 'routeros') return _nein(400, 'RouterOS-Router brauchen keinen CT-Bootstrap');
+      if (bootstrapFehler != null) return _nein(500, bootstrapFehler!);
+      return (status: 200, json: {'ok': true, ..._ctAnlegen(r), 'init_script': _initScript});
+    }
+    if (methode == 'DELETE') {
+      if (belegt > 0) return _nein(409, 'Router wird noch von $belegt aktiven Antraegen benutzt — erst neu zuweisen');
+      router.remove(r);
+      return _ok;
+    }
+    if (methode != 'PUT') return null;
+    if (r == null) return _nein(404, 'Nicht gefunden');
+    final neu = {...r, for (final n in felder) if (k.containsKey(n)) n: k[n]};
+    final f = pruefen(neu);
+    if (f != null) return _nein(400, f);
+    final wechsel = neu['art'] != r['art'] || neu['routeros_switch'] != r['routeros_switch'] || neu['lxc_id'] != r['lxc_id'];
+    if (wechsel && belegt > 0) return _nein(409, 'Router hat $belegt ausgerollte Usernetze — Gerät erst nach dem Umzug wechseln');
+    if (router.any((x) => x != r && x['client_vlan_id'] == neu['client_vlan_id'])) return _nein(409, 'Client-VLAN bereits vergeben');
+    r.addAll(neu);
+    return (status: 200, json: r);
+  }
 
   /// Netzwerk-Antraege aller, in der Reihenfolge des Servers: offen, genehmigt, in Betrieb, abgelehnt.
   final netzAntraege = <Map<String, dynamic>>[
@@ -888,7 +1013,7 @@ class TechnikAttrappe {
     final v6Technik = p == '/api/isp/ipv6-client' || RegExp(r'^/api/isp/ipv6-client/(\d+/|geraete/)').hasMatch(p);
     // Einzelne Antraege der Technik-Liste; die eigenen Netze der Bewohner fuehrt die Haupt-Attrappe
     final netzEinzel = _netzEinzel(methode, p);
-    final routerListe = p == '/api/isp/client-vlan-routers' && methode == 'GET';
+    final routerListe = p == '/api/isp/ipv6-praefixe' || p == '/api/isp/client-vlan-routers' || p.startsWith('/api/isp/client-vlan-routers/');
     final meins = anschluss ||
         netzEinzel != null ||
         routerListe ||
@@ -915,7 +1040,7 @@ class TechnikAttrappe {
     if (portfreigabe) return _portfreigabe(methode, p, k);
     if (v6Technik) return _v6Technik(methode, p, k);
     if (netzListe) return (status: 200, json: {'vlan_requests': [for (final z in netzAntraege) _netzZeile(z)], 'is_admin': true, 'nur_meine': false});
-    if (routerListe) return (status: 200, json: {'client_vlan_routers': router, 'pve_error': null});
+    if (routerListe) return _routerTechnik(methode, p, k) ?? _nein(404, 'Nicht gefunden');
     if (netzEinzel != null) return _netzTechnik(methode, netzEinzel.zeile, netzEinzel.zusatz, k);
     if (fixIp) return _fixIp(methode, p, k);
     if (p == '/api/isp/erschliessung') {

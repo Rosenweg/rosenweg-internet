@@ -3,14 +3,17 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rosenweg_basis/rosenweg_basis.dart';
 
 import '../daten.dart';
+import '../dienste.dart';
 import 'anschluss.dart';
+import 'eigenes_netz.dart';
 
-/// Netz: was ueber den Anschluss hinausgeht. Vorerst die Portweiterleitungen
-/// (Geraet von aussen erreichbar machen). Die Regeln prueft der Server; jede
+/// Netz: was ueber den Anschluss hinausgeht. Eigene Netze (Netzwerk-Antraege) und
+/// Portweiterleitungen (Geraet von aussen erreichbar machen). Die Regeln prueft der Server; jede
 /// Weiterleitung bewilligt die Technik, bevor sie eingerichtet wird.
 class NetzSeite extends StatefulWidget {
-  const NetzSeite({super.key, required this.api});
+  const NetzSeite({super.key, required this.api, required this.dienste});
   final IspApi api;
+  final Dienste dienste;
 
   @override
   State<NetzSeite> createState() => _NetzSeiteState();
@@ -18,6 +21,7 @@ class NetzSeite extends StatefulWidget {
 
 class _NetzSeiteState extends State<NetzSeite> {
   PortDaten? _daten;
+  List<NetzAntrag> _netze = const [];
   Object? _fehler;
 
   @override
@@ -29,8 +33,13 @@ class _NetzSeiteState extends State<NetzSeite> {
   Future<void> _laden() async {
     setState(() => _fehler = null);
     try {
-      final d = await widget.api.portfreigaben();
-      if (mounted) setState(() => _daten = d);
+      final (d, n) = await (widget.api.portfreigaben(), widget.api.netzAntraege()).wait;
+      if (mounted) {
+        setState(() {
+          _daten = d;
+          _netze = n;
+        });
+      }
     } catch (e) {
       if (mounted) setState(() => _fehler = e);
     }
@@ -68,6 +77,8 @@ class _NetzSeiteState extends State<NetzSeite> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          EigeneNetzeTeil(api: widget.api, dienste: widget.dienste, antraege: _netze, geaendert: _laden),
+          const SizedBox(height: 16),
           Abschnitt(
             titel: 'Portweiterleitungen',
             symbol: Icons.alt_route,

@@ -57,10 +57,30 @@ Alle Listen zeigen nur das, was zu dir gehört, auch für Technik und Präsident
 - **Gast-WLAN:** Für Besuch. Offen, ohne Passwort. Den QR-Code kannst du zeigen oder mit
   „QR-Code teilen“ als Bild schicken.
 - **Eigenes Netz:** ein Netz, das vom Hausnetz getrennt und nur für deine Geräte da ist. Du bekommst es
-  mit einem Netzwerk-Antrag (vorerst auf isp.rosenweg4303.ch, „Mein Zugang“). Dein eigenes oder ein
-  mitgenutztes Netz erscheint hier als weitere Karte.
+  mit einem Netzwerk-Antrag (Reiter „Netz“). Dein eigenes oder ein mitgenutztes Netz erscheint hier
+  als weitere Karte.
 
 ## Netz
+
+**Eigene Netze:** Ein eigenes Netz ist vom Hausnetz getrennt und nur für deine Geräte da, z. B. für
+Smart-Home-Geräte oder ein Büro. Das ist etwas anderes als dein Anschluss (die Dose in der Wohnung,
+siehe Übersicht): Für eine einzelne feste Adresse brauchst du kein eigenes Netz.
+
+1. „Netz beantragen“: Einheit wählen, Art („Netz mit Router und DHCP“: Rosenweg betreibt Router und
+   Adressvergabe; „Nur VLAN“: du machst beides selbst), auf Wunsch ein eigenes WLAN-Passwort, den
+   Zweck (Pflicht), Grösse, Anzahl Geräte und Mitnutzer (E-Mail-Adressen anderer Bewohner).
+2. Die Technik genehmigt den Antrag und teilt das VLAN zu. Bis dahin kannst du ihn **ändern** oder
+   **zurückziehen**. Danach ändert nur noch die Technik.
+3. Läuft das Netz, zeigt das „i“ seine Werte (IP-Bereich, Gateway, DNS, VLAN, IPv6).
+4. **WLAN-Passwort** (bei Netzen mit eigenem WLAN): Geräte, die sich im WLAN „Rosenweg“ mit diesem
+   Passwort anmelden, landen in deinem Netz. „Zeigen“, „Kopieren“ und „QR-Code“ wie beim
+   Haus-WLAN. „WLAN-Passwort ändern“ würfelt ein neues (oder du wählst selbst eines, 8–63 Zeichen
+   ohne Umlaute). Danach müssen **alle Geräte in diesem Netz** das neue Passwort eingeben.
+5. **Löschen:** Als Antragsteller baust du mit „Netz löschen“ das ganze Netz ab, auch für die
+   Mitnutzer. Als Mitnutzer trägst du dich mit „Austragen“ nur selbst aus; das Netz bleibt.
+
+VXLAN und die Wahl des VRF gibt es vorerst nur auf isp.rosenweg4303.ch („Mein Zugang“); die App zeigt
+sie an.
 
 **Portweiterleitungen:** Damit ist ein Gerät von aussen erreichbar, z. B. ein Netzwerkspeicher. Das
 Gerät braucht zuerst eine reservierte Adresse (Übersicht, „Mein Anschluss“, Adressblock) oder

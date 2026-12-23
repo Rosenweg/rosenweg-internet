@@ -90,7 +90,7 @@ class _HauptState extends State<Haupt> {
           titel: 'Netz',
           symbol: Icons.lan_outlined,
           gewaehltSymbol: Icons.lan,
-          seite: (_) => NetzSeite(api: _api),
+          seite: (_) => NetzSeite(api: _api, dienste: _dienste),
         ),
         ...[
           GeruestZiel(

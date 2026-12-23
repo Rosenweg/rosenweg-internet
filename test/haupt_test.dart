@@ -187,7 +187,7 @@ void main() {
   });
 
   testWidgets('Portweiterleitung: Vorgabe nur Rosenweg-Netz, alle Haeuser; Liste zeigt Status und Wege', (t) async {
-    final a = await zeigen(t, const Size(412, 2400));
+    final a = await zeigen(t, const Size(412, 4200));
     await t.tap(find.text('Netz').last);
     await t.pumpAndSettle();
     expect(find.text('Drucker für Haus 13'), findsOneWidget);
@@ -212,12 +212,12 @@ void main() {
       'quell_haeuser': [9, 11, 13, 0], 'ziel_ip6': null, 'bezeichnung': 'Drucker Web',
     });
     expect(find.text('Drucker Web'), findsOneWidget);
-    expect(find.text('Beantragt – wartet auf die Technik'), findsOneWidget);
+    expect(find.text('Beantragt – wartet auf die Technik'), findsNWidgets(2)); // dazu der offene Netzwerk-Antrag
     expect(find.textContaining('sobald die Technik bewilligt'), findsOneWidget);
   });
 
   testWidgets('Portweiterleitung: aus dem Internet nur nach Warnung; ohne Haus nur im Internet erlaubt; Loeschen', (t) async {
-    final a = await zeigen(t, const Size(412, 2400));
+    final a = await zeigen(t, const Size(412, 4200));
     await t.tap(find.text('Netz').last);
     await t.pumpAndSettle();
     await t.tap(find.text('Portweiterleitung beantragen'));
@@ -257,6 +257,123 @@ void main() {
     await t.pumpAndSettle();
     expect(a.anfragen.any((r) => r.methode == 'DELETE' && r.pfad == '/api/isp/portfreigaben/me/41'), isTrue);
     expect(find.text('Drucker für Haus 13'), findsNothing);
+  });
+
+  testWidgets('Eigene Netze: Liste mit Stand, Werten und Mitnutzern; aendern nur offene Antraege; beantragen', (t) async {
+    final a = await zeigen(t, const Size(412, 4200));
+    await t.tap(find.text('Netz').last);
+    await t.pumpAndSettle();
+    expect(find.text('Werkstatt'), findsOneWidget);
+    expect(find.text('In Betrieb'), findsNWidgets(2));
+    expect(find.textContaining('VLAN 907 · 192.168.99.48/28'), findsOneWidget);
+    expect(find.text('Mitnutzer: max@beispiel.example'), findsOneWidget);
+    expect(find.textContaining('du nutzt es mit'), findsOneWidget);
+    expect(find.text('Austragen'), findsOneWidget); // Atelier: nur Mitnutzer
+    expect(find.text('Netz löschen'), findsOneWidget); // Werkstatt läuft
+    expect(find.text('Zurückziehen'), findsOneWidget); // Smart-Home ist offen
+    expect(find.text('Ändern'), findsOneWidget); // nur der offene Antrag
+    await t.tap(find.byTooltip('Werte deines Netzes'));
+    await t.pumpAndSettle();
+    expect(find.text('192.168.99.50 – 192.168.99.62'), findsOneWidget);
+    expect(find.text('255.255.255.240'), findsOneWidget);
+    await t.tap(find.text('Schliessen'));
+    await t.pumpAndSettle();
+
+    // Offenen Antrag aendern: Mitnutzer dazu, Felder wie der Server sie fuer den Antragsteller erlaubt.
+    await t.tap(find.text('Ändern'));
+    await t.pumpAndSettle();
+    expect(find.text('Gehört zu'), findsNothing);
+    await t.enterText(find.widgetWithText(TextField, 'Mitnutzer (freiwillig)'), 'Anna@Beispiel.example, kein-mail');
+    await t.tap(find.text('Speichern'));
+    await t.pumpAndSettle();
+    expect(find.text('Keine E-Mail-Adresse: kein-mail'), findsOneWidget);
+    expect(a.anfragen.any((r) => r.methode == 'PUT'), isFalse);
+    await t.enterText(find.widgetWithText(TextField, 'Mitnutzer (freiwillig)'), 'Anna@Beispiel.example');
+    await t.tap(find.text('Speichern'));
+    await t.pumpAndSettle();
+    final put = a.anfragen.lastWhere((r) => r.methode == 'PUT');
+    expect(put.pfad, '/api/isp/vlan-requests/9');
+    expect(put.koerper, {
+      'gewuenschter_name': 'Smart-Home', 'zweck': 'Lampen und Sensoren getrennt vom Hausnetz', 'gewuenschte_groesse': '/29', 'geraete_anzahl': 5,
+      'internet_zugriff': true, 'kind': 'subnet', 'with_wlan': true, 'mitnutzer_emails': ['anna@beispiel.example'],
+    });
+    expect(find.text('Mitnutzer: anna@beispiel.example'), findsOneWidget);
+
+    // Neu beantragen: Zweck ist Pflicht, Name nach Server-Regel.
+    await t.tap(find.text('Netz beantragen'));
+    await t.pumpAndSettle();
+    await t.enterText(find.widgetWithText(TextField, 'Wunsch-Name (freiwillig)'), 'Büro');
+    await t.tap(find.text('Antrag stellen'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('ohne Umlaute'), findsOneWidget);
+    expect(find.textContaining('wofür das Netz gebraucht wird'), findsOneWidget);
+    expect(a.anfragen.any((r) => r.methode == 'POST'), isFalse);
+    await t.enterText(find.widgetWithText(TextField, 'Wunsch-Name (freiwillig)'), 'Buero');
+    await t.enterText(find.widgetWithText(TextField, 'Zweck'), 'Arbeitsrechner und Drucker');
+    await t.tap(find.text('Nur VLAN'));
+    await t.tap(find.text('Antrag stellen'));
+    await t.pumpAndSettle();
+    final post = a.anfragen.lastWhere((r) => r.methode == 'POST');
+    expect(post.pfad, '/api/isp/vlan-requests');
+    expect(post.koerper, {
+      'wohnung_id': 3, 'gewuenschter_name': 'Buero', 'zweck': 'Arbeitsrechner und Drucker', 'gewuenschte_groesse': null, 'geraete_anzahl': null,
+      'internet_zugriff': true, 'kind': 'vlan', 'with_wlan': false, 'mitnutzer_emails': <String>[], 'andere_vlans_zugriff': false,
+    });
+    expect(find.text('Buero'), findsOneWidget);
+    expect(find.textContaining('Dein Antrag ist bei der Technik'), findsOneWidget);
+  });
+
+  testWidgets('Eigene Netze: WLAN-Passwort erst nach Zeigen, zufaellig als Vorgabe; Loeschen warnt je nach Rolle', (t) async {
+    final a = await zeigen(t, const Size(412, 4200));
+    await t.tap(find.text('Netz').last);
+    await t.pumpAndSettle();
+    expect(find.text('Beispiel-Werkstatt-77'), findsNothing);
+    await t.tap(find.text('Zeigen'));
+    await t.pumpAndSettle();
+    expect(find.text('Beispiel-Werkstatt-77'), findsOneWidget);
+    await t.tap(find.text('QR-Code'));
+    await t.pumpAndSettle();
+    expect(t.widget<QrBild>(find.byType(QrBild)).data, contains('Beispiel-Werkstatt-77'));
+
+    await t.tap(find.text('WLAN-Passwort ändern'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Alle Geräte in diesem Netz müssen danach das neue Passwort eingeben'), findsOneWidget);
+    // Eigenes Passwort: Regel des Servers schon in der App, Ablehnung des Servers im Dialog.
+    await t.tap(find.text('Eigenes Passwort wählen'));
+    await t.pumpAndSettle();
+    await t.enterText(find.widgetWithText(TextField, 'Neues Passwort'), 'kurz');
+    await t.tap(find.text('Passwort setzen'));
+    await t.pumpAndSettle();
+    expect(find.text('Das Passwort braucht 8 bis 63 Zeichen.'), findsOneWidget);
+    expect(a.anfragen.any((r) => r.methode == 'PUT'), isFalse);
+    await t.enterText(find.widgetWithText(TextField, 'Neues Passwort'), 'Schon-Vergeben-1');
+    await t.tap(find.text('Passwort setzen'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('schon vergeben'), findsOneWidget);
+    // Zufaellig: ohne Passwort an den Server, der wuerfelt.
+    await t.tap(find.text('Eigenes Passwort wählen'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Zufälliges Passwort setzen'));
+    await t.pumpAndSettle();
+    final put = a.anfragen.lastWhere((r) => r.methode == 'PUT');
+    expect(put.pfad, '/api/isp/vlan-requests/7/wlan-passwort');
+    expect(put.koerper, <String, dynamic>{});
+    expect(find.text('Beispiel-Gewuerfelt-42'), findsOneWidget);
+
+    // Mitnutzer traegt sich nur aus; der Antragsteller baut das laufende Netz ab.
+    await t.tap(find.text('Austragen'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Das Netz selbst bleibt bestehen'), findsOneWidget);
+    await t.tap(find.text('Austragen').last);
+    await t.pumpAndSettle();
+    expect(a.anfragen.last.methode == 'GET' && a.anfragen.any((r) => r.methode == 'DELETE' && r.pfad == '/api/isp/vlan-requests/8'), isTrue);
+    expect(find.text('Atelier'), findsNothing);
+    await t.tap(find.text('Netz löschen'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Alle Geräte in diesem Netz verlieren die Verbindung'), findsOneWidget);
+    await t.tap(find.text('Abbrechen'));
+    await t.pumpAndSettle();
+    expect(find.text('Werkstatt'), findsOneWidget);
   });
 
   testWidgets('WLAN: Haus-Passwort erst nach Zeigen, kein Teilen; Gast-QR teilbar', (t) async {

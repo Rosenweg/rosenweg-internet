@@ -31,6 +31,7 @@ Technik und Präsident.
 |---|---|---|
 | Übersicht | Lage im eigenen Haus (Wartungen, Störungen), Mein Anschluss (Adressblock: Adresse reservieren/lösen; Gastnetz an der Dose; Geräte-MAC), Störung melden, Speedtest | `GET /api/isp/stoerungen/meine`, `/api/isp/status-summary`, `/api/isp/subscribers/me`, `PUT …/me/:id/mac`, `POST`/`DELETE …/me/:id/reservierungen`, `PUT …/me/:id/gastnetz` |
 | WLAN | Haus-WLAN: Passwort erst nach „Zeigen“, QR nur zum Scannen, nichts zum Teilen. Gast-WLAN: QR gross und teilbar | `GET /api/wifi` |
+| Netz | Eigene Netze (Netzwerk-Anträge): ansehen, beantragen, offene ändern, zurückziehen/löschen, als Mitnutzer austragen; WLAN-Passwort des eigenen Netzes zeigen und ändern | `GET`/`POST /api/isp/vlan-requests`, `PUT`/`DELETE …/:id`, `PUT …/:id/wlan-passwort` |
 | Netz | Portweiterleitungen: ansehen, beantragen (Vorgabe nur Rosenweg-Netz mit Häuserwahl; „aus dem Internet“ als eigener Schalter mit Warnung), löschen; die Technik bewilligt | `GET`/`POST /api/isp/portfreigaben/me`, `DELETE …/me/:id` |
 | VPN | VPN-Konten (WireGuard, je Gerät eines); der Schlüssel entsteht auf dem Gerät, QR und Datei zum Import in die WireGuard-App | `/api/isp/vpn-accounts?nur=meine`, `…/options`, `POST` mit `public_key` |
 | Mail | Meine Mailboxen: ansehen, beantragen (gewöhnliche Adresse sofort, Funktionsadressen und ab der vierten nach Prüfung durch die Technik), Anfangspasswort einmal, neues Passwort | `/api/isp/mailbox-requests?nur=meine` |

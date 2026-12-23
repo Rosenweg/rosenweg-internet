@@ -1524,11 +1524,79 @@ class TechnikAttrappe {
   /// NOC-Lagebild: GET /api/isp/noc/wetter.
   final nocWetter = <String, dynamic>{'ampel': 'gelb', 'text': 'Windmesser seit 40 min still'};
 
+  /// NOC-Lagebild: GET /api/isp/noc/stationen (rot und gelb zuerst).
+  final nocStationen = <String, dynamic>{
+    'zusammenfassung': {'ampel': 'rot', 'online': 5, 'gesamt': 8, 'ohne_agent': 1, 'offline': 2, 'aus_erlaubt': 1, 'stoerungen': 1, 'warnungen': 1, 'arbeiten': 1},
+    'stationen': [
+      {
+        'id': 'kiosk-rw9', 'rolle_text': 'Kiosk', 'haus': 9, 'standort': 'Eingang', 'os': 'os-stationen 2.4', 'agent': 'v2.1', 'zustand': 'still', 'alter_min': 190, 'ampel': 'rot',
+        'hinweise': [
+          {'text': 'seit Tagen still', 'stufe': 'rot'},
+          {'text': 'Platte 91 %', 'stufe': 'rot'},
+        ],
+      },
+      {
+        'id': 'waschkueche-13', 'rolle_text': 'Anzeige', 'haus': 13, 'standort': 'Waschküche', 'os': 'os-stationen 2.4', 'agent': 'v2.1', 'zustand': 'online', 'alter_min': 1, 'ampel': 'gelb',
+        'hinweise': [
+          {'text': 'Update läuft', 'stufe': 'info'},
+        ],
+      },
+      {'id': 'buero', 'rolle_text': 'Arbeitsplatz', 'haus': null, 'standort': 'Büro', 'os': 'Ubuntu 24.04', 'agent': '', 'zustand': 'ohne-agent', 'alter_min': null, 'ampel': 'grau', 'hinweise': <Object>[]},
+    ],
+  };
+
+  /// NOC-Lagebild: GET /api/isp/noc/fernwartung (adb-Tunnel der geteilten Telefone).
+  final nocFernwartung = <String, dynamic>{
+    'eingerichtet': true,
+    'zentrale': true,
+    'zusammenfassung': {'ampel': 'gelb', 'gruen': 2, 'blau': 1, 'rot': 0, 'gelb': 1},
+    'telefone': [
+      {'ext': '2103', 'name': 'Test-Telefon', 'kontakt': 'vor 2 min', 'ampel': 'blau', 'hinweise': ['Sitzung läuft']},
+      {'ext': '2101', 'name': 'Waschküche 9', 'kontakt': 'vor 3 h', 'ampel': 'gelb', 'hinweise': ['Tunnel still']},
+      {'ext': '2102', 'name': 'Werkstatt', 'kontakt': 'vor 1 min', 'ampel': 'gruen', 'hinweise': <Object>[]},
+    ],
+  };
+
+  /// NOC-Lagebild: GET /api/isp/noc/android-dauertest (rot zuerst).
+  final nocApps = <String, dynamic>{
+    'ampel': 'rot',
+    'gruen': 2,
+    'rot': 1,
+    'letzter_lauf': '2026-12-23T02:12:00Z',
+    'apps': [
+      {'kennung': 'salz', 'name': 'Rosenweg Salz', 'paket': 'ch.rosenweg4303.salz', 'version': '1.0.4', 'ok': false, 'grund': 'Anmeldung nicht erreicht', 'dauer_s': 41, 'alter_min': 300, 'veraltet': false, 'schirmbild': true},
+      {'kennung': 'internet', 'name': 'Rosenweg ISP', 'paket': 'ch.rosenweg4303.internet', 'version': '0.17.0', 'ok': true, 'grund': null, 'dauer_s': 20, 'alter_min': 300, 'veraltet': false, 'schirmbild': true},
+      {'kennung': 'uhr', 'name': 'Rosenweg Uhr', 'paket': 'ch.rosenweg4303.uhr', 'version': '2.1.0', 'ok': true, 'grund': null, 'dauer_s': 18, 'alter_min': 2000, 'veraltet': true, 'schirmbild': false},
+    ],
+  };
+
+  /// Tests: zu einer App liegt kein Schirmbild (mehr) vor.
+  bool nocSchirmbildFehlt = false;
+
+  /// Ein gültiges PNG (1 × 1 Punkt) als Schirmbild.
+  static const nocSchirmbildPng = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+
   /// NOC-Lagebild: Technik oder Präsident (requireTechnikOrPraesident).
-  ApiAntwort? _nocTechnik(String methode, String p, {required bool darf}) {
-    final daten = switch (p) { '/api/isp/noc/dashboard' => nocDashboard, '/api/isp/noc/unifi' => nocUnifi, '/api/isp/noc/wetter' => nocWetter, _ => null };
-    if (daten == null || methode != 'GET') return null;
+  ApiAntwort? _nocTechnik(String methode, Uri uri, {required bool darf}) {
+    final p = uri.path;
+    final bild = RegExp(r'^/api/isp/noc/android-dauertest/([^/]+)/schirmbild$').firstMatch(p);
+    final daten = switch (p) {
+      '/api/isp/noc/dashboard' => nocDashboard,
+      '/api/isp/noc/unifi' => nocUnifi,
+      '/api/isp/noc/wetter' => nocWetter,
+      '/api/isp/noc/stationen' => nocStationen,
+      '/api/isp/noc/fernwartung' => nocFernwartung,
+      '/api/isp/noc/android-dauertest' => nocApps,
+      _ => null,
+    };
+    if ((daten == null && bild == null) || methode != 'GET') return null;
     if (!darf || nocVerboten) return _nein(403, 'Nur für Technik oder Präsident');
+    if (bild != null) {
+      if (nocSchirmbildFehlt) return _nein(404, 'kein Schirmbild');
+      // ohne ?als=json schickt der Server das Bild selbst (image/png) – das kann die App nicht lesen
+      if (uri.queryParameters['als'] != 'json') return (status: 200, json: 'PNG');
+      return (status: 200, json: {'kennung': Uri.decodeComponent(bild.group(1)!), 'typ': 'image/png', 'daten': nocSchirmbildPng});
+    }
     return (status: 200, json: daten);
   }
 
@@ -1891,7 +1959,7 @@ class TechnikAttrappe {
     if (ap != null) return ap;
     final verbindung = _verbindungTechnik(methode, uri, darf: darf);
     if (verbindung != null) return verbindung;
-    final noc = _nocTechnik(methode, p, darf: darf);
+    final noc = _nocTechnik(methode, uri, darf: darf);
     if (noc != null) return noc;
     final bericht = _berichteTechnik(methode, uri, k, nurTechnik: nurTechnik ?? darf);
     if (bericht != null) return bericht;

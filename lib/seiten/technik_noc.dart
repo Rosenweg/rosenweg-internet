@@ -8,6 +8,8 @@ import 'package:rosenweg_basis/rosenweg_basis.dart';
 import '../daten.dart';
 import '../daten_technik_noc.dart';
 import '../daten_technik_ports.dart' show tkFehlerText;
+import '../dienste.dart';
+import 'technik_noc_geraete.dart';
 
 // Farben des Lagebilds wie im Web (dunkel, auch wenn die App hell ist – es ist dasselbe Bild
 // wie auf dem Wandbildschirm).
@@ -224,8 +226,9 @@ class _WanVerlauf extends CustomPainter {
 /// Reiter «NOC» der Technik: das Lagebild aus isp-admin.html bzw. vom Wandbildschirm
 /// (js/noc-cockpit.js). Lädt wie das eingebettete Cockpit alle 30 Sekunden neu.
 class TkNocSeite extends StatefulWidget {
-  const TkNocSeite({super.key, required this.api, this.intervall = const Duration(seconds: 30), this.jetzt});
+  const TkNocSeite({super.key, required this.api, required this.dienste, this.intervall = const Duration(seconds: 30), this.jetzt});
   final IspApi api;
+  final Dienste dienste;
   final Duration intervall;
 
   /// Für Tests: die Uhr, an der das Alter der Befunde gemessen wird.
@@ -247,6 +250,9 @@ class _TkNocSeiteState extends State<TkNocSeite> {
   final _rx = <num>[], _tx = <num>[];
   final _takte = <Timer>[];
 
+  /// Meldet sich bei «NOW»: die Blöcke weiter unten laden dann ebenfalls neu.
+  final _jetzt = ValueNotifier<int>(0);
+
   Duration _mind(int sek) => widget.intervall.inSeconds >= sek ? widget.intervall : Duration(seconds: sek);
 
   @override
@@ -264,6 +270,7 @@ class _TkNocSeiteState extends State<TkNocSeite> {
     for (final t in _takte) {
       t.cancel();
     }
+    _jetzt.dispose();
     super.dispose();
   }
 
@@ -271,6 +278,11 @@ class _TkNocSeiteState extends State<TkNocSeite> {
     _laden();
     _ampeln();
     _wetterLaden();
+  }
+
+  void _jetztAlles() {
+    _alles();
+    _jetzt.value++;
   }
 
   /// Dashboard und UniFi zusammen, wie im Web; bei einem Fehler bleibt das letzte Bild stehen.
@@ -574,7 +586,7 @@ class _TkNocSeiteState extends State<TkNocSeite> {
               Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
                 Text('Auto-Refresh ${widget.intervall.inSeconds}s', style: _klein),
                 OutlinedButton(
-                  onPressed: _alles,
+                  onPressed: _jetztAlles,
                   style: OutlinedButton.styleFrom(foregroundColor: _hell, side: const BorderSide(color: _grau), visualDensity: VisualDensity.compact),
                   child: const Text('↻ NOW', style: _fest),
                 ),
@@ -604,6 +616,9 @@ class _TkNocSeiteState extends State<TkNocSeite> {
               fehler: u?.fehlerText ?? '',
             ),
             _unifiGitter(u),
+            NocStationenBlock(api: widget.api, intervall: _mind(15), jetzt: _jetzt),
+            NocFernwartungBlock(api: widget.api, intervall: _mind(30), jetzt: _jetzt),
+            NocAppsBlock(api: widget.api, dienste: widget.dienste, intervall: _mind(60), jetzt: _jetzt),
           ]),
         ),
       ),

@@ -47,7 +47,7 @@ class _ErschliessungTeilState extends State<ErschliessungTeil> {
 
   Future<void> _entfernen(ErschlAntrag a) async {
     final ok = a.offen
-        ? await frage(context, 'Antrag zurückziehen?', 'Der Antrag für „${a.objekt}“ wird gelöscht.', ja: 'Zurückziehen', gefaehrlich: true)
+        ? await frage(context, 'Antrag zurückziehen?', 'Der Antrag für „${a.objekt}“ wird zurückgezogen.', ja: 'Zurückziehen', gefaehrlich: true)
         : await frage(context, 'Eintrag entfernen?', 'Der Antrag für „${a.objekt}“ verschwindet aus der Liste.', ja: 'Entfernen', gefaehrlich: true);
     if (!ok || !mounted) return;
     try {
@@ -88,7 +88,7 @@ class _ErschlKarte extends StatelessWidget {
     final a = antrag;
     final f = Theme.of(context).colorScheme;
     final t = Theme.of(context).textTheme;
-    final farbe = switch (a.status) { 'erledigt' => Colors.green.shade700, 'abgelehnt' => f.error, _ => f.tertiary };
+    final farbe = switch (a.status) { 'erledigt' => Colors.green.shade700, 'abgelehnt' => f.error, 'zurueckgezogen' => f.onSurfaceVariant, _ => f.tertiary };
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),

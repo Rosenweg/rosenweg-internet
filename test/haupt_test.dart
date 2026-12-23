@@ -848,12 +848,37 @@ void main() {
     expect(find.text('Antrag zurückziehen?'), findsOneWidget);
     await t.tap(find.text('Zurückziehen').last);
     await t.pumpAndSettle();
-    expect(a.erschl.antraege, isEmpty);
+    // wie der Server: der Antrag bleibt als «zurückgezogen» stehen, das Objekt ist wieder wählbar
+    expect(a.erschl.antraege.single['status'], 'zurueckgezogen');
+    expect(find.text('Zurückgezogen'), findsOneWidget);
     expect(find.text('Erschliessung beantragen'), findsOneWidget);
+    await t.tap(find.text('Entfernen'));
+    await t.pumpAndSettle();
+    expect(find.text('Eintrag entfernen?'), findsOneWidget);
+    await t.tap(find.text('Entfernen').last);
+    await t.pumpAndSettle();
+    expect(a.erschl.antraege, isEmpty);
+    expect(find.text('Zurückgezogen'), findsNothing);
   });
 
   testWidgets('Erschliessung: mit Anschluss (kein Objekt ohne Anschluss) kein Abschnitt', (t) async {
     await zeigen(t, const Size(412, 3200));
     expect(find.text('Anschluss beantragen (Erschliessung)'), findsNothing);
+  });
+
+  testWidgets('Einstellungen: Schalter für die eigene Verbindung nur, wo es eine Einwilligung braucht', (t) async {
+    addTearDown(() => RosenwegPush.einwilligung.value = null);
+    await t.pumpWidget(const MaterialApp(home: Scaffold(body: IspEinstellungen())));
+    // APK-Fassung, iOS, Desktop: nichts zu wählen
+    expect(find.byType(SwitchListTile), findsNothing);
+    expect(find.text('Meldungen'), findsNothing);
+    // Play-Fassung auf Android: die Basis meldet den Stand der Einwilligung
+    RosenwegPush.einwilligung.value = PushEinwilligung.nein;
+    await t.pump();
+    expect(find.text('Meldungen'), findsOneWidget);
+    expect(t.widget<SwitchListTile>(find.byType(SwitchListTile)).value, isFalse);
+    RosenwegPush.einwilligung.value = PushEinwilligung.ja;
+    await t.pump();
+    expect(t.widget<SwitchListTile>(find.byType(SwitchListTile)).value, isTrue);
   });
 }

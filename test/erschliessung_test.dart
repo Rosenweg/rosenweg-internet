@@ -36,6 +36,8 @@ void main() {
     expect(a.grund, 'Kein Leerrohr');
     expect(a.offen, isFalse);
     expect(ErschlAntrag.aus({'id': 4, 'status': 'erledigt'})!.statusText, 'Erledigt – der Anschluss ist angelegt');
+    expect(ErschlAntrag.aus({'id': 5, 'status': 'zurueckgezogen'})!.statusText, 'Zurückgezogen');
+    expect(ErschlAntrag.aus({'id': 5, 'status': 'zurueckgezogen'})!.offen, isFalse);
     expect(ErschlAntrag.aus({'status': 'beantragt'}), isNull);
   });
 
@@ -54,6 +56,11 @@ void main() {
     // mit offenem Antrag ist das Objekt nicht mehr waehlbar
     expect((at.anfrage('GET', pfad, {}, ohneAnschluss: true)!.json as Map)['objekte'], isEmpty);
     expect(at.anfrage('DELETE', '$pfad/999', {}, ohneAnschluss: true)!.status, 404);
+    // zurueckziehen: der Antrag bleibt als «zurueckgezogen» stehen, das Objekt ist wieder waehlbar
+    expect(at.anfrage('DELETE', '$pfad/${at.antraege.single['id']}', {}, ohneAnschluss: true)!.status, 200);
+    expect(at.antraege.single['status'], 'zurueckgezogen');
+    expect((at.anfrage('GET', pfad, {}, ohneAnschluss: true)!.json as Map)['objekte'], isNotEmpty);
+    // danach: aus der eigenen Liste nehmen
     expect(at.anfrage('DELETE', '$pfad/${at.antraege.single['id']}', {}, ohneAnschluss: true)!.status, 200);
     expect(at.antraege, isEmpty);
     expect(at.anfrage('GET', '/api/isp/anderes', {}, ohneAnschluss: true), isNull);

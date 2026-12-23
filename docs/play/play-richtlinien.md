@@ -55,17 +55,21 @@ Text für die Konsole (englisch), angelehnt an den Messenger:
 > shows a permanent notification, stops automatically when FCM works again, and never
 > runs while the user is signed out.
 
-## Offen: Frage zum eigenen Meldungsweg (MQTT)
+## Frage zum eigenen Meldungsweg (MQTT)
 
 Entscheid Stefan 23.12.2026: In der Play-Fassung fragt die App beim ersten Start **einmal**,
 ob der eigene Meldungsweg benutzt werden darf; bei Ja läuft er nur, wenn FCM/Internet
 ausfällt.
 
-Stand heute (`rosenweg_basis` v0.20.1): der Wechsel FCM → eigene Verbindung geschieht von
-selbst; es gibt nur die Einstellung «Immer eigene Verbindung» (`RosenwegPush.wunsch`), aber
-keinen Schalter «eigene Verbindung nie ohne Einwilligung». Die Frage lässt sich darum nicht
-allein in dieser App bauen – es braucht einen Schalter in `rosenweg_basis` (Dart + Kotlin).
-Bis dahin gilt in der Play-Fassung das Verhalten aller Rosenweg-Apps.
+Gebaut in `rosenweg_basis` v0.21.0 (diese App bezieht sie ab 0.10.0): In der Play-Fassung
+auf Android baut die App **ohne Ja keine eigene Verbindung** auf. Die Frage «Meldungen auch
+ohne Google?» erscheint einmal nach der Anmeldung; die Antwort lässt sich später in den
+Einstellungen der App unter «Meldungen» ändern. In der APK-Fassung (Katalog) bleibt der
+Wechsel wie bisher automatisch, dort gibt es weder Frage noch Schalter.
+
+Nicht geprüft: Auf einem Gerät ist das noch nicht ausprobiert (nur die CI der Basis und dieser
+App). Punkt für die Prüfliste: Play-Fassung installieren, anmelden, Frage beantworten, in den
+Einstellungen umschalten.
 
 ## Bildschirmschutz
 

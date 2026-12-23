@@ -58,7 +58,7 @@ class ErschlAntrag {
   final String objekt;
   final String artText;
 
-  /// beantragt | abgelehnt | erledigt
+  /// beantragt | abgelehnt | erledigt | zurueckgezogen
   final String status;
   final String? bemerkung;
   final String? grund;
@@ -69,6 +69,7 @@ class ErschlAntrag {
         'beantragt' => 'Beantragt – wartet auf die Technik',
         'abgelehnt' => 'Abgelehnt',
         'erledigt' => 'Erledigt – der Anschluss ist angelegt',
+        'zurueckgezogen' => 'Zurückgezogen',
         _ => status,
       };
 
@@ -120,6 +121,7 @@ extension ErschliessungApi on IspApi {
         'kosten_gelesen': kostenGelesen,
       });
 
-  /// Offenen Antrag zurueckziehen oder Erledigtes/Abgelehntes aus der Liste nehmen.
+  /// Offenen Antrag zurueckziehen (bleibt als «zurückgezogen» stehen) oder Abgeschlossenes aus der
+  /// eigenen Liste nehmen. Der Server loescht nie: der bestaetigte Kostenhinweis bleibt nachweisbar.
   Future<void> erschlEntfernen(int id) => api.delete('/api/isp/erschliessung/me/$id');
 }

@@ -42,6 +42,7 @@ class ErschlAttrappe {
     }
     if (methode == 'POST' && pfad == basis) {
       if (k['wohnung_id'] is! int) return _nein(400, 'Objekt wählen');
+      if (k['art'] is! String) return _nein(400, 'Gewünschte Art des Anschlusses wählen');
       if (!arten.any((a) => a['wert'] == k['art'])) return _nein(400, 'Gewünschte Art des Anschlusses wählen');
       final bemerkung = '${k['bemerkung'] ?? ''}'.trim();
       if (bemerkung.length > 1000 || bemerkung.contains(RegExp('[<>]'))) return _nein(400, 'Bemerkung ist ungültig (höchstens 1000 Zeichen)');
@@ -60,6 +61,11 @@ class ErschlAttrappe {
     if (methode == 'DELETE' && weg != null) {
       final a = antraege.where((x) => '${x['id']}' == weg.group(1)).firstOrNull;
       if (a == null) return _nein(404, 'Antrag nicht gefunden');
+      // wie der Server: nichts wird geloescht – zurueckziehen aendert den Status, danach nur ausblenden
+      if (a['status'] == 'beantragt') {
+        a['status'] = 'zurueckgezogen';
+        return (status: 200, json: {'ok': true, 'status': 'zurueckgezogen'});
+      }
       antraege.remove(a);
       return (status: 200, json: {'ok': true});
     }

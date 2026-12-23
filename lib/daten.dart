@@ -31,10 +31,14 @@ class Anschluss {
     this.gastnetz = false,
     this.adressblock,
     this.adressblockHinweis,
+    this.stweg,
   });
 
   final int id;
   final String name;
+
+  /// Stockwerkeigentum der Wohnung (wie im Web neben der Bezeichnung).
+  final String? stweg;
   final String? status;
   final int? vlan;
   final String? typ;
@@ -81,6 +85,7 @@ class Anschluss {
         gastnetz: j['gastnetz'] == true,
         adressblock: j['adressblock'] is Map<String, dynamic> ? Adressblock.aus(j['adressblock'] as Map<String, dynamic>) : null,
         adressblockHinweis: _text(j['adressblock_hinweis']),
+        stweg: _text(j['stweg']),
       );
 
   String get zustandText => switch (zustand) {
@@ -640,10 +645,14 @@ class WlanKarte {
         WlanArt.eigenesNetz => 'Eigenes Netz $netz',
       };
 
+  /// Zeile «VLAN 99 · RW9-Clients» wie im Web; null ohne VLAN.
+  String? get vlanZeile => vlan == null ? null : 'VLAN $vlan${netz.isEmpty ? '' : ' · $netz'}';
+
   String get hinweis => switch (art) {
-        WlanArt.haus => 'Das Passwort gilt für alle Bewohner deines Hauses. Es öffnet das ganze Hausnetz. '
+        WlanArt.haus => 'Das Passwort gilt für alle Bewohner deines Hauses. Es öffnet das ganze Hausnetz: die Geräte im Haus sehen sich gegenseitig. '
+            'Lieber für dich allein? Unter „Netz“ kannst du ein eigenes Netz beantragen. Für Besuch bitte das Gast-WLAN nehmen.',
+        WlanArt.kooperation => 'Geteiltes Netz der Kooperation für Tiefgarage und allgemeine Geräte; alle Parkplatzbesitzer sehen es. '
             'Für Besuch bitte das Gast-WLAN nehmen.',
-        WlanArt.kooperation => 'Netz der Kooperation (Parkplatz). Für Besuch bitte das Gast-WLAN nehmen.',
         WlanArt.eigenesNetz => antragsteller == false
             ? 'Ein eigenes Netz ist vom Hausnetz getrennt und nur für die Geräte seiner Nutzer da. '
                 'Dieses gehört ${mitnutzerVon ?? 'einer anderen Person'}, du nutzt es mit.'
@@ -663,10 +672,15 @@ class WlanDaten {
     final gast = j['guest'];
     return WlanDaten(
       ssid: ssid,
+      // Reihenfolge wie im Web: Haus-WLAN, Kooperation, dann eigene Netze (nach VLAN)
       karten: [
         for (final w in (j['wlans'] as List? ?? const []))
           if (w is Map<String, dynamic>) WlanKarte.aus(w, ssid),
-      ],
+      ]..sort((a, b) => a.art != b.art
+          ? a.art.index.compareTo(b.art.index)
+          : a.art == WlanArt.eigenesNetz
+              ? (a.vlan ?? 0).compareTo(b.vlan ?? 0)
+              : (a.hausNr ?? 0).compareTo(b.hausNr ?? 0)),
       gastSsid: gast is Map ? _text(gast['ssid']) ?? 'Rosenweg-Guest' : 'Rosenweg-Guest',
     );
   }
@@ -685,10 +699,16 @@ class VpnKonto {
     this.letzterKontakt,
     this.vlan,
     this.oeffentlich,
+    this.backend,
+    this.benutzer,
   });
 
   final int id;
   final String bezeichnung;
+
+  /// Technik dahinter (heute immer 'wireguard') und der Name des Kontos auf dem VPN-Server.
+  final String? backend;
+  final String? benutzer;
   final String? ip;
   final bool aktiv;
   final bool gesperrt;
@@ -715,8 +735,14 @@ class VpnKonto {
       letzterKontakt: _zeit(j['last_connect_at']),
       vlan: v != null ? int.tryParse(v.group(1)!) : null,
       oeffentlich: _text(j['public_key']),
+      backend: _text(j['backend']),
+      benutzer: _text(j['username']),
     );
   }
+
+  /// Wie im Web: Konfiguration und QR-Code gibt der Server nur heraus, wenn er den
+  /// privaten Schluessel selbst hat (nicht 'geraet') und das Konto nicht gesperrt ist.
+  bool get vomServerAbrufbar => !gesperrt && schluessel != 'geraet';
 }
 
 /// Wohin ein neues VPN-Konto fuehrt (GET /api/isp/vpn-accounts/options).
@@ -752,6 +778,8 @@ class Wartung {
     this.bis,
     this.nurHaus = false,
     this.automatisch = false,
+    this.unifiUpdate = false,
+    this.meinHaus = true,
   });
 
   final int id;
@@ -767,7 +795,14 @@ class Wartung {
   /// Technik angelegt: steht in der Uebersicht, benachrichtigt aber nicht.
   final bool automatisch;
 
-  factory Wartung.aus(Map<String, dynamic> j) => Wartung(
+  /// Vom Server aus einem laufenden UniFi-Update erkannt (Web: «UniFi-Update erkannt»).
+  final bool unifiUpdate;
+
+  /// false: steht nur in der Liste fuer alle (GET /api/isp/maintenance/public) und
+  /// betrifft das eigene Haus nicht; solche benachrichtigen nie.
+  final bool meinHaus;
+
+  factory Wartung.aus(Map<String, dynamic> j, {bool meinHaus = true}) => Wartung(
         id: _zahl(j['id']) ?? 0,
         titel: _text(j['title']) ?? 'Wartung',
         text: _text(j['description']),
@@ -776,8 +811,13 @@ class Wartung {
         von: _zeit(j['start_at']),
         bis: _zeit(j['end_at']),
         nurHaus: j['betrifft'] == 'haus',
-        automatisch: j['automatisch'] == true,
+        automatisch: j['automatisch'] == true || (_text(j['auto_source']) != null && j['auto_source'] != 'manual'),
+        unifiUpdate: j['auto_source'] == 'unifi_device_update',
+        meinHaus: meinHaus,
       );
+
+  /// Wie das Banner im Web: «STÖRUNG/WARTUNG LÄUFT» bzw. «WARTUNG GEPLANT», mit Zusatz bei UniFi-Updates.
+  String get marke => '${laeuft ? 'Störung/Wartung läuft' : 'Wartung geplant'}${unifiUpdate ? ' (UniFi-Update erkannt)' : ''}';
 }
 
 class Lage {
@@ -789,6 +829,12 @@ class Lage {
   final bool? internet;
   final bool? mail;
   final bool? web;
+
+  /// Wie die Fusszeile im Web: alles in Ordnung, solange kein Dienst ausdruecklich false meldet.
+  bool get alleDiensteOk => internet != false && mail != false && web != false;
+
+  /// Nur die Wartungen des eigenen Hauses (fuer Benachrichtigungen und «Störung melden»).
+  List<Wartung> get meine => [for (final w in wartungen) if (w.meinHaus) w];
 }
 
 /// Eine Mailbox der Person (GET /api/isp/mailbox-requests?nur=meine).
@@ -800,10 +846,30 @@ class Mailbox {
     this.anfangspasswort,
     this.hatAnfangspasswort = false,
     this.quotaMb,
+    this.auto = false,
+    this.name,
+    this.grund,
+    this.imapHost,
+    this.imapPort = 993,
+    this.smtpHost,
+    this.smtpPort = 465,
   });
 
   final int id;
   final String adresse;
+
+  /// Sofort eingerichtet, ohne Pruefung durch die Technik (Marke «auto» im Web).
+  final bool auto;
+
+  /// Anzeigename und Begruendung der Technik (z. B. Ablehnungsgrund).
+  final String? name;
+  final String? grund;
+
+  /// Server fuer die Einrichtung im Mailprogramm (Werte des Relays, wie im Web).
+  final String? imapHost;
+  final int imapPort;
+  final String? smtpHost;
+  final int smtpPort;
 
   /// 'approved' | 'pending' | 'rejected' | 'provisioning'
   final String status;
@@ -821,6 +887,13 @@ class Mailbox {
       anfangspasswort: _text(j['initial_password']),
       hatAnfangspasswort: j['has_initial_password'] == true || _text(j['initial_password']) != null,
       quotaMb: _zahl(j['quota_mb']),
+      auto: j['auto_approved'] == true,
+      name: _text(j['full_name']),
+      grund: _text(j['approval_reason']),
+      imapHost: _text(j['imap_sni_hostname']) ?? (domain == null ? null : 'imap.$domain'),
+      imapPort: _zahl(j['imap_port']) ?? 993,
+      smtpHost: _text(j['smtps_sni_hostname']) ?? (domain == null ? null : 'smtp.$domain'),
+      smtpPort: _zahl(j['smtps_port']) ?? 465,
     );
   }
 
@@ -829,6 +902,7 @@ class Mailbox {
         'pending' => 'Wartet auf die Technik',
         'rejected' => 'Von der Technik abgelehnt',
         'provisioning' => 'Wird gerade eingerichtet',
+        'deleted' => 'Gelöscht',
         _ => status,
       };
 }
@@ -847,8 +921,16 @@ String wlanQrText(String ssid, String? passwort) {
 
 /// Der Aufruf der API. Alle Listen nur "meine" (auch fuer Technik und Praesident).
 class IspApi {
-  IspApi(this.api);
+  IspApi(this.api, {this.textLaden, this.gruppen});
   final RosenwegApi api;
+
+  /// Antworten, die kein JSON sind (WireGuard-Konfiguration als Text): ueber den Datei-Abruf
+  /// der Sitzung. Ohne ihn (Tests ohne Bedarf) meldet der Aufruf einen Fehler.
+  final Future<String> Function(String pfad)? textLaden;
+
+  /// Gruppen der angemeldeten Person (aus der Anmeldung), fuer Auswahlen wie «Gehört: der Gruppe …».
+  /// Ob eine Gruppe gewaehlt werden darf, prueft der Server.
+  final List<String> Function()? gruppen;
 
   Future<List<Anschluss>> anschluesse() async {
     final j = await api.objekt('/api/isp/subscribers/me');
@@ -935,6 +1017,16 @@ class IspApi {
     return [for (final w in (j['wartungen'] as List? ?? const [])) if (w is Map<String, dynamic>) Wartung.aus(w)];
   }
 
+  /// Nur die Lampen der Dienste (GET /api/isp/status-summary); null = nicht bekannt.
+  Future<({bool? internet, bool? mail, bool? web})> diensteLage() async {
+    try {
+      final s = await api.objekt('/api/isp/status-summary');
+      return (internet: s['internet'] as bool?, mail: s['mail'] as bool?, web: s['web'] as bool?);
+    } on Object {
+      return (internet: null, mail: null, web: null);
+    }
+  }
+
   /// Bekannte Wartungen und Stoerungen des eigenen Hauses plus Gesamtlage.
   Future<Lage> lage() async {
     final j = await api.objekt('/api/isp/stoerungen/meine');
@@ -947,9 +1039,21 @@ class IspApi {
     } on Object {
       // die Gesamtlage ist nur Beiwerk; die Wartungen zaehlen
     }
+    final meine = [for (final x in (j['wartungen'] as List? ?? const [])) if (x is Map<String, dynamic>) Wartung.aus(x)];
+    // Wie das Banner im Web: auch was andere Haeuser betrifft (naechste 24 Stunden), als Anzeige.
+    final andere = <Wartung>[];
+    try {
+      final o = await api.objekt('/api/isp/maintenance/public');
+      final bekannt = {for (final w in meine) w.id};
+      for (final x in (o['maintenance'] as List? ?? const [])) {
+        if (x is Map<String, dynamic> && !bekannt.contains(_zahl(x['id']))) andere.add(Wartung.aus(x, meinHaus: false));
+      }
+    } on Object {
+      // Beiwerk wie die Gesamtlage
+    }
     return Lage(
       haeuser: [for (final h in (j['haeuser'] as List? ?? const [])) if (_zahl(h) != null) _zahl(h)!],
-      wartungen: [for (final x in (j['wartungen'] as List? ?? const [])) if (x is Map<String, dynamic>) Wartung.aus(x)],
+      wartungen: [...meine, ...andere],
       internet: i,
       mail: m,
       web: w,
@@ -968,21 +1072,35 @@ class IspApi {
 
   /// Legt das Konto an: nur der oeffentliche Schluessel geht an die API.
   /// Gibt die Vorlage der Konfiguration (mit Platzhalter) und die Nummer zurueck.
-  Future<({int id, String vorlage})> vpnAnlegen({
+  ///
+  /// Ohne [oeffentlich] (Rueckfall fuer aeltere Geraete, wie im Web): der Server erzeugt den
+  /// Schluessel und schickt die fertige Konfiguration ([konfig]); sie ist spaeter wieder abrufbar.
+  Future<({int id, String? vorlage, String? konfig})> vpnAnlegen({
     required String bezeichnung,
     required int vlan,
-    required String oeffentlich,
+    String? oeffentlich,
   }) async {
     final j = await api.post('/api/isp/vpn-accounts', {
+      'backend': 'wireguard',
       'name': vpnNameFuerApi(bezeichnung),
       'bezeichnung': bezeichnung,
       'vlan': vlan,
       'public_key': oeffentlich,
     });
-    if (j is Map<String, dynamic> && j['config_vorlage'] is String && _zahl(j['id']) != null) {
-      return (id: _zahl(j['id'])!, vorlage: j['config_vorlage'] as String);
+    if (j is Map<String, dynamic> && _zahl(j['id']) != null) {
+      final vorlage = j['config_vorlage'], konfig = j['config'];
+      if (oeffentlich != null && vorlage is String) return (id: _zahl(j['id'])!, vorlage: vorlage, konfig: null);
+      if (oeffentlich == null && konfig is String) return (id: _zahl(j['id'])!, vorlage: null, konfig: konfig);
     }
-    throw ApiFehler(200, 'Der Server hat keine Vorlage geschickt. Das VPN-Konto wurde evtl. trotzdem angelegt – bitte in der Liste nachsehen.', j);
+    throw ApiFehler(200, 'Der Server hat keine ${oeffentlich == null ? 'Konfiguration' : 'Vorlage'} geschickt. Das VPN-Konto wurde evtl. trotzdem angelegt – bitte in der Liste nachsehen.', j);
+  }
+
+  /// Konfiguration eines Kontos, dessen Schluessel auf dem Server liegt (Text mit privatem
+  /// Schluessel). Der Server verweigert es fuer Konten mit Schluessel auf dem Geraet und fuer gesperrte.
+  Future<String> vpnKonfiguration(int id) {
+    final l = textLaden;
+    if (l == null) throw ApiFehler(0, 'Die Konfiguration lässt sich hier nicht abrufen.', null);
+    return l('/api/isp/vpn-accounts/$id/config');
   }
 
   Future<void> vpnUmbenennen(int id, String bezeichnung) => api.put('/api/isp/vpn-accounts/$id', {'bezeichnung': bezeichnung});
@@ -1002,17 +1120,22 @@ class IspApi {
     ];
   }
 
-  Future<Mailbox> mailboxBeantragen({required int domain, required String lokal, String? name}) async {
+  /// Wie im Web: mit 1024 MB und ohne Notiz richtet der Server sofort ein, sonst prueft die Technik.
+  Future<Mailbox> mailboxBeantragen({required int domain, required String lokal, String? name, int quotaMb = 1024, String? notizen}) async {
     final j = await api.post('/api/isp/mailbox-requests', {
       'relay_id': domain,
       'local_part': lokal,
       if (name != null && name.isNotEmpty) 'full_name': name,
+      'quota_mb': quotaMb,
+      'notizen': notizen == null || notizen.isEmpty ? null : notizen,
     });
     if (j is Map<String, dynamic>) {
       final m = Mailbox.aus(j);
       // die Antwort kennt die Domain nicht immer; Adresse aus Benutzername
       final u = _text(j['username']);
-      return u == null ? m : Mailbox(id: m.id, adresse: u, status: m.status, anfangspasswort: m.anfangspasswort, hatAnfangspasswort: m.hatAnfangspasswort, quotaMb: m.quotaMb);
+      return u == null
+          ? m
+          : Mailbox(id: m.id, adresse: u, status: m.status, anfangspasswort: m.anfangspasswort, hatAnfangspasswort: m.hatAnfangspasswort, quotaMb: m.quotaMb, auto: m.auto, name: m.name, grund: m.grund);
     }
     throw ApiFehler(200, 'Unerwartete Antwort vom Server.', j);
   }
@@ -1026,6 +1149,15 @@ class IspApi {
 
   /// Offenen Antrag zuruecknehmen. Eine aktive Mailbox loescht nur die Technik (Regel des Servers).
   Future<void> mailboxAntragZurueck(int id) => api.delete('/api/isp/mailbox-requests/$id');
+}
+
+/// Vorschlag fuer den Teil vor dem @ aus dem Namen der Person (wie im Web):
+/// klein, ohne Akzente, ss statt Eszett, Leerzeichen zu Punkten.
+String mailLokalVorschlag(String? name) {
+  const ersatz = {'ä': 'a', 'ö': 'o', 'ü': 'u', 'à': 'a', 'á': 'a', 'â': 'a', 'è': 'e', 'é': 'e', 'ê': 'e', 'ë': 'e', 'ì': 'i', 'í': 'i', 'î': 'i', 'ï': 'i',
+    'ò': 'o', 'ó': 'o', 'ô': 'o', 'ù': 'u', 'ú': 'u', 'û': 'u', 'ç': 'c', 'ñ': 'n', 'ß': 'ss'};
+  final klein = (name ?? '').toLowerCase().split('').map((z) => ersatz[z] ?? z).join();
+  return klein.replaceAll(RegExp(r'[^a-z0-9 .-]'), '').trim().replaceAll(RegExp(r'\s+'), '.');
 }
 
 /// Benutzername fuer wg-control: nur Buchstaben, Ziffern, Leerzeichen und . _ @ - (hoechstens 80).

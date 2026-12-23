@@ -254,6 +254,9 @@ class Attrappe implements Transport {
       'active': true,
       'gesperrt': false,
       'schluessel': 'geraet',
+      'backend': 'wireguard',
+      'username': 'peer-1',
+      'public_key': 'HANDY-OEFFENTLICH-NUR-ATTRAPPE-0000000000000=',
       'last_connect_at': null,
       'notizen': 'vlan=99 name=Handy von Erika',
     },
@@ -264,11 +267,15 @@ class Attrappe implements Transport {
       'active': true,
       'gesperrt': false,
       'schluessel': 'server',
+      'backend': 'wireguard',
+      'username': 'peer-2',
       'notizen': 'vlan=99 name=Laptop',
     },
   ];
   final _mail = <Map<String, dynamic>>[
-    {'id': 11, 'local_part': 'erika', 'domain': 'beispiel.example', 'status': 'approved', 'has_initial_password': true, 'initial_password': 'Beispiel-Anfang-1234'},
+    {'id': 11, 'local_part': 'erika', 'domain': 'beispiel.example', 'status': 'approved', 'has_initial_password': true, 'initial_password': 'Beispiel-Anfang-1234',
+      'auto_approved': true, 'full_name': 'Erika Muster', 'quota_mb': 1024, 'approval_reason': null,
+      'imap_sni_hostname': 'imap.beispiel.example', 'imap_port': 993, 'smtps_sni_hostname': 'smtp.beispiel.example', 'smtps_port': 465},
   ];
 
   @override
@@ -297,6 +304,7 @@ class Attrappe implements Transport {
                       'status': 'aktiv',
                       'vlan': 99,
                       'typ': 'FTTH',
+                      'stweg': 'RW9',
                       'switch': 'sw-haus9',
                       'port': '12',
                       'down_mbps': 1000,
@@ -434,6 +442,19 @@ class Attrappe implements Transport {
             ],
           }
         );
+      case 'GET /api/isp/maintenance/public':
+        // fuer alle sichtbar, auch was ein anderes Haus betrifft (hier: erkanntes UniFi-Update in Haus 13)
+        return (
+          status: 200,
+          json: {
+            'maintenance': [
+              {'id': 5, 'title': 'Switch-Tausch im Keller', 'description': 'Das Internet fällt für etwa 10 Minuten aus.', 'severity': 'warning', 'status': 'planned',
+                'start_at': '2026-12-02T20:00:00Z', 'end_at': '2026-12-02T21:00:00Z', 'scope': {'houses': [9]}, 'auto_source': null},
+              {'id': 6, 'title': 'Access Point Haus 13 wird aktualisiert', 'description': null, 'severity': 'info', 'status': 'active',
+                'start_at': '2026-12-02T19:50:00Z', 'end_at': null, 'scope': {'houses': [13]}, 'auto_source': 'unifi_device_update'},
+            ],
+          }
+        );
       case 'GET /api/isp/status-summary':
         return (status: 200, json: {'mail': true, 'web': true, 'internet': true});
       case 'GET /api/isp/vpn-accounts?nur=meine':
@@ -450,10 +471,17 @@ class Attrappe implements Transport {
           }
         );
       case 'POST /api/isp/vpn-accounts':
-        // wie die Haupt-API: nur ein gueltiger oeffentlicher Schluessel, nie ein privater
+        // wie die Haupt-API: ein gueltiger oeffentlicher Schluessel (nie ein privater) oder keiner (Schluessel vom Server)
         final pk = '${k['public_key'] ?? ''}';
-        if (!wgOeffentlichGueltig(pk)) return (status: 400, json: {'error': 'Der öffentliche Schlüssel ist kein WireGuard-Schlüssel.'});
+        if (pk.isNotEmpty && !wgOeffentlichGueltig(pk)) return (status: 400, json: {'error': 'Der öffentliche Schlüssel ist kein WireGuard-Schlüssel.'});
         final id = _naechsteVpn++;
+        if (pk.isEmpty) {
+          _vpn.add({
+            'id': id, 'bezeichnung': k['bezeichnung'], 'backend': 'wireguard', 'username': 'peer-$id', 'assigned_ip': '100.64.99.${200 + id}',
+            'active': true, 'gesperrt': false, 'schluessel': 'server', 'public_key': 'SERVER-OEFFENTLICH-NUR-ATTRAPPE=', 'notizen': 'vlan=99 name=${k['name']}',
+          });
+          return (status: 200, json: {'id': id, 'vlan': 99, 'schluessel': 'server', 'config': vpnKonfigAttrappe(id)});
+        }
         _vpn.add({
           'id': id,
           'bezeichnung': k['bezeichnung'],
@@ -461,6 +489,8 @@ class Attrappe implements Transport {
           'active': true,
           'gesperrt': false,
           'schluessel': 'geraet',
+          'backend': 'wireguard',
+          'username': 'peer-$id',
           'public_key': pk,
           'notizen': 'vlan=99 name=${k['name']}',
         });
@@ -492,9 +522,10 @@ class Attrappe implements Transport {
         if (_mail.any((m) => m['local_part'] == lokal)) return (status: 409, json: {'error': 'Diese Mailbox existiert bereits oder ist beantragt'});
         final id = _naechsteMail++;
         final domain = k['relay_id'] == 2 ? 'haus9.example' : 'beispiel.example';
-        // wie der Server: Funktionsadressen richtet er nicht sofort ein, die Technik prueft zuerst
-        if (const {'info', 'technik', 'verwaltung', 'postmaster'}.contains(lokal)) {
-          _mail.add({'id': id, 'local_part': lokal, 'domain': domain, 'status': 'pending'});
+        // wie der Server: Funktionsadressen und alles ausser dem Standard (1024 MB, ohne Notiz) prueft zuerst die Technik
+        final standard = (k['quota_mb'] ?? 1024) == 1024 && '${k['notizen'] ?? ''}'.trim().isEmpty;
+        if (!standard || const {'info', 'technik', 'verwaltung', 'postmaster'}.contains(lokal)) {
+          _mail.add({'id': id, 'local_part': lokal, 'domain': domain, 'status': 'pending', 'full_name': k['full_name'], 'quota_mb': k['quota_mb'] ?? 1024});
           return (status: 200, json: {'id': id, 'status': 'pending', 'local_part': lokal});
         }
         _mail.add({'id': id, 'local_part': lokal, 'domain': domain, 'status': 'approved', 'has_initial_password': true, 'initial_password': 'Beispiel-Neu-5678'});
@@ -556,6 +587,10 @@ class Attrappe implements Transport {
     return (status: 404, json: {'error': 'Nicht gefunden: $methode $pfad'});
   }
 }
+
+/// Konfiguration eines Kontos mit Schluessel auf dem Server (erfunden, kein echter Schluessel).
+String vpnKonfigAttrappe(int id) => '[Interface]\nPrivateKey = SERVER-PRIVAT-NUR-ATTRAPPE-$id=\nAddress = 100.64.99.${200 + id}/32\nDNS = 100.64.99.1\n\n'
+    '[Peer]\nPublicKey = SERVERSCHLUESSEL-NUR-ATTRAPPE=\nAllowedIPs = 0.0.0.0/0\nEndpoint = vpn.example.org:51820\nPersistentKeepalive = 25\n';
 
 /// Speedtest-Server aus der Attrappe: antwortet sofort mit Nutzlast, ohne Netz.
 http.Client speedtestAttrappe() => MockClient.streaming((r, body) async {

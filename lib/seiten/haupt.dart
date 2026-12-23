@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import 'dart:convert';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:rosenweg_basis/rosenweg_basis.dart';
 
@@ -15,8 +17,11 @@ import 'wlan.dart';
 ///
 /// Fuer Bewohner, immer rot: nur Eigenes, keine Verwaltung (die bleibt in der ISP-Verwaltung).
 class Haupt extends StatefulWidget {
-  const Haupt({super.key, required this.sitzung, this.dienste, this.hintergrund});
+  const Haupt({super.key, required this.sitzung, this.dienste, this.hintergrund, this.textLaden});
   final RosenwegSitzung sitzung;
+
+  /// Fuer Tests: Antworten, die kein JSON sind (WireGuard-Konfiguration). Sonst der Datei-Abruf der Sitzung.
+  final Future<String> Function(String pfad)? textLaden;
   final Dienste? dienste;
 
   /// Abfrage im Hintergrund beim System anmelden (main.dart); null = nicht
@@ -29,7 +34,11 @@ class Haupt extends StatefulWidget {
 
 class _HauptState extends State<Haupt> {
   late final Dienste _dienste = widget.dienste ?? Dienste();
-  late final IspApi _api = IspApi(widget.sitzung.api);
+  late final IspApi _api = IspApi(
+    widget.sitzung.api,
+    textLaden: widget.textLaden ?? (pfad) async => utf8.decode((await widget.sitzung.dateien.herunterladen(pfad)).bytes),
+    gruppen: () => widget.sitzung.rechte.stand?.gruppen ?? const [],
+  );
 
   void Function()? _abmeldenAbmelden;
 
@@ -79,7 +88,7 @@ class _HauptState extends State<Haupt> {
           titel: 'Übersicht',
           symbol: Icons.home_outlined,
           gewaehltSymbol: Icons.home,
-          seite: (_) => UebersichtSeite(api: _api, dienste: _dienste, meldungen: widget.hintergrund != null && !widget.sitzung.geteiltesTelefon),
+          seite: (_) => UebersichtSeite(api: _api, dienste: _dienste, meldungen: widget.hintergrund != null && !widget.sitzung.geteiltesTelefon, name: sitzung.name),
         ),
         GeruestZiel(
           titel: 'WLAN',
@@ -104,7 +113,7 @@ class _HauptState extends State<Haupt> {
             titel: 'Mail',
             symbol: Icons.mail_outline,
             gewaehltSymbol: Icons.mail,
-            seite: (_) => MailSeite(api: _api, dienste: _dienste),
+            seite: (_) => MailSeite(api: _api, dienste: _dienste, name: sitzung.name),
           ),
         ],
       ],

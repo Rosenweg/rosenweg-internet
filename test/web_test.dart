@@ -110,7 +110,11 @@ void main() {
     expect(inKarte('route-61', '→ http://192.168.99.20:8080'), findsOneWidget);
     expect(inKarte('route-61', 'DNS zeigt noch nicht auf uns'), findsOneWidget);
     expect(inKarte('route-62', 'im Internet erreichbar · verschlüsselt (https)'), findsOneWidget);
-    expect(find.text('fremd.beispiel.example'), findsNothing);
+    // fremde oeffentliche Route: nur Anzeige (wie im Web), ohne Ziel und ohne Knoepfe
+    expect(inKarte('route-63', 'fremd.beispiel.example'), findsOneWidget);
+    expect(find.descendant(of: find.byKey(const ValueKey('route-63')), matching: find.textContaining('Fremd: gehört einer anderen Person')), findsOneWidget);
+    expect(inKarte('route-63', 'Löschen'), findsNothing);
+    expect(inKarte('route-63', 'DNS prüfen'), findsNothing);
     expect(inKarte('umleitung-64', 'alt.beispiel.example'), findsOneWidget);
     expect(inKarte('umleitung-64', 'aktiv'), findsOneWidget);
     expect(inKarte('umleitung-64', '→ https://www.beispiel.example/neu'), findsOneWidget);
@@ -180,9 +184,35 @@ void main() {
     await t.tap(find.widgetWithText(FilledButton, 'Route anlegen'));
     await t.pumpAndSettle();
     expect(l.letzte('POST').koerper,
-        {'hostname': 'foto.beispiel.example', 'backend_url': 'https://fotos.anderswo.example', 'public': true, 'auth_required': true, 'notizen': 'Fotoalbum'});
+        {'hostname': 'foto.beispiel.example', 'backend_url': 'https://fotos.anderswo.example', 'public': true, 'auth_required': true, 'notizen': 'Fotoalbum', 'owner_group': null});
     expect(find.text('wartet auf die Technik'), findsOneWidget);
     expect(find.text('DNS ok — Backend wartet auf Admin-Freigabe'), findsOneWidget);
+  });
+
+  testWidgets('Reverse-Proxy anlegen: «Gehört» bietet nur die eigenen Betriebsgruppen an und geht als owner_group mit', (t) async {
+    t.view.physicalSize = const Size(412, 3000);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final l = _Leitung();
+    final api = IspApi(RosenwegApi(l), gruppen: () => ['Technik', 'r9-bewohner', 'bewohner']);
+    // aus einer Seite heraus oeffnen: das Formular schliesst sich nach dem Anlegen selbst
+    await t.pumpWidget(MaterialApp(
+        home: Builder(
+            builder: (c) => TextButton(
+                onPressed: () => Navigator.of(c).push(MaterialPageRoute<bool>(builder: (_) => WebRouteNeuSeite(api: api))), child: const Text('auf')))));
+    await t.tap(find.text('auf'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('mir persönlich'));
+    await t.pumpAndSettle();
+    expect(find.text('der Gruppe Technik'), findsWidgets);
+    expect(find.textContaining('bewohner'), findsNothing);
+    await t.tap(find.text('der Gruppe Technik').last);
+    await t.pumpAndSettle();
+    await t.enterText(feld('Name im Internet (Hostname)'), 'status.beispiel.example');
+    await t.enterText(feld('Ziel (Backend-URL)'), 'http://192.168.99.40:3000');
+    await t.tap(find.widgetWithText(FilledButton, 'Route anlegen'));
+    await t.pumpAndSettle();
+    expect((l.letzte('POST').koerper as Map)['owner_group'], 'technik');
   });
 
   testWidgets('DNS pruefen: Dialog mit Zustand, Empfehlung des Servers, Ist und Soll', (t) async {

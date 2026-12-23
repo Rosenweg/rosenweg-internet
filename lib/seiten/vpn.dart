@@ -2,6 +2,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rosenweg_basis/rosenweg_basis.dart';
 
@@ -10,9 +11,10 @@ import '../dienste.dart';
 import '../qr_bild.dart';
 import '../wireguard.dart';
 
-/// VPN: die VPN-Konten (WireGuard) der Person. Der Schluessel entsteht auf diesem Geraet, an die
-/// API geht nur der oeffentliche (Entscheid Stefan 28.11.2026). Die App zeigt QR und Datei
-/// zum Import in die WireGuard-App; den Tunnel schaltet die WireGuard-App.
+/// VPN: die VPN-Konten (WireGuard) der Person. Vorgabe: der Schluessel entsteht auf diesem Geraet, an die
+/// API geht nur der oeffentliche (Entscheid Stefan 28.11.2026). Zusaetzlich wie im Web (Entscheid Stefan
+/// 23.12.2026): eigener oeffentlicher Schluessel oder Schluessel vom Server, dessen Konfiguration spaeter
+/// wieder abrufbar ist. Die App zeigt QR und Datei zum Import in die WireGuard-App; den Tunnel schaltet die WireGuard-App.
 class VpnSeite extends StatefulWidget {
   const VpnSeite({super.key, required this.api, required this.dienste});
   final IspApi api;
@@ -53,14 +55,14 @@ class _VpnSeiteState extends State<VpnSeite> {
   }
 
   Future<void> _neu() async {
-    final id = await Navigator.of(context).push<int>(MaterialPageRoute(builder: (_) => VpnNeuSeite(api: widget.api, dienste: widget.dienste)));
+    final neu = await Navigator.of(context).push<VpnNeu>(MaterialPageRoute(builder: (_) => VpnNeuSeite(api: widget.api, dienste: widget.dienste)));
     await _laden();
-    if (id != null && mounted) _oeffnen(_konten?.where((k) => k.id == id).firstOrNull);
+    if (neu != null && mounted) _oeffnen(_konten?.where((k) => k.id == neu.id).firstOrNull, sofort: neu.konfig);
   }
 
-  Future<void> _oeffnen(VpnKonto? k) async {
+  Future<void> _oeffnen(VpnKonto? k, {String? sofort}) async {
     if (k == null) return;
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => VpnKontoSeite(konto: k, api: widget.api, dienste: widget.dienste)));
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => VpnKontoSeite(konto: k, api: widget.api, dienste: widget.dienste, sofort: sofort)));
     await _laden();
   }
 
@@ -88,8 +90,14 @@ class _VpnSeiteState extends State<VpnSeite> {
                   title: Text(k.bezeichnung),
                   subtitle: Text([
                     if (k.gesperrt) 'Gesperrt${k.gesperrtGrund != null ? ': ${k.gesperrtGrund}' : ''}' else if (!k.aktiv) 'Ausgeschaltet',
+                    if (k.backend != null) k.backend == 'wireguard' ? 'WireGuard' : k.backend!,
+                    if (k.benutzer != null) k.benutzer!,
                     if (k.ip != null) k.ip!,
-                    _lokal.contains(k.id) ? 'Schlüssel auf diesem Gerät' : 'Schlüssel nicht auf diesem Gerät',
+                    _lokal.contains(k.id)
+                        ? 'Schlüssel auf diesem Gerät'
+                        : k.schluessel == 'server'
+                            ? 'Schlüssel auf dem Server (Rückfall)'
+                            : 'Schlüssel nicht auf diesem Gerät',
                     if (k.letzterKontakt != null) 'zuletzt verbunden ${_vor(k.letzterKontakt!)}',
                   ].join(' · ')),
                   trailing: const Icon(Icons.chevron_right),
@@ -112,7 +120,14 @@ String _vor(DateTime t) {
   return 'vor ${d.inDays} Tagen';
 }
 
-/// Neues Konto: Name, wohin, Schluessel auf dem Geraet erzeugen, an die API nur den oeffentlichen.
+/// Ergebnis von [VpnNeuSeite]: das neue Konto; [konfig] nur beim Schluessel vom Server
+/// (wird gleich gezeigt, nicht auf dem Geraet gespeichert).
+typedef VpnNeu = ({int id, String? konfig});
+
+/// Woher der Schluessel eines neuen Kontos kommt (wie im Web, Vorgabe: dieses Geraet).
+enum VpnSchluesselWeg { geraet, eigener, server }
+
+/// Neues Konto: Name, wohin, Schluessel (Vorgabe: auf dem Geraet erzeugen, an die API nur den oeffentlichen).
 class VpnNeuSeite extends StatefulWidget {
   const VpnNeuSeite({super.key, required this.api, required this.dienste, this.erzeugen});
   final IspApi api;
@@ -127,6 +142,9 @@ class VpnNeuSeite extends StatefulWidget {
 
 class _VpnNeuSeiteState extends State<VpnNeuSeite> {
   final _name = TextEditingController(text: 'Mein Gerät');
+  final _eigener = TextEditingController();
+  var _weg = VpnSchluesselWeg.geraet;
+  String? _eigenerFehler;
   List<VpnOption>? _optionen;
   int? _vlan;
   Object? _fehler;
@@ -141,6 +159,7 @@ class _VpnNeuSeiteState extends State<VpnNeuSeite> {
   @override
   void dispose() {
     _name.dispose();
+    _eigener.dispose();
     super.dispose();
   }
 
@@ -162,18 +181,44 @@ class _VpnNeuSeiteState extends State<VpnNeuSeite> {
   Future<void> _anlegen() async {
     final bez = _name.text.trim();
     if (bez.isEmpty || _vlan == null) return;
-    setState(() => _arbeitet = true);
+    final eigener = _eigener.text.trim();
+    if (_weg == VpnSchluesselWeg.eigener && !wgOeffentlichGueltig(eigener)) {
+      return setState(() => _eigenerFehler = '44 Zeichen, endet auf =. Den privaten Schlüssel nie hier eintragen.');
+    }
+    if (_weg == VpnSchluesselWeg.server &&
+        !await frage(context, 'Schlüssel vom Server?',
+            'Der Server erzeugt den Schlüssel und liefert Konfiguration und QR-Code. Der private Schlüssel liegt dann auch auf dem Server. '
+                'Das ist der Rückfall für ältere Geräte; sicherer ist ein Schlüssel, der auf dem Gerät entsteht.',
+            ja: 'Trotzdem anlegen')) {
+      return;
+    }
+    if (!mounted) return;
+    setState(() {
+      _eigenerFehler = null;
+      _arbeitet = true;
+    });
     try {
-      final schluessel = (widget.erzeugen ?? wgSchluesselErzeugen)();
-      final r = await widget.api.vpnAnlegen(bezeichnung: bez, vlan: _vlan!, oeffentlich: schluessel.oeffentlich);
-      final konfig = wgKonfiguration(r.vorlage, schluessel.privat);
-      try {
-        await widget.dienste.vpn.merken(r.id, konfig);
-      } catch (e) {
-        Protokoll.schreiben('VPN merken', e);
-        if (mounted) zeigeMeldung(context, 'Das VPN-Konto ist angelegt, aber der Schlüssel liess sich auf diesem Gerät nicht speichern. Bitte jetzt gleich importieren.', fehler: true);
+      switch (_weg) {
+        case VpnSchluesselWeg.geraet:
+          final schluessel = (widget.erzeugen ?? wgSchluesselErzeugen)();
+          final r = await widget.api.vpnAnlegen(bezeichnung: bez, vlan: _vlan!, oeffentlich: schluessel.oeffentlich);
+          final konfig = wgKonfiguration(r.vorlage!, schluessel.privat);
+          try {
+            await widget.dienste.vpn.merken(r.id, konfig);
+          } catch (e) {
+            Protokoll.schreiben('VPN merken', e);
+            if (mounted) zeigeMeldung(context, 'Das VPN-Konto ist angelegt, aber der Schlüssel liess sich auf diesem Gerät nicht speichern. Bitte jetzt gleich importieren.', fehler: true);
+          }
+          if (mounted) Navigator.of(context).pop<VpnNeu>((id: r.id, konfig: null));
+        case VpnSchluesselWeg.eigener:
+          final r = await widget.api.vpnAnlegen(bezeichnung: bez, vlan: _vlan!, oeffentlich: eigener);
+          if (!mounted) return;
+          await _vorlageZeigen(context, r.vorlage!);
+          if (mounted) Navigator.of(context).pop<VpnNeu>((id: r.id, konfig: null));
+        case VpnSchluesselWeg.server:
+          final r = await widget.api.vpnAnlegen(bezeichnung: bez, vlan: _vlan!);
+          if (mounted) Navigator.of(context).pop<VpnNeu>((id: r.id, konfig: r.konfig));
       }
-      if (mounted) Navigator.of(context).pop(r.id);
     } catch (e) {
       if (mounted) {
         setState(() => _arbeitet = false);
@@ -212,8 +257,42 @@ class _VpnNeuSeiteState extends State<VpnNeuSeite> {
                       else
                         Text('Ziel: ${o.first.name}'),
                       const SizedBox(height: 12),
-                      const Hinweis('Der Schlüssel entsteht auf diesem Gerät und bleibt hier. '
-                          'Rosenweg bekommt nur den öffentlichen Teil, mit dem niemand etwas anfangen kann.'),
+                      DropdownButtonFormField<VpnSchluesselWeg>(
+                        initialValue: _weg,
+                        isExpanded: true,
+                        decoration: const InputDecoration(labelText: 'Schlüssel', border: OutlineInputBorder()),
+                        items: const [
+                          DropdownMenuItem(value: VpnSchluesselWeg.geraet, child: Text('Auf diesem Gerät erzeugen (empfohlen)', overflow: TextOverflow.ellipsis)),
+                          DropdownMenuItem(value: VpnSchluesselWeg.eigener, child: Text('Eigener öffentlicher Schlüssel', overflow: TextOverflow.ellipsis)),
+                          DropdownMenuItem(value: VpnSchluesselWeg.server, child: Text('Schlüssel vom Server (Rückfall)', overflow: TextOverflow.ellipsis)),
+                        ],
+                        onChanged: _arbeitet ? null : (v) => setState(() => _weg = v ?? VpnSchluesselWeg.geraet),
+                      ),
+                      const SizedBox(height: 12),
+                      if (_weg == VpnSchluesselWeg.eigener) ...[
+                        TextField(
+                          controller: _eigener,
+                          autocorrect: false,
+                          enableSuggestions: false,
+                          maxLines: 2,
+                          style: const TextStyle(fontFamily: 'monospace'),
+                          decoration: InputDecoration(
+                            labelText: 'Öffentlicher Schlüssel des Geräts',
+                            helperText: 'Aus der WireGuard-App („+“, „Leer erstellen“). Nie den privaten Schlüssel.',
+                            errorText: _eigenerFehler,
+                            border: const OutlineInputBorder(),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                      ],
+                      Hinweis(switch (_weg) {
+                        VpnSchluesselWeg.geraet => 'Der Schlüssel entsteht auf diesem Gerät und bleibt hier. '
+                            'Rosenweg bekommt nur den öffentlichen Teil, mit dem niemand etwas anfangen kann.',
+                        VpnSchluesselWeg.eigener => 'Für ein anderes Gerät: Dort in der WireGuard-App ein Schlüsselpaar erzeugen und hier nur den öffentlichen Schlüssel eintragen. '
+                            'Du bekommst danach die Angaben für die WireGuard-App angezeigt, nur dieses eine Mal.',
+                        VpnSchluesselWeg.server => 'Rückfall für ältere Geräte: Der Server erzeugt den Schlüssel und liefert Konfiguration und QR-Code. '
+                            'Der private Schlüssel liegt dann auch auf dem Server; die Konfiguration kannst du später wieder abrufen.',
+                      }),
                       const SizedBox(height: 16),
                       FilledButton.icon(
                         onPressed: _arbeitet ? null : _anlegen,
@@ -227,10 +306,40 @@ class _VpnNeuSeiteState extends State<VpnNeuSeite> {
   }
 }
 
+/// Nach dem Anlegen mit eigenem Schluessel: die Vorlage fuer die WireGuard-App (wie im Web, nur dieses eine Mal).
+Future<void> _vorlageZeigen(BuildContext context, String vorlage) => showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Angaben für die WireGuard-App'),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Der private Schlüssel bleibt auf deinem Gerät. Übernimm in der WireGuard-App die Angaben unten (Adresse, DNS, Gegenstelle); '
+                'die Zeile PrivateKey hat dein Gerät schon. Diese Angaben kommen nur jetzt: später gibt es hier keine Konfiguration, '
+                'weil der Server deinen Schlüssel nicht kennt.'),
+            const SizedBox(height: 12),
+            SelectableText(vorlage.replaceAll(wgPlatzhalter, '<privater Schlüssel deines Geräts>'), style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
+          ]),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: vorlage.replaceAll(wgPlatzhalter, '<privater Schlüssel deines Geräts>')));
+              if (ctx.mounted) zeigeMeldung(ctx, 'Kopiert.');
+            },
+            child: const Text('Kopieren'),
+          ),
+          FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Schliessen')),
+        ],
+      ),
+    );
+
 /// Ein Konto: QR und Datei zum Import in die WireGuard-App, umbenennen, loeschen.
 class VpnKontoSeite extends StatefulWidget {
-  const VpnKontoSeite({super.key, required this.konto, required this.api, required this.dienste});
+  const VpnKontoSeite({super.key, required this.konto, required this.api, required this.dienste, this.sofort});
   final VpnKonto konto;
+
+  /// Konfiguration eines eben angelegten Kontos mit Schluessel vom Server: gleich zeigen, nie speichern.
+  final String? sofort;
   final IspApi api;
   final Dienste dienste;
 
@@ -242,13 +351,14 @@ class _VpnKontoSeiteState extends State<VpnKontoSeite> {
   String? _konfig;
   bool _geladen = false;
   bool _text = false;
+  bool _holt = false;
   late String _name = widget.konto.bezeichnung;
 
   @override
   void initState() {
     super.initState();
     () async {
-      final k = await widget.dienste.vpn.konfiguration(widget.konto.id);
+      final k = widget.sofort ?? await widget.dienste.vpn.konfiguration(widget.konto.id);
       if (mounted) {
         setState(() {
           _konfig = k;
@@ -256,6 +366,19 @@ class _VpnKontoSeiteState extends State<VpnKontoSeite> {
         });
       }
     }();
+  }
+
+  /// Schluessel auf dem Server: Konfiguration abrufen und nur im Speicher halten (wie «.conf» und «QR» im Web).
+  Future<void> _abrufen() async {
+    setState(() => _holt = true);
+    try {
+      final k = await widget.api.vpnKonfiguration(widget.konto.id);
+      if (mounted) setState(() => _konfig = k);
+    } catch (e) {
+      if (mounted) zeigeMeldung(context, fehlerText(e), fehler: true);
+    } finally {
+      if (mounted) setState(() => _holt = false);
+    }
   }
 
   String get _dateiName => 'rosenweg-${_name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '-').replaceAll(RegExp(r'^-+|-+$'), '')}.conf';
@@ -313,7 +436,19 @@ class _VpnKontoSeiteState extends State<VpnKontoSeite> {
               child: ListView(padding: const EdgeInsets.all(16), children: [
                 if (k.gesperrt)
                   Hinweis('Dieses VPN-Konto ist gesperrt${k.gesperrtGrund != null ? ' (${k.gesperrtGrund})' : ''}. Es kommt nicht mehr ins Hausnetz.')
-                else if (konfig == null)
+                else if (konfig == null && k.vomServerAbrufbar) ...[
+                  const Hinweis('Der Schlüssel dieses VPN-Kontos liegt auf dem Server (Rückfall für ältere Geräte). '
+                      'Du kannst die Konfiguration und den QR-Code jederzeit wieder abrufen. Beides enthält den privaten Schlüssel.'),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: FilledButton.tonalIcon(
+                      onPressed: _holt ? null : _abrufen,
+                      icon: _holt ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.qr_code_2),
+                      label: const Text('Konfiguration und QR-Code abrufen'),
+                    ),
+                  ),
+                ] else if (konfig == null)
                   const Hinweis('Der Schlüssel dieses VPN-Kontos liegt nicht auf diesem Gerät. Er bleibt dort, wo das Konto angelegt wurde. '
                       'Lege hier ein neues VPN-Konto an, wenn du dieses Gerät verbinden willst.')
                 else
@@ -338,6 +473,14 @@ class _VpnKontoSeiteState extends State<VpnKontoSeite> {
                           label: const Text('Als Datei sichern'),
                         ),
                         TextButton.icon(
+                          onPressed: () async {
+                            await Clipboard.setData(ClipboardData(text: konfig));
+                            if (context.mounted) zeigeMeldung(context, 'Konfiguration kopiert. Sie enthält deinen privaten Schlüssel.');
+                          },
+                          icon: const Icon(Icons.copy_outlined),
+                          label: const Text('In Zwischenablage'),
+                        ),
+                        TextButton.icon(
                           onPressed: () => setState(() => _text = !_text),
                           icon: Icon(_text ? Icons.visibility_off_outlined : Icons.article_outlined),
                           label: Text(_text ? 'Text verbergen' : 'Text zeigen'),
@@ -350,7 +493,22 @@ class _VpnKontoSeiteState extends State<VpnKontoSeite> {
                   ),
                 const SizedBox(height: 16),
                 if (k.ip != null) Text('Adresse im Netz: ${k.ip}', style: t.bodySmall),
-                if (k.letzterKontakt != null) Text('Zuletzt verbunden ${_vor(k.letzterKontakt!)}', style: t.bodySmall),
+                if (k.backend != null) Text('Art: ${k.backend == 'wireguard' ? 'WireGuard' : k.backend}', style: t.bodySmall),
+                if (k.benutzer != null) Text('Name auf dem VPN-Server: ${k.benutzer}', style: t.bodySmall),
+                Text(
+                    switch (k.schluessel) {
+                      'geraet' => 'Schlüssel auf dem Gerät: der private Schlüssel ist nur dort.',
+                      'server' => 'Schlüssel auf dem Server (Rückfall): der private Schlüssel liegt auch auf dem Server.',
+                      _ => 'Schlüssel: nicht bekannt, wo er liegt.',
+                    },
+                    style: t.bodySmall),
+                Text('Zuletzt verbunden: ${k.letzterKontakt != null ? _vor(k.letzterKontakt!) : 'noch nie'}', style: t.bodySmall),
+                if (k.oeffentlich != null)
+                  ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    title: Text('Öffentlichen Schlüssel anzeigen', style: t.bodyMedium),
+                    children: [Align(alignment: Alignment.centerLeft, child: SelectableText(k.oeffentlich!, style: const TextStyle(fontFamily: 'monospace', fontSize: 12)))],
+                  ),
               ]),
             ),
     );

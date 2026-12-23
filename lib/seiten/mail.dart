@@ -5,6 +5,7 @@ import 'package:rosenweg_basis/rosenweg_basis.dart';
 
 import '../daten.dart';
 import '../dienste.dart';
+import 'anschluss.dart' show AngabeZeile;
 import 'mail_relay.dart';
 
 const webmailAdresse = 'https://webmail.rosenweg9.ch';
@@ -15,9 +16,12 @@ const quarantaeneAdresse = 'https://quarantine.rosenweg9.ch/quarantine';
 /// Meine Mailboxen (nur eigene, auch fuer Technik und Praesident): ansehen, beantragen,
 /// Anfangspasswort einmal zeigen, Passwort neu setzen. Entscheid Stefan 28.11.2026.
 class MailSeite extends StatefulWidget {
-  const MailSeite({super.key, required this.api, required this.dienste});
+  const MailSeite({super.key, required this.api, required this.dienste, this.name});
   final IspApi api;
   final Dienste dienste;
+
+  /// Name der angemeldeten Person: Vorgabe fuer Anzeigename und Adresse im Antrag (wie im Web).
+  final String? name;
 
   @override
   State<MailSeite> createState() => _MailSeiteState();
@@ -25,6 +29,7 @@ class MailSeite extends StatefulWidget {
 
 class _MailSeiteState extends State<MailSeite> {
   List<Mailbox>? _boxen;
+  bool? _mailLaeuft;
   Object? _fehler;
 
   @override
@@ -38,13 +43,15 @@ class _MailSeiteState extends State<MailSeite> {
     try {
       final b = await widget.api.mailboxen();
       if (mounted) setState(() => _boxen = b);
+      final l = await widget.api.diensteLage();
+      if (mounted) setState(() => _mailLaeuft = l.mail);
     } catch (e) {
       if (mounted) setState(() => _fehler = e);
     }
   }
 
   Future<void> _neu() async {
-    final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => MailNeuSeite(api: widget.api, schutz: widget.dienste.schutz)));
+    final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => MailNeuSeite(api: widget.api, schutz: widget.dienste.schutz, name: widget.name)));
     if (ok == true) await _laden();
   }
 
@@ -64,6 +71,8 @@ class _MailSeiteState extends State<MailSeite> {
               _MailKarte(box: b, api: widget.api, dienste: widget.dienste, geaendert: _laden),
               const SizedBox(height: 8),
             ],
+            _MailStackKarte(laeuft: _mailLaeuft, oeffnen: widget.dienste.oeffnen),
+            const SizedBox(height: 8),
             Abschnitt(
               titel: 'Spam-Quarantäne',
               symbol: Icons.shield_outlined,
@@ -158,8 +167,15 @@ class _MailKarteState extends State<_MailKarte> {
       symbol: Icons.mail_outline,
       erklaerung: b.statusText,
       kind: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text([
+          if (b.name != null) b.name!,
+          if (b.auto) 'sofort eingerichtet (auto)',
+          'Quota ${b.quotaMb ?? 1024} MB',
+          if (b.grund != null) b.grund!,
+        ].join(' · '), style: Theme.of(context).textTheme.bodySmall?.copyWith(color: f.onSurfaceVariant)),
         if (b.status == 'approved') ...[
           if (b.anfangspasswort != null) ...[
+            Text('Login: ${b.adresse}'),
             Row(children: [
               Expanded(
                 child: _zeigen
@@ -181,7 +197,76 @@ class _MailKarteState extends State<_MailKarte> {
             child: Text('Mailbox nicht mehr gebraucht? Löschen kann sie nur die Technik – bitte dort melden.', style: Theme.of(context).textTheme.bodySmall?.copyWith(color: f.onSurfaceVariant)),
           ),
         ],
+        if (b.status == 'approved')
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            title: Text('Einrichtung im Mailprogramm', style: Theme.of(context).textTheme.bodyMedium),
+            childrenPadding: const EdgeInsets.only(bottom: 8),
+            expandedCrossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Der einfache Weg: In Thunderbird, Apple Mail oder Outlook nur Name, Adresse ${b.adresse} und Passwort eingeben. '
+                  'Die Einstellungen holt sich das Programm selbst. Ganz ohne Einrichtung geht es im Webmail.'),
+              const SizedBox(height: 8),
+              const Text('Findet das Programm nichts, trägst du das von Hand ein:'),
+              AngabeZeile('Benutzername', b.adresse),
+              AngabeZeile('Posteingang', '${b.imapHost ?? '–'} · Port ${b.imapPort} · SSL/TLS'),
+              AngabeZeile('Postausgang', '${b.smtpHost ?? '–'} · Port ${b.smtpPort} · SSL/TLS'),
+              const AngabeZeile('Anmeldung', 'Passwort – für Eingang und Ausgang dasselbe'),
+              const SizedBox(height: 8),
+              const Text('Am Telefon: iPhone unter Einstellungen → Apps → Mail → Accounts → Hinzufügen → Andere, '
+                  'Android in der Mail-App unter Konto hinzufügen → Sonstige. Beide fragen dieselben vier Angaben.'),
+              const SizedBox(height: 8),
+              Text('Von unterwegs geht nur die verschlüsselte Variante (Port ${b.imapPort} und ${b.smtpPort}). '
+                  'Die unverschlüsselten Ports sind von aussen bewusst gesperrt.'),
+            ],
+          ),
         if (b.status == 'pending') TextButton.icon(onPressed: _zurueck, icon: const Icon(Icons.delete_outline), label: const Text('Antrag zurücknehmen')),
+      ]),
+    );
+  }
+}
+
+/// Der Mail-Dienst im Rosenweg: Lampen (wie die Karte «Mail-Stack» im Web), feste Server-Angaben, Webmail.
+class _MailStackKarte extends StatelessWidget {
+  const _MailStackKarte({required this.laeuft, required this.oeffnen});
+
+  /// aus GET /api/isp/status-summary (Feld mail: Spam-Filter und Postfach-Server laufen); null = nicht bekannt
+  final bool? laeuft;
+  final Future<bool> Function(Uri) oeffnen;
+
+  @override
+  Widget build(BuildContext context) {
+    final f = Theme.of(context).colorScheme;
+    Widget lampe(String text, bool? ok, {String? zusatz}) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Row(children: [
+            Icon(Icons.circle, size: 10, color: ok == null ? f.outline : ok ? Colors.green.shade700 : f.error),
+            const SizedBox(width: 8),
+            Expanded(child: Text('$text: ${zusatz ?? (ok == null ? 'nicht bekannt' : ok ? 'läuft' : 'gestört')}')),
+          ]),
+        );
+    return Abschnitt(
+      titel: 'Mail im Rosenweg',
+      symbol: Icons.mark_email_read_outlined,
+      erklaerung: 'Eingehende Mails gehen durch unseren Spam-Filter (PMG), die Postfächer liegen auf Mailcow, '
+          'ausgehende Mails laufen über SMTP2GO mit DKIM. Testwert bei mail-tester.com zuletzt 10/10.',
+      kind: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        lampe('PMG (Spam-Filter)', laeuft),
+        lampe('Mailcow (Postfächer)', laeuft),
+        lampe('SMTP2GO (Ausgang)', null, zusatz: 'fremder Anbieter, wird hier nicht überwacht'),
+        const SizedBox(height: 8),
+        const AngabeZeile('MX-Hostname', 'pmg.rosenweg4303.ch'),
+        const AngabeZeile('Submission', 'smtp.rosenweg9.ch:587'),
+        const AngabeZeile('IMAPS', 'imap.rosenweg9.ch:993'),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: FilledButton.tonalIcon(
+            onPressed: () => oeffnen(Uri.parse(webmailAdresse)),
+            icon: const Icon(Icons.open_in_new),
+            label: const Text('Webmail öffnen'),
+          ),
+        ),
       ]),
     );
   }
@@ -216,17 +301,20 @@ Future<void> _passwortAnzeigen(BuildContext context, SchirmSchutz schutz, String
 /// Mailbox beantragen. Standardantrag: sofort eingerichtet, Passwort einmal angezeigt;
 /// Funktionsadressen und mehr als drei sofort eingerichtete gehen an die Technik (Regel des Servers).
 class MailNeuSeite extends StatefulWidget {
-  const MailNeuSeite({super.key, required this.api, required this.schutz});
+  const MailNeuSeite({super.key, required this.api, required this.schutz, this.name});
   final IspApi api;
   final SchirmSchutz schutz;
+  final String? name;
 
   @override
   State<MailNeuSeite> createState() => _MailNeuSeiteState();
 }
 
 class _MailNeuSeiteState extends State<MailNeuSeite> {
-  final _lokal = TextEditingController();
-  final _name = TextEditingController();
+  late final _lokal = TextEditingController(text: mailLokalVorschlag(widget.name));
+  late final _name = TextEditingController(text: widget.name ?? '');
+  final _quota = TextEditingController(text: '1024');
+  final _notizen = TextEditingController();
   List<MailDomain>? _domains;
   int? _domain;
   Object? _fehler;
@@ -243,6 +331,8 @@ class _MailNeuSeiteState extends State<MailNeuSeite> {
   void dispose() {
     _lokal.dispose();
     _name.dispose();
+    _quota.dispose();
+    _notizen.dispose();
     super.dispose();
   }
 
@@ -271,7 +361,8 @@ class _MailNeuSeiteState extends State<MailNeuSeite> {
       _arbeitet = true;
     });
     try {
-      final b = await widget.api.mailboxBeantragen(domain: _domain!, lokal: l, name: _name.text.trim());
+      final b = await widget.api.mailboxBeantragen(
+          domain: _domain!, lokal: l, name: _name.text.trim(), quotaMb: int.tryParse(_quota.text.trim()) ?? 1024, notizen: _notizen.text.trim());
       if (!mounted) return;
       if (b.anfangspasswort != null) {
         await _passwortAnzeigen(context, widget.schutz, b.adresse, b.anfangspasswort!);
@@ -316,8 +407,22 @@ class _MailNeuSeiteState extends State<MailNeuSeite> {
                       ),
                       const SizedBox(height: 12),
                       TextField(controller: _name, decoration: const InputDecoration(labelText: 'Anzeigename (freiwillig)', border: OutlineInputBorder())),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _quota,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                        decoration: const InputDecoration(labelText: 'Quota MB', helperText: 'Vorgabe 1024. Mehr prüft zuerst die Technik.', border: OutlineInputBorder()),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: _notizen,
+                        maxLines: 2,
+                        decoration: const InputDecoration(
+                            labelText: 'Notizen (nur bei Sonderwunsch)', helperText: 'Leer lassen, dann wird sofort eingerichtet.', border: OutlineInputBorder()),
+                      ),
                       const SizedBox(height: 8),
-                      const Hinweis('Eine gewöhnliche Adresse wird sofort eingerichtet: du bekommst das Passwort einmal angezeigt. '
+                      const Hinweis('Eine gewöhnliche Adresse (1024 MB, ohne Notiz) wird sofort eingerichtet: du bekommst das Passwort einmal angezeigt. '
                           'Zuerst von der Technik geprüft werden Funktionsadressen wie info@ oder technik@ '
                           'und jede weitere Mailbox, wenn du schon drei hast. Solche Anträge stehen in der Liste als „Wartet auf die Technik“.'),
                       const SizedBox(height: 16),

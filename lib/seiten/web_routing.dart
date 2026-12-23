@@ -293,9 +293,16 @@ class _RouteKarte extends StatelessWidget {
           ].join(' · '),
           style: t.bodySmall),
       const SizedBox(height: 4),
-      SelectableText('→ ${r.backendUrl}', style: _fest.merge(t.bodySmall)),
+      // Fremde oeffentliche Routen: nur Anzeige, ohne Ziel und ohne Knoepfe (der Server lehnt ab).
+      if (r.fremd)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text('Fremd: gehört einer anderen Person. Nur zur Übersicht, welche Namen schon vergeben sind.', style: t.bodySmall?.copyWith(color: f.onSurfaceVariant)),
+        )
+      else
+        SelectableText('→ ${r.backendUrl}', style: _fest.merge(t.bodySmall)),
       if (r.grund != null) Text(r.grund!, style: t.bodySmall?.copyWith(color: f.onSurfaceVariant, fontStyle: FontStyle.italic)),
-    ], knoepfe: [
+    ], knoepfe: r.fremd ? const [] : [
       if (r.dnsPruefbar) TextButton(onPressed: prueft ? null : pruefen, child: Text(prueft ? 'Prüfe …' : 'DNS prüfen')),
       TextButton(onPressed: loeschen, style: TextButton.styleFrom(foregroundColor: f.error), child: const Text('Löschen')),
     ]);
@@ -450,6 +457,7 @@ class _WebRouteNeuSeiteState extends State<WebRouteNeuSeite> {
   final _notiz = TextEditingController();
   bool _oeffentlich = false;
   bool _anmeldung = false;
+  String _gruppe = '';
   String? _hostFehler, _zielFehler, _fehler;
   bool _arbeitet = false;
 
@@ -473,7 +481,7 @@ class _WebRouteNeuSeiteState extends State<WebRouteNeuSeite> {
     if (_hostFehler != null || _zielFehler != null) return;
     setState(() => _arbeitet = true);
     try {
-      await widget.api.webRouteAnlegen(hostname: host, backendUrl: ziel, oeffentlich: _oeffentlich, anmeldung: _anmeldung, notizen: _notiz.text);
+      await widget.api.webRouteAnlegen(hostname: host, backendUrl: ziel, oeffentlich: _oeffentlich, anmeldung: _anmeldung, notizen: _notiz.text, gruppe: _gruppe);
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
       if (mounted) {
@@ -510,6 +518,22 @@ class _WebRouteNeuSeiteState extends State<WebRouteNeuSeite> {
               errorMaxLines: 3,
               border: rahmen,
             ),
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            initialValue: _gruppe,
+            isExpanded: true,
+            decoration: const InputDecoration(
+              labelText: 'Gehört',
+              helperText: 'Ein Betriebsname gehört besser der Gruppe: Wechselt die Zuständigkeit, wandert der Eintrag mit.',
+              helperMaxLines: 3,
+              border: rahmen,
+            ),
+            items: [
+              const DropdownMenuItem(value: '', child: Text('mir persönlich')),
+              for (final g in widget.api.webGruppen) DropdownMenuItem(value: g.toLowerCase(), child: Text('der Gruppe $g')),
+            ],
+            onChanged: _arbeitet ? null : (v) => setState(() => _gruppe = v ?? ''),
           ),
           const SizedBox(height: 12),
           TextField(

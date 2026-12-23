@@ -413,14 +413,14 @@ class Attrappe implements Transport {
         } else if (k['vxlan_id'] != null || k['vxlan_innen'] != null) {
           return (status: 400, json: {'error': 'vxlan_id/vxlan_innen nur mit art=vxlan'});
         }
-        if (k['vrf_id'] != null && vx.vrfName(k['vrf_id']) == null) return (status: 400, json: {'error': 'VRF nicht gefunden'});
+        if (k['vrf_id'] != null && this.vx.vrfName(k['vrf_id']) == null) return (status: 400, json: {'error': 'VRF nicht gefunden'});
         _netze.insert(0, {
           'id': _naechstesNetz++, 'status': 'pending', 'art': 'vlan', 'vlan_id': null, 'subnet_v4': null, 'is_owner': true, 'is_mitnutzer': false,
           'wlan_password': null, 'unifi_network_id': null, 'wohnung_bezeichnung': 'RW9-3.OG', 'mitnutzer_emails': <String>[],
           for (final n in _netzFelder) if (k.containsKey(n)) n: k[n],
           'wohnung_id': 3,
           if (vx != null) ...{'art': 'vxlan', 'kind': 'vlan', 'vxlan_id': vx['id'], 'vxlan_innen': k['vxlan_innen'], 'vxlan_name': vx['name'], 'vxlan_vni': vx['vni']},
-          if (vx == null && k['vrf_id'] != null) ...{'vrf_id': k['vrf_id'], 'vrf_name': vx.vrfName(k['vrf_id'])},
+          if (vx == null && k['vrf_id'] != null) ...{'vrf_id': k['vrf_id'], 'vrf_name': this.vx.vrfName(k['vrf_id'])},
         });
         return (status: 200, json: _netze.first);
       case 'GET /api/wifi':

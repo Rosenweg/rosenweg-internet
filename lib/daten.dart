@@ -261,8 +261,12 @@ class Portfreigabe {
 
 /// Ein Geraet mit reservierter Adresse: moegliches Ziel einer Portweiterleitung.
 class PfGeraet {
-  const PfGeraet({required this.anschluss, required this.ip, this.bezeichnung, this.wohnung, this.ipv6Vorschlaege = const []});
+  const PfGeraet({required this.anschluss, required this.ip, this.bezeichnung, this.wohnung, this.ipv6Vorschlaege = const [], this.allgemein = false});
   final int anschluss;
+
+  /// Das Geraet haengt an einem allgemeinen Anschluss: Weiterleitungen dorthin gibt es
+  /// nur im Rosenweg-Netz, nie aus dem Internet (Entscheid Stefan 23.12.2026; der Server lehnt es ab).
+  final bool allgemein;
   final String ip;
   final String? bezeichnung;
   final String? wohnung;
@@ -306,6 +310,7 @@ class PortDaten {
                     bezeichnung: _text(g['bezeichnung']),
                     wohnung: _text(a['label']),
                     ipv6Vorschlaege: [for (final v in (g['ipv6_vorschlaege'] as List? ?? const [])) '$v'],
+                    allgemein: g['allgemein'] == true,
                   ),
         ],
         usernetze: [

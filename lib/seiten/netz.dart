@@ -322,7 +322,13 @@ class _PortNeuSeiteState extends State<PortNeuSeite> {
                       overflow: TextOverflow.ellipsis, style: u.grund != null ? TextStyle(color: f.onSurfaceVariant) : null),
                 ),
             ],
-            onChanged: _arbeitet ? null : (v) => setState(() => _ziel = v),
+            onChanged: _arbeitet
+                ? null
+                : (v) => setState(() {
+                      _ziel = v;
+                      // Geraet an einem allgemeinen Anschluss: nie aus dem Internet
+                      if (_geraet?.allgemein ?? false) _internet = false;
+                    }),
           ),
           if (netz != null) ...[
             const SizedBox(height: 12),
@@ -372,13 +378,19 @@ class _PortNeuSeiteState extends State<PortNeuSeite> {
           Text('Erreichbar', style: t.titleSmall),
           const SizedBox(height: 4),
           Text(_internet ? 'Aus dem Internet und aus den gewählten Häusern im Rosenweg-Netz.' : 'Nur im Rosenweg-Netz, aus den gewählten Häusern. Das ist die Vorgabe.', style: klein),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Auch aus dem Internet'),
-            subtitle: const Text('Nur einschalten, wenn es wirklich nötig ist.'),
-            value: _internet,
-            onChanged: _arbeitet ? null : _internetSchalten,
-          ),
+          if (geraet?.allgemein ?? false)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Hinweis('Dieses Gerät hängt an einem allgemeinen Anschluss. Weiterleitungen dorthin gibt es nur im Rosenweg-Netz, nicht aus dem Internet.'),
+            )
+          else
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Auch aus dem Internet'),
+              subtitle: const Text('Nur einschalten, wenn es wirklich nötig ist.'),
+              value: _internet,
+              onChanged: _arbeitet ? null : _internetSchalten,
+            ),
           if (_internet)
             Container(
               padding: const EdgeInsets.all(12),

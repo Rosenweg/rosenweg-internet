@@ -42,12 +42,24 @@ Alle Listen zeigen nur das, was zu dir gehört, auch für Technik und Präsident
     Access Point muss es einem eigenen WLAN zuordnen.
   - **Geräte-MAC:** erscheint nur noch, wenn am Anschluss eine hinterlegt ist oder noch kein
     Adressblock zugeteilt ist. Neuer Router? „MAC ändern“ und die neue MAC eintragen.
+- **Anschluss beantragen (Erschliessung):** erscheint nur, wenn es zu einem deiner Objekte noch
+  keinen Anschluss gibt. „Erschliessung beantragen“: Objekt und gewünschte Art wählen (Glasfaser,
+  LAN, nur WLAN, nur TV), bei Bedarf eine Bemerkung schreiben und den Hinweis zu den Kosten
+  bestätigen. Die Technik legt den Anschluss an oder lehnt mit Grund ab; einen offenen Antrag
+  kannst du zurückziehen. Das geht für alle, die beim Objekt als aktiver Kontakt eingetragen sind.
 - **Störung melden:** öffnet Rosenweg Reparatur mit Kategorie „Netzwerk“. Dein Anschluss und die
   letzte Messung stehen schon im Text, du ergänzt nur, was nicht geht. Läuft gerade eine Wartung,
   fragt die App vorher nach.
 - **Geschwindigkeit:** „Messen“ misst bis zum Server im Rosenweg (Ping, Download, Upload). Im WLAN
   begrenzt oft die Funkstrecke, nicht der Anschluss: zum Vergleich mit dem Kabel messen. Ins
   Internet misst die Init7-Seite („Ins Internet messen“).
+- **Gerät an einem allgemeinen Anschluss** (ganz unten): Für ein eigenes Gerät an einer
+  Netzwerkdose, die nicht zu deiner Wohnung gehört, zum Beispiel ein Access Point im Keller.
+  „Gerät anmelden“: Dose aus der Liste wählen (fehlt sie, den Ort beschreiben), Name und
+  MAC-Adresse des Geräts eintragen und eine freie Adresse aus dem Block deiner Wohnung wählen.
+  Die Technik prüft den Antrag; erst nach der Freigabe ist die Adresse reserviert. Offene
+  Anträge kannst du zurückziehen, eine Freigabe zurückgeben (die Adresse wird wieder frei).
+  Der Abschnitt erscheint nur, wenn du einen Anschluss hast.
 
 ## WLAN
 

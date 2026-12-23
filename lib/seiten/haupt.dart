@@ -73,6 +73,7 @@ class _HauptState extends State<Haupt> {
         child: Image.asset('assets/logo/rosenweg-internet-klein.png', semanticLabel: 'Logo'),
       ),
       sitzung: sitzung,
+      einstellungen: (_) => const [IspEinstellungen()],
       ziele: [
         GeruestZiel(
           titel: 'Übersicht',
@@ -109,4 +110,20 @@ class _HauptState extends State<Haupt> {
       ],
     );
   }
+}
+
+/// Eigene Einstellungen der App. Bisher nur in der Play-Fassung auf Android: ob die App eine
+/// eigene Verbindung für Meldungen aufbauen darf, wenn Google ausfällt (Entscheid Stefan
+/// 23.12.2026; einmal nach der Anmeldung gefragt, hier jederzeit änderbar). Überall sonst
+/// (APK-Fassung, iOS, Desktop) gibt es nichts zu wählen und der Abschnitt bleibt weg.
+class IspEinstellungen extends StatelessWidget {
+  const IspEinstellungen({super.key});
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<PushEinwilligung?>(
+        valueListenable: RosenwegPush.einwilligung,
+        builder: (context, e, _) => e == null
+            ? const SizedBox.shrink()
+            : const Abschnitt(titel: 'Meldungen', symbol: Icons.notifications_outlined, kind: PushEinwilligungSchalter()),
+      );
 }

@@ -39,8 +39,8 @@ Absturzberichte an Dritte (die Logdatei bleibt auf dem Gerät).
   Neues» (Wartung/Störung) – der Inhalt wird danach vom Server der Genossenschaft geholt.
 - **Eigener Meldungsweg (MQTT) der Genossenschaft:** nur wenn FCM nicht geht. Entscheid
   Stefan 23.12.2026: Die Play-Fassung fragt beim ersten Start einmal, ob dieser Weg benutzt
-  werden darf. **Noch nicht gebaut** – braucht einen Schalter in `rosenweg_basis`
-  (siehe [play-richtlinien.md](play-richtlinien.md)).
+  werden darf; ohne Ja baut die App keine eigene Verbindung auf. Später änderbar in den
+  Einstellungen unter «Meldungen» (siehe [play-richtlinien.md](play-richtlinien.md)).
 
 ## Auf dem Gerät
 

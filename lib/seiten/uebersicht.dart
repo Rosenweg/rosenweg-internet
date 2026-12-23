@@ -12,6 +12,7 @@ import '../speedtest.dart';
 import '../stoerung.dart';
 import 'allgemein.dart';
 import 'anschluss.dart';
+import 'erschliessung.dart';
 
 /// Zustand des eigenen Anschlusses, bekannte Stoerungen im Haus, "Stoerung melden"
 /// (Rosenweg Reparatur) und der Speedtest ins Haus.
@@ -99,6 +100,10 @@ class _UebersichtSeiteState extends State<UebersichtSeite> {
             AnschlussKarte(anschluss: a, api: widget.api, geaendert: _laden),
             const SizedBox(height: 8),
           ],
+          // Anschluss-Thema (kein Netzwerk-Antrag): Objekt ohne Anschluss -> Antrag auf Erschliessung.
+          // Erscheint nur, wenn der Server ein solches Objekt oder einen eigenen Antrag meldet.
+          if (anschluesse.isEmpty) const SizedBox(height: 8),
+          ErschliessungTeil(api: widget.api),
           Abschnitt(
             titel: 'Störung melden',
             symbol: Icons.report_problem_outlined,

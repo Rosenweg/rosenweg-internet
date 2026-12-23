@@ -810,4 +810,50 @@ void main() {
     await zeigen(t, const Size(412, 3200), ohneWohnung: true);
     expect(find.text('Gerät an einem allgemeinen Anschluss'), findsNothing);
   });
+
+  testWidgets('Erschliessung: ohne Anschluss beantragen (Art + Haekchen Pflicht), zurueckziehen', (t) async {
+    final a = await zeigen(t, const Size(412, 3200), ohneWohnung: true);
+    expect(find.textContaining('kein Anschluss erfasst'), findsOneWidget);
+    expect(find.text('Anschluss beantragen (Erschliessung)'), findsOneWidget);
+    await t.tap(find.text('Erschliessung beantragen'));
+    await t.pumpAndSettle();
+    expect(find.text('RW11-2.OG'), findsOneWidget);
+    // der Kostenhinweis ist der Wortlaut des Servers
+    expect(find.text('Die Erschliessung neuer Standorte (Verkabelung, Access Points) wird nach Aufwand verrechnet.'), findsOneWidget);
+    // leer absenden: nichts geht raus
+    await t.tap(find.widgetWithText(FilledButton, 'Beantragen'));
+    await t.pumpAndSettle();
+    expect(find.text('Gewünschte Art des Anschlusses wählen'), findsOneWidget);
+    expect(find.text('Bitte den Hinweis zu den Kosten bestätigen'), findsOneWidget);
+    expect(a.anfragen.where((x) => x.methode == 'POST' && x.pfad == '/api/isp/erschliessung/me'), isEmpty);
+
+    await t.tap(find.byType(DropdownButtonFormField<String>));
+    await t.pumpAndSettle();
+    await t.tap(find.text('LAN (Netzwerkkabel)').last);
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'Dose im Wohnzimmer');
+    await t.tap(find.byType(Checkbox));
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(FilledButton, 'Beantragen'));
+    await t.pumpAndSettle();
+    final gesendet = a.anfragen.singleWhere((x) => x.methode == 'POST' && x.pfad == '/api/isp/erschliessung/me').koerper as Map;
+    expect(gesendet, {'wohnung_id': 80, 'art': 'lan', 'bemerkung': 'Dose im Wohnzimmer', 'kosten_gelesen': true});
+    expect(find.text('Beantragt – wartet auf die Technik'), findsOneWidget);
+    expect(find.text('Gewünscht: LAN (Netzwerkkabel)'), findsOneWidget);
+    // solange der Antrag laeuft, gibt es kein waehlbares Objekt
+    expect(find.text('Erschliessung beantragen'), findsNothing);
+
+    await t.tap(find.text('Zurückziehen'));
+    await t.pumpAndSettle();
+    expect(find.text('Antrag zurückziehen?'), findsOneWidget);
+    await t.tap(find.text('Zurückziehen').last);
+    await t.pumpAndSettle();
+    expect(a.erschl.antraege, isEmpty);
+    expect(find.text('Erschliessung beantragen'), findsOneWidget);
+  });
+
+  testWidgets('Erschliessung: mit Anschluss (kein Objekt ohne Anschluss) kein Abschnitt', (t) async {
+    await zeigen(t, const Size(412, 3200));
+    expect(find.text('Anschluss beantragen (Erschliessung)'), findsNothing);
+  });
 }

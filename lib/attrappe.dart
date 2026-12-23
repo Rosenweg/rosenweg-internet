@@ -4,6 +4,7 @@ import 'package:http/testing.dart';
 import 'package:rosenweg_basis/rosenweg_basis.dart';
 
 import 'attrappe_allgemein.dart';
+import 'attrappe_erschliessung.dart';
 import 'attrappe_vxlan.dart';
 import 'attrappe_web.dart';
 import 'dienste.dart';
@@ -56,6 +57,9 @@ class Attrappe implements Transport {
   final _web = WebAttrappe();
   /// Geraete an allgemeinen Anschluessen (attrappe_allgemein.dart); Tests stellen daran.
   final allg = AllgAttrappe();
+
+  /// Antraege auf Erschliessung (attrappe_erschliessung.dart); ein Objekt ohne Anschluss gibt es nur mit [ohneWohnung].
+  final erschl = ErschlAttrappe();
   final _vx = VxAttrappe();
 
   var _naechsterV6 = 52;
@@ -275,6 +279,8 @@ class Attrappe implements Transport {
     final k = koerper is Map ? koerper : const {};
     final fach = ohneWohnung ? null : (_web.anfrage(methode, pfad, k) ?? allg.anfrage(methode, pfad, k) ?? _vx.fremdEntscheid(methode, pfad, k) ?? _vx.anfrage(methode, pfad, k, netze: _netze));
     if (fach != null) return fach;
+    final e = erschl.anfrage(methode, pfad, k, ohneAnschluss: ohneWohnung);
+    if (e != null) return e;
     switch ('$methode $pfad') {
       case 'GET /api/auth/me':
         return (status: 200, json: {'user': _ich});

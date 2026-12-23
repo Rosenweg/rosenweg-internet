@@ -42,6 +42,11 @@ Alle Listen zeigen nur das, was zu dir gehört, auch für Technik und Präsident
     Access Point muss es einem eigenen WLAN zuordnen.
   - **Geräte-MAC:** erscheint nur noch, wenn am Anschluss eine hinterlegt ist oder noch kein
     Adressblock zugeteilt ist. Neuer Router? „MAC ändern“ und die neue MAC eintragen.
+- **Anschluss beantragen (Erschliessung):** erscheint nur, wenn es zu einem deiner Objekte noch
+  keinen Anschluss gibt. „Erschliessung beantragen“: Objekt und gewünschte Art wählen (Glasfaser,
+  LAN, nur WLAN, nur TV), bei Bedarf eine Bemerkung schreiben und den Hinweis zu den Kosten
+  bestätigen. Die Technik legt den Anschluss an oder lehnt mit Grund ab; einen offenen Antrag
+  kannst du zurückziehen. Das geht für alle, die beim Objekt als aktiver Kontakt eingetragen sind.
 - **Störung melden:** öffnet Rosenweg Reparatur mit Kategorie „Netzwerk“. Dein Anschluss und die
   letzte Messung stehen schon im Text, du ergänzt nur, was nicht geht. Läuft gerade eine Wartung,
   fragt die App vorher nach.

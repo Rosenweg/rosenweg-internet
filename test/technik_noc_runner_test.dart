@@ -223,7 +223,8 @@ void main() {
     expect(inKey('noc-lauf-0', 'EIGEN'), findsOneWidget);
     expect(inKey('noc-lauf-0', 'GITHUB'), findsOneWidget);
     expect(inKey('noc-wartet-0', 'phone · release'), findsOneWidget);
-    expect(inKey('noc-wartet-0', '60 s'), findsOneWidget);
+    // die Wartezeit zählt mit der Uhr weiter: 60 s plus die Zeit seit dem Bericht
+    expect(find.descendant(of: find.byKey(const ValueKey('noc-wartet-0')), matching: find.textContaining(RegExp(r'^[67]\d s$'))), findsOneWidget);
     expect(inKey('noc-wartet-0', 'main · Push'), findsOneWidget);
     expect(inKey('noc-wartet-0', 'in Warteschlange'), findsOneWidget);
     expect(inKey('noc-wartet-0', 'keine Jobs'), findsOneWidget);

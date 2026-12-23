@@ -18,6 +18,7 @@ import 'technik_appstand.dart';
 import 'technik_mail.dart';
 import 'technik_berichte.dart';
 import 'technik_meldungen.dart';
+import 'technik_netz.dart';
 import 'technik_netze.dart';
 import 'technik_ports.dart';
 import 'technik_router.dart';
@@ -174,6 +175,19 @@ class _TechnikSeiteState extends State<TechnikSeite> {
         ReiterSeite(
           reiter: const ReiterEintrag(id: 'wlanalle', titel: 'WLAN-Passwörter', symbol: Icons.wifi_password_outlined),
           seite: (_) => TkWlanAlleSeite(api: widget.api, dienste: widget.dienste),
+        ),
+        // verbindungen.html, dmarc.html, netzwerk.html: der Server verlangt Admin-Rechte und zeigt sonst 403
+        ReiterSeite(
+          reiter: const ReiterEintrag(id: 'verbindungen', titel: 'Verbindungsnachweis', symbol: Icons.receipt_long_outlined),
+          seite: (_) => TkVerbindungenSeite(api: widget.api, dienste: widget.dienste),
+        ),
+        ReiterSeite(
+          reiter: const ReiterEintrag(id: 'dmarc', titel: 'DMARC', symbol: Icons.verified_user_outlined),
+          seite: (_) => TkDmarcSeite(api: widget.api),
+        ),
+        ReiterSeite(
+          reiter: const ReiterEintrag(id: 'netzwerk', titel: 'Netzwerk', symbol: Icons.hub_outlined),
+          seite: (_) => TkNetzwerkSeite(api: widget.api, dienste: widget.dienste),
         ),
       ]);
 }

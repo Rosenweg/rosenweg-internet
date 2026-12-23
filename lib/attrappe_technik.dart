@@ -1387,6 +1387,119 @@ class TechnikAttrappe {
   /// Zahl der Abrufe aller WLAN-Passwoerter (der Server haelt jeden im Protokoll fest).
   int wlanAlleAbrufe = 0;
 
+  /// Tests: die Person hat keine Admin-Rechte – Verbindungsnachweis, DMARC und Netzwerk geben 403.
+  bool netzOhneAdmin = false;
+
+  /// Verbindungsprotokoll (GET /api/connections), neueste zuerst.
+  final verbindungen = <Map<String, dynamic>>[
+    {'timestamp': '2026-12-23T08:15:30Z', 'event_type': 'connect', 'mac': 'aa:bb:cc:00:00:01', 'ip': '10.9.1.23', 'hostname': 'laptop-muster', 'network_name': 'RW9-Clients', 'vlan': 99, 'ap_name': 'AP-RW9-EG', 'is_wired': false},
+    {'timestamp': '2026-12-22T19:02:11Z', 'event_type': 'disconnect', 'mac': 'aa:bb:cc:00:00:01', 'ip': '10.9.1.23', 'hostname': 'laptop-muster', 'network_name': 'RW9-Clients', 'vlan': 99, 'ap_name': 'AP-RW9-EG', 'is_wired': false},
+    {'timestamp': '2026-12-22T07:40:00Z', 'event_type': 'dhcp', 'mac': 'aa:bb:cc:00:00:02', 'ip': '10.13.1.40', 'hostname': null, 'network_name': 'RW13-Clients', 'vlan': 139, 'ap_name': null, 'is_wired': true},
+    {'timestamp': '2026-12-20T12:00:00Z', 'event_type': 'snapshot', 'mac': 'aa:bb:cc:00:00:03', 'ip': null, 'hostname': '=SUMME(A1)', 'network_name': 'muster-privat', 'vlan': 1203, 'ap_name': null, 'is_wired': false},
+  ];
+
+  /// DMARC-Berichte (GET /api/dmarc/reports).
+  final dmarc = <Map<String, dynamic>>[
+    {
+      'org': 'google.com',
+      'reportId': '1001',
+      'dateRange': {'begin': '2026-12-21T00:00:00.000Z', 'end': '2026-12-21T23:59:59.000Z'},
+      'domain': 'rosenweg4303.ch',
+      'policy': {'p': 'quarantine', 'dkim': 's', 'spf': 's'},
+      'records': [
+        {
+          'sourceIp': '203.0.113.10',
+          'count': 12,
+          'disposition': 'none',
+          'dkim': 'pass',
+          'spf': 'pass',
+          'headerFrom': 'rosenweg4303.ch',
+          'authDkim': [
+            {'domain': 'rosenweg4303.ch', 'result': 'pass', 'selector': 's1'}
+          ],
+          'authSpf': [
+            {'domain': 'rosenweg4303.ch', 'result': 'pass'}
+          ],
+        },
+      ],
+    },
+    {
+      'org': 'Beispiel Mail AG',
+      'reportId': '1002',
+      'dateRange': {'begin': '2026-12-20T00:00:00.000Z', 'end': '2026-12-20T23:59:59.000Z'},
+      'domain': 'rosenweg4303.ch',
+      'policy': {'p': 'quarantine', 'dkim': 's', 'spf': 's'},
+      'records': [
+        {
+          'sourceIp': '198.51.100.7',
+          'count': 3,
+          'disposition': 'quarantine',
+          'dkim': 'fail',
+          'spf': 'fail',
+          'headerFrom': 'rosenweg4303.ch',
+          'authDkim': <Object>[],
+          'authSpf': [
+            {'domain': 'fremd.example', 'result': 'fail'}
+          ],
+        },
+      ],
+    },
+  ];
+
+  /// Verbindungsnachweis, DMARC, Netzwerk: adminOnly auf dem Server (403 «Admin-Rechte erforderlich»).
+  ApiAntwort? _netzTechnik(String methode, Uri uri, {required bool darf}) {
+    final p = uri.path;
+    if (methode != 'GET' || (p != '/api/connections' && p != '/api/connections/stats' && p != '/api/dmarc/reports')) return null;
+    if (!darf || netzOhneAdmin) return _nein(403, 'Admin-Rechte erforderlich');
+    if (p == '/api/dmarc/reports') {
+      var gut = 0, schlecht = 0;
+      for (final r in dmarc) {
+        for (final z in (r['records'] as List).cast<Map<String, dynamic>>()) {
+          final n = z['count'] as int;
+          if (z['dkim'] == 'pass' || z['spf'] == 'pass') {
+            gut += n;
+          } else {
+            schlecht += n;
+          }
+        }
+      }
+      return (status: 200, json: {
+        'summary': {'totalMessages': gut + schlecht, 'totalPass': gut, 'totalFail': schlecht, 'reportCount': dmarc.length},
+        'reports': dmarc,
+      });
+    }
+    if (p == '/api/connections/stats') {
+      final netze = <String, Set<String>>{};
+      final events = <String, int>{};
+      for (final v in verbindungen) {
+        final n = '${v['network_name']}';
+        netze.putIfAbsent(n, () => {}).add('${v['mac']}');
+        events[n] = (events[n] ?? 0) + 1;
+      }
+      // Wie der Server (PostgreSQL COUNT): Zahlen als Text
+      return (status: 200, json: {
+        'total': verbindungen.length,
+        'activeClients': verbindungen.map((v) => v['mac']).toSet().length,
+        'last24h': [
+          for (final n in netze.keys) {'network_name': n, 'clients': '${netze[n]!.length}', 'events': '${events[n]}'}
+        ],
+      });
+    }
+    final q = uri.queryParameters;
+    final von = DateTime.tryParse('${q['from'] ?? ''}Z');
+    final bis = DateTime.tryParse('${q['to'] ?? ''}Z');
+    final mac = (q['mac'] ?? '').toLowerCase();
+    final l = [
+      for (final v in verbindungen)
+        if ((von == null || !DateTime.parse('${v['timestamp']}').isBefore(von)) &&
+            (bis == null || !DateTime.parse('${v['timestamp']}').isAfter(bis)) &&
+            (mac.isEmpty || '${v['mac']}'.contains(mac)) &&
+            (q['network'] == null || v['network_name'] == q['network']))
+          v
+    ];
+    return (status: 200, json: {'total': l.length, 'entries': l});
+  }
+
   /// Access Points: nur Gruppe Technik. Alle WLAN-Passwoerter: Technik oder Praesident ([darf]).
   ApiAntwort? _apTechnik(String methode, Uri uri, Map<dynamic, dynamic> k, {required bool darf, required bool nurTechnik}) {
     final p = uri.path;
@@ -1690,6 +1803,8 @@ class TechnikAttrappe {
     if (stand != null) return stand;
     final ap = _apTechnik(methode, uri, k, darf: darf, nurTechnik: nurTechnik ?? darf);
     if (ap != null) return ap;
+    final netz = _netzTechnik(methode, uri, darf: darf);
+    if (netz != null) return netz;
     final bericht = _berichteTechnik(methode, uri, k, nurTechnik: nurTechnik ?? darf);
     if (bericht != null) return bericht;
     // Routing: Bewohner bekommen auf denselben Pfaden ihre eigenen Eintraege (Bewohner-Attrappe)

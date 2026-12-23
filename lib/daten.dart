@@ -131,8 +131,10 @@ class WlanKarte {
             'Für Besuch bitte das Gast-WLAN nehmen.',
         WlanArt.kooperation => 'Netz der Kooperation (Parkplatz). Für Besuch bitte das Gast-WLAN nehmen.',
         WlanArt.eigenesNetz => antragsteller == false
-            ? 'Mitgenutztes Netz von ${mitnutzerVon ?? 'einer anderen Person'}.'
-            : 'Dein eigenes Netz. Das Passwort teilst du nur mit deinen Mitnutzern.',
+            ? 'Ein eigenes Netz ist vom Hausnetz getrennt und nur für die Geräte seiner Nutzer da. '
+                'Dieses gehört ${mitnutzerVon ?? 'einer anderen Person'}, du nutzt es mit.'
+            : 'Ein eigenes Netz ist vom Hausnetz getrennt und nur für deine Geräte da. Du hast es mit einem '
+                'Netzwerk-Antrag bekommen. Das Passwort teilst du nur mit deinen Mitnutzern.',
       };
 }
 
@@ -203,7 +205,7 @@ class VpnKonto {
   }
 }
 
-/// Wohin ein neues VPN-Profil fuehrt (GET /api/isp/vpn-accounts/options).
+/// Wohin ein neues VPN-Konto fuehrt (GET /api/isp/vpn-accounts/options).
 class VpnOption {
   const VpnOption({required this.vlan, required this.name});
   final int vlan;
@@ -308,8 +310,8 @@ class Mailbox {
   String get statusText => switch (status) {
         'approved' => 'Aktiv',
         'pending' => 'Wartet auf die Technik',
-        'rejected' => 'Abgelehnt',
-        'provisioning' => 'Wird eingerichtet',
+        'rejected' => 'Von der Technik abgelehnt',
+        'provisioning' => 'Wird gerade eingerichtet',
         _ => status,
       };
 }
@@ -327,8 +329,8 @@ String wlanQrText(String ssid, String? passwort) {
 }
 
 /// Der Aufruf der API. Alle Listen nur "meine" (auch fuer Technik und Praesident).
-class InternetApi {
-  InternetApi(this.api);
+class IspApi {
+  IspApi(this.api);
   final RosenwegApi api;
 
   Future<List<Anschluss>> anschluesse() async {
@@ -377,7 +379,7 @@ class InternetApi {
     return [for (final o in (j['options'] as List? ?? const [])) if (o is Map<String, dynamic>) VpnOption.aus(o)];
   }
 
-  /// Legt das Profil an: nur der oeffentliche Schluessel geht an die API.
+  /// Legt das Konto an: nur der oeffentliche Schluessel geht an die API.
   /// Gibt die Vorlage der Konfiguration (mit Platzhalter) und die Nummer zurueck.
   Future<({int id, String vorlage})> vpnAnlegen({
     required String bezeichnung,
@@ -393,7 +395,7 @@ class InternetApi {
     if (j is Map<String, dynamic> && j['config_vorlage'] is String && _zahl(j['id']) != null) {
       return (id: _zahl(j['id'])!, vorlage: j['config_vorlage'] as String);
     }
-    throw ApiFehler(200, 'Der Server hat keine Vorlage geschickt. Das Profil wurde evtl. trotzdem angelegt – bitte in der Liste nachsehen.', j);
+    throw ApiFehler(200, 'Der Server hat keine Vorlage geschickt. Das VPN-Konto wurde evtl. trotzdem angelegt – bitte in der Liste nachsehen.', j);
   }
 
   Future<void> vpnUmbenennen(int id, String bezeichnung) => api.put('/api/isp/vpn-accounts/$id', {'bezeichnung': bezeichnung});
@@ -439,6 +441,6 @@ class InternetApi {
 /// Benutzername fuer wg-control: nur Buchstaben, Ziffern, Leerzeichen und . _ @ - (hoechstens 80).
 String vpnNameFuerApi(String s) {
   final t = s.replaceAll(RegExp(r'[^\w .@-]'), '-').trim();
-  final n = t.isEmpty ? 'Profil' : t;
+  final n = t.isEmpty ? 'Konto' : t;
   return n.length > 80 ? n.substring(0, 80) : n;
 }

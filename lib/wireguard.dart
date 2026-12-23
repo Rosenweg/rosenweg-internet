@@ -8,7 +8,7 @@ import 'dart:typed_data';
 /// bleibt im Schluesselbund dieses Geraets und steht nie in Logs.
 ///
 /// X25519 nach RFC 7748 (Montgomery-Leiter mit BigInt). Das reicht fuer einen
-/// einzelnen Schluessel je Profil; geprueft gegen die Vektoren des RFC
+/// einzelnen Schluessel je VPN-Konto; geprueft gegen die Vektoren des RFC
 /// (test/wireguard_test.dart).
 class WgSchluessel {
   const WgSchluessel({required this.privat, required this.oeffentlich});

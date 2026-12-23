@@ -28,7 +28,7 @@ class Haupt extends StatefulWidget {
 
 class _HauptState extends State<Haupt> {
   late final Dienste _dienste = widget.dienste ?? Dienste();
-  late final InternetApi _api = InternetApi(widget.sitzung.api);
+  late final IspApi _api = IspApi(widget.sitzung.api);
 
   void Function()? _abmeldenAbmelden;
 

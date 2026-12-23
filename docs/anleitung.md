@@ -28,7 +28,7 @@ Alle Listen zeigen nur das, was zu dir gehört, auch für Technik und Präsident
   „Läuft jetzt: …“) – auf Android sofort (Google FCM, sonst eigene Verbindung zum Rosenweg;
   spätestens nach 15 Minuten), auch bei geschlossener App. Ist sie vorbei, verschwindet sie.
   Automatisch erkannte Geräte-Ausfälle stehen nur in der Liste.
-- **Mein Anschluss:** Zustand, Geschwindigkeit, Anschlusspunkt und die Geräte-MAC. Neuer Router?
+- **Mein Anschluss:** die Netzwerkdose deiner Wohnung. Zustand, Geschwindigkeit, Anschlusspunkt und die Geräte-MAC. Neuer Router?
   „MAC ändern“ und die neue MAC eintragen (steht auf dem Router).
 - **Störung melden:** öffnet Rosenweg Reparatur mit Kategorie „Netzwerk“. Dein Anschluss und die
   letzte Messung stehen schon im Text, du ergänzt nur, was nicht geht. Läuft gerade eine Wartung,
@@ -44,26 +44,31 @@ Alle Listen zeigen nur das, was zu dir gehört, auch für Technik und Präsident
   die App bietet ihn nicht zum Teilen an. Auf dem Handy sind Bildschirmfotos währenddessen gesperrt.
 - **Gast-WLAN:** Für Besuch. Offen, ohne Passwort. Den QR-Code kannst du zeigen oder mit
   „QR-Code teilen“ als Bild schicken.
-- Ein eigenes Netz (beantragt oder mitgenutzt) erscheint als weitere Karte.
+- **Eigenes Netz:** ein Netz, das vom Hausnetz getrennt und nur für deine Geräte da ist. Du bekommst es
+  mit einem Netzwerk-Antrag (vorerst auf isp.rosenweg4303.ch, „Mein Zugang“). Dein eigenes oder ein
+  mitgenutztes Netz erscheint hier als weitere Karte.
 
 ## VPN
 
-Mit dem VPN bist du unterwegs im Netz deines Hauses. Du brauchst die WireGuard-App.
+Mit dem VPN bist du unterwegs im Netz deines Hauses. Du brauchst die WireGuard-App. Ein VPN-Konto
+gilt für ein Gerät: lege für jedes Gerät ein eigenes an.
 
-1. „Neues VPN-Profil“, Namen des Geräts eintragen, „Profil anlegen“.
+1. „Neues VPN-Konto“, Namen des Geräts eintragen, „VPN-Konto anlegen“.
 2. Die App erzeugt den Schlüssel auf diesem Gerät. Rosenweg bekommt nur den öffentlichen Teil.
 3. Handy oder Tablet: in der WireGuard-App „+“, „QR-Code scannen“. Computer: „Als Datei sichern“
    und in der WireGuard-App importieren (Linux: `nmcli connection import type wireguard file <Datei>`).
 
-Der QR-Code und die Datei enthalten deinen privaten Schlüssel; gib sie nicht weiter. Profile, die
+Der QR-Code und die Datei enthalten deinen privaten Schlüssel; gib sie nicht weiter. VPN-Konten, die
 auf einem anderen Gerät angelegt wurden, kannst du hier umbenennen und löschen, aber nicht
-anzeigen. Wer auszieht, dessen Profile werden gesperrt.
+anzeigen. Wer auszieht, dessen VPN-Konten werden gesperrt.
 
 ## Mail
 
-Deine Mailboxen bei Rosenweg. „Neue Mailbox“ richtet sie sofort ein und zeigt das Passwort
-**einmal**. Speichere es in deinem Passwortmanager und lösche das Anfangspasswort dann beim Server.
-Adressen wie info@ oder technik@ prüft die Technik zuerst. „Webmail“ öffnet das Postfach im Browser.
+Deine Mailboxen bei Rosenweg. „Mailbox beantragen“ richtet eine gewöhnliche Adresse sofort ein und
+zeigt das Passwort **einmal**. Speichere es in deinem Passwortmanager und lösche das Anfangspasswort
+dann beim Server. Funktionsadressen wie info@ oder technik@ und jede weitere Mailbox, wenn du schon
+drei hast, prüft zuerst die Technik: sie stehen in der Liste als „Wartet auf die Technik“.
+„Webmail“ öffnet das Postfach im Browser.
 
 ## Geteilte Telefone
 

@@ -12,7 +12,7 @@ const webmailAdresse = 'https://webmail.rosenweg9.ch';
 /// Anfangspasswort einmal zeigen, Passwort neu setzen. Entscheid Stefan 28.11.2026.
 class MailSeite extends StatefulWidget {
   const MailSeite({super.key, required this.api, required this.dienste});
-  final InternetApi api;
+  final IspApi api;
   final Dienste dienste;
 
   @override
@@ -55,7 +55,7 @@ class _MailSeiteState extends State<MailSeite> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
           children: [
-            if (boxen.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('Du hast noch keine Mailbox bei Rosenweg.'))),
+            if (boxen.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('Du hast noch keine Mailbox bei Rosenweg. Unten kannst du eine beantragen.'))),
             for (final b in boxen) ...[
               _MailKarte(box: b, api: widget.api, dienste: widget.dienste, geaendert: _laden),
               const SizedBox(height: 8),
@@ -63,7 +63,7 @@ class _MailSeiteState extends State<MailSeite> {
           ],
         ),
       ),
-      floatingActionButton: FloatingActionButton.extended(onPressed: _neu, icon: const Icon(Icons.add), label: const Text('Neue Mailbox')),
+      floatingActionButton: FloatingActionButton.extended(onPressed: _neu, icon: const Icon(Icons.add), label: const Text('Mailbox beantragen')),
     );
   }
 }
@@ -71,7 +71,7 @@ class _MailSeiteState extends State<MailSeite> {
 class _MailKarte extends StatefulWidget {
   const _MailKarte({required this.box, required this.api, required this.dienste, required this.geaendert});
   final Mailbox box;
-  final InternetApi api;
+  final IspApi api;
   final Dienste dienste;
   final Future<void> Function() geaendert;
 
@@ -166,10 +166,11 @@ Future<void> _passwortAnzeigen(BuildContext context, SchirmSchutz schutz, String
       ),
     );
 
-/// Neue Mailbox beantragen. Standardantrag: sofort eingerichtet, Passwort einmal angezeigt.
+/// Mailbox beantragen. Standardantrag: sofort eingerichtet, Passwort einmal angezeigt;
+/// Funktionsadressen und mehr als drei sofort eingerichtete gehen an die Technik (Regel des Servers).
 class MailNeuSeite extends StatefulWidget {
   const MailNeuSeite({super.key, required this.api, required this.schutz});
-  final InternetApi api;
+  final IspApi api;
   final SchirmSchutz schutz;
 
   @override
@@ -228,7 +229,8 @@ class _MailNeuSeiteState extends State<MailNeuSeite> {
       if (b.anfangspasswort != null) {
         await _passwortAnzeigen(context, widget.schutz, b.adresse, b.anfangspasswort!);
       } else if (mounted) {
-        zeigeMeldung(context, 'Dein Antrag ist angekommen. Die Technik prüft ihn.');
+        final domain = _domains?.where((x) => x.id == _domain).firstOrNull?.domain;
+        zeigeMeldung(context, 'Die Adresse ${domain == null ? l : '$l@$domain'} prüft zuerst die Technik. Die Mailbox steht in der Liste als „Wartet auf die Technik“, bis sie entschieden hat.');
       }
       if (mounted) Navigator.of(context).pop(true);
     } catch (e) {
@@ -243,7 +245,7 @@ class _MailNeuSeiteState extends State<MailNeuSeite> {
   Widget build(BuildContext context) {
     final d = _domains;
     return Scaffold(
-      appBar: AppBar(title: const Text('Neue Mailbox')),
+      appBar: AppBar(title: const Text('Mailbox beantragen')),
       body: _fehler != null
           ? FehlerAnzeige(text: fehlerText(_fehler!), nochmals: _laden)
           : d == null
@@ -268,10 +270,11 @@ class _MailNeuSeiteState extends State<MailNeuSeite> {
                       const SizedBox(height: 12),
                       TextField(controller: _name, decoration: const InputDecoration(labelText: 'Anzeigename (freiwillig)', border: OutlineInputBorder())),
                       const SizedBox(height: 8),
-                      const Hinweis('Die Mailbox wird sofort eingerichtet, du bekommst das Passwort einmal angezeigt. '
-                          'Adressen wie info@ oder technik@ prüft die Technik zuerst.'),
+                      const Hinweis('Eine gewöhnliche Adresse wird sofort eingerichtet: du bekommst das Passwort einmal angezeigt. '
+                          'Zuerst von der Technik geprüft werden Funktionsadressen wie info@ oder technik@ '
+                          'und jede weitere Mailbox, wenn du schon drei hast. Solche Anträge stehen in der Liste als „Wartet auf die Technik“.'),
                       const SizedBox(height: 16),
-                      FilledButton(onPressed: _arbeitet ? null : _senden, child: const Text('Mailbox beantragen')),
+                      FilledButton(onPressed: _arbeitet ? null : _senden, child: const Text('Beantragen')),
                     ],
                   ]),
                 ),

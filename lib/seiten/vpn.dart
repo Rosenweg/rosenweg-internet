@@ -10,12 +10,12 @@ import '../dienste.dart';
 import '../qr_bild.dart';
 import '../wireguard.dart';
 
-/// VPN: die WireGuard-Profile der Person. Der Schluessel entsteht auf diesem Geraet, an die
+/// VPN: die VPN-Konten (WireGuard) der Person. Der Schluessel entsteht auf diesem Geraet, an die
 /// API geht nur der oeffentliche (Entscheid Stefan 28.11.2026). Die App zeigt QR und Datei
 /// zum Import in die WireGuard-App; den Tunnel schaltet die WireGuard-App.
 class VpnSeite extends StatefulWidget {
   const VpnSeite({super.key, required this.api, required this.dienste});
-  final InternetApi api;
+  final IspApi api;
   final Dienste dienste;
 
   @override
@@ -60,7 +60,7 @@ class _VpnSeiteState extends State<VpnSeite> {
 
   Future<void> _oeffnen(VpnKonto? k) async {
     if (k == null) return;
-    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => VpnProfilSeite(konto: k, api: widget.api, dienste: widget.dienste)));
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => VpnKontoSeite(konto: k, api: widget.api, dienste: widget.dienste)));
     await _laden();
   }
 
@@ -77,10 +77,10 @@ class _VpnSeiteState extends State<VpnSeite> {
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
           children: [
             const Hinweis('Mit dem VPN bist du unterwegs im Netz deines Hauses, als wärst du zuhause. '
-                'Du brauchst dafür die WireGuard-App.'),
+                'Du brauchst dafür die WireGuard-App. Ein VPN-Konto gilt für ein Gerät: lege für jedes Gerät ein eigenes an.'),
             const SizedBox(height: 8),
             if (konten.isEmpty)
-              const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('Noch kein VPN-Profil. Unten kannst du eines anlegen.'))),
+              const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('Noch kein VPN-Konto. Unten kannst du eines anlegen.'))),
             for (final k in konten)
               Card(
                 child: ListTile(
@@ -99,7 +99,7 @@ class _VpnSeiteState extends State<VpnSeite> {
           ],
         ),
       ),
-      floatingActionButton: FloatingActionButton.extended(onPressed: _neu, icon: const Icon(Icons.add), label: const Text('Neues VPN-Profil')),
+      floatingActionButton: FloatingActionButton.extended(onPressed: _neu, icon: const Icon(Icons.add), label: const Text('Neues VPN-Konto')),
     );
   }
 }
@@ -112,10 +112,10 @@ String _vor(DateTime t) {
   return 'vor ${d.inDays} Tagen';
 }
 
-/// Neues Profil: Name, wohin, Schluessel auf dem Geraet erzeugen, an die API nur den oeffentlichen.
+/// Neues Konto: Name, wohin, Schluessel auf dem Geraet erzeugen, an die API nur den oeffentlichen.
 class VpnNeuSeite extends StatefulWidget {
   const VpnNeuSeite({super.key, required this.api, required this.dienste, this.erzeugen});
-  final InternetApi api;
+  final IspApi api;
   final Dienste dienste;
 
   /// Fuer Tests: fester Schluessel statt Zufall.
@@ -171,7 +171,7 @@ class _VpnNeuSeiteState extends State<VpnNeuSeite> {
         await widget.dienste.vpn.merken(r.id, konfig);
       } catch (e) {
         Protokoll.schreiben('VPN merken', e);
-        if (mounted) zeigeMeldung(context, 'Das Profil ist angelegt, aber der Schlüssel liess sich auf diesem Gerät nicht speichern. Bitte jetzt gleich importieren.', fehler: true);
+        if (mounted) zeigeMeldung(context, 'Das VPN-Konto ist angelegt, aber der Schlüssel liess sich auf diesem Gerät nicht speichern. Bitte jetzt gleich importieren.', fehler: true);
       }
       if (mounted) Navigator.of(context).pop(r.id);
     } catch (e) {
@@ -186,7 +186,7 @@ class _VpnNeuSeiteState extends State<VpnNeuSeite> {
   Widget build(BuildContext context) {
     final o = _optionen;
     return Scaffold(
-      appBar: AppBar(title: const Text('Neues VPN-Profil')),
+      appBar: AppBar(title: const Text('Neues VPN-Konto')),
       body: _fehler != null
           ? FehlerAnzeige(text: fehlerText(_fehler!), nochmals: _laden)
           : o == null
@@ -194,7 +194,7 @@ class _VpnNeuSeiteState extends State<VpnNeuSeite> {
               : RosenwegInhalt(
                   child: ListView(padding: const EdgeInsets.all(16), children: [
                     if (o.isEmpty)
-                      const Hinweis('VPN ins Hausnetz gibt es für Bewohner mit einer Wohnung im Rosenweg, ab dem Einzug.')
+                      const Hinweis('Ein VPN-Konto ins Hausnetz gibt es für Bewohner mit einer Wohnung im Rosenweg, ab dem Einzug.')
                     else ...[
                       TextField(
                         controller: _name,
@@ -218,7 +218,7 @@ class _VpnNeuSeiteState extends State<VpnNeuSeite> {
                       FilledButton.icon(
                         onPressed: _arbeitet ? null : _anlegen,
                         icon: _arbeitet ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.vpn_key),
-                        label: const Text('Profil anlegen'),
+                        label: const Text('VPN-Konto anlegen'),
                       ),
                     ],
                   ]),
@@ -227,18 +227,18 @@ class _VpnNeuSeiteState extends State<VpnNeuSeite> {
   }
 }
 
-/// Ein Profil: QR und Datei zum Import in die WireGuard-App, umbenennen, loeschen.
-class VpnProfilSeite extends StatefulWidget {
-  const VpnProfilSeite({super.key, required this.konto, required this.api, required this.dienste});
+/// Ein Konto: QR und Datei zum Import in die WireGuard-App, umbenennen, loeschen.
+class VpnKontoSeite extends StatefulWidget {
+  const VpnKontoSeite({super.key, required this.konto, required this.api, required this.dienste});
   final VpnKonto konto;
-  final InternetApi api;
+  final IspApi api;
   final Dienste dienste;
 
   @override
-  State<VpnProfilSeite> createState() => _VpnProfilSeiteState();
+  State<VpnKontoSeite> createState() => _VpnKontoSeiteState();
 }
 
-class _VpnProfilSeiteState extends State<VpnProfilSeite> {
+class _VpnKontoSeiteState extends State<VpnKontoSeite> {
   String? _konfig;
   bool _geladen = false;
   bool _text = false;
@@ -284,8 +284,8 @@ class _VpnProfilSeiteState extends State<VpnProfilSeite> {
   }
 
   Future<void> _loeschen() async {
-    final ja = await frage(context, 'Profil löschen?',
-        'Das Profil „$_name“ wird bei Rosenweg gelöscht und der Schlüssel auf diesem Gerät entfernt. Das Gerät kommt danach nicht mehr ins Hausnetz.',
+    final ja = await frage(context, 'VPN-Konto löschen?',
+        'Das VPN-Konto „$_name“ wird bei Rosenweg gelöscht und der Schlüssel auf diesem Gerät entfernt. Das Gerät kommt danach nicht mehr ins Hausnetz.',
         ja: 'Löschen', gefaehrlich: true);
     if (!ja || !mounted) return;
     try {
@@ -312,16 +312,16 @@ class _VpnProfilSeiteState extends State<VpnProfilSeite> {
           : RosenwegInhalt(
               child: ListView(padding: const EdgeInsets.all(16), children: [
                 if (k.gesperrt)
-                  Hinweis('Dieses Profil ist gesperrt${k.gesperrtGrund != null ? ' (${k.gesperrtGrund})' : ''}. Es kommt nicht mehr ins Hausnetz.')
+                  Hinweis('Dieses VPN-Konto ist gesperrt${k.gesperrtGrund != null ? ' (${k.gesperrtGrund})' : ''}. Es kommt nicht mehr ins Hausnetz.')
                 else if (konfig == null)
-                  const Hinweis('Der Schlüssel dieses Profils liegt nicht auf diesem Gerät. Er bleibt dort, wo das Profil angelegt wurde. '
-                      'Lege hier ein neues Profil an, wenn du dieses Gerät verbinden willst.')
+                  const Hinweis('Der Schlüssel dieses VPN-Kontos liegt nicht auf diesem Gerät. Er bleibt dort, wo das Konto angelegt wurde. '
+                      'Lege hier ein neues VPN-Konto an, wenn du dieses Gerät verbinden willst.')
                 else
                   Geheim(
                     schutz: widget.dienste.schutz,
                     kind: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                       Center(
-                        child: QrBild(data: konfig, groesse: 260, beschreibung: 'QR-Code des VPN-Profils'),
+                        child: QrBild(data: konfig, groesse: 260, beschreibung: 'QR-Code des VPN-Kontos'),
                       ),
                       const SizedBox(height: 12),
                       Text('Auf dem Handy oder Tablet', style: t.titleSmall),

@@ -44,7 +44,7 @@ String wartungText(Wartung w) {
 
 /// Die Abfrage im Hintergrund (main.dart).
 Future<void> stoerungAbfrage(HintergrundKontext k) async =>
-    wartungenMelden(k.speicher, await InternetApi(k.sitzung.api).wartungen());
+    wartungenMelden(k.speicher, await IspApi(k.sitzung.api).wartungen());
 
 /// Vergleicht [wartungen] mit dem gemerkten Stand in [speicher], benachrichtigt
 /// bei Neuem oder Geaendertem und raeumt Erledigtes weg. Beim allerersten Lauf

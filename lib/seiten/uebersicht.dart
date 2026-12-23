@@ -15,7 +15,7 @@ import '../stoerung.dart';
 /// (Rosenweg Reparatur) und der Speedtest ins Haus.
 class UebersichtSeite extends StatefulWidget {
   const UebersichtSeite({super.key, required this.api, required this.dienste, this.meldungen = false});
-  final InternetApi api;
+  final IspApi api;
   final Dienste dienste;
 
   /// Am Computer nach dem Laden benachrichtigen (dort gibt es keine Abfrage
@@ -165,7 +165,7 @@ class _LageKarte extends StatelessWidget {
 class _AnschlussKarte extends StatelessWidget {
   const _AnschlussKarte({required this.anschluss, required this.api, required this.geaendert});
   final Anschluss anschluss;
-  final InternetApi api;
+  final IspApi api;
   final Future<void> Function() geaendert;
 
   @override
@@ -177,6 +177,7 @@ class _AnschlussKarte extends StatelessWidget {
     return Abschnitt(
       titel: 'Mein Anschluss',
       symbol: Icons.router_outlined,
+      erklaerung: 'Die Netzwerkdose deiner Wohnung und das Gerät, das daran hängt (meist dein Router).',
       kind: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         ListTile(
           contentPadding: EdgeInsets.zero,
@@ -269,7 +270,8 @@ class _MacDialogState extends State<_MacDialog> {
   Widget build(BuildContext context) => AlertDialog(
         title: const Text('Geräte-MAC'),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Die MAC steht auf dem Router (Aufkleber) oder in seinen Einstellungen. '
+          const Text('Die MAC-Adresse ist die Kennung deines Geräts. '
+              'Sie steht auf dem Router (Aufkleber) oder in seinen Einstellungen. '
               'Mit einem neuen Router trägst du hier die neue ein.'),
           const SizedBox(height: 12),
           TextField(
@@ -351,7 +353,7 @@ class _SpeedtestKarteState extends State<_SpeedtestKarte> {
     return Abschnitt(
       titel: 'Geschwindigkeit',
       symbol: Icons.speed_outlined,
-      erklaerung: 'Misst bis zum Server im Rosenweg, nicht bis ins Internet.',
+      erklaerung: 'Misst bis zum Server im Rosenweg-Netz, nicht bis ins Internet.',
       kind: ValueListenableBuilder<Messung?>(
         valueListenable: widget.dienste.letzteMessung,
         builder: (_, m, _) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

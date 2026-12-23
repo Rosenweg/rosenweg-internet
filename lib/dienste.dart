@@ -9,7 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'speedtest.dart';
 
 /// Wo der private WireGuard-Schluessel bleibt: nur auf diesem Geraet (Entscheid
-/// Stefan 28.11.2026). Abgelegt wird die fertige Konfiguration je Profil.
+/// Stefan 28.11.2026). Abgelegt wird die fertige Konfiguration je VPN-Konto.
 abstract class VpnSpeicher {
   Future<String?> konfiguration(int id);
   Future<void> merken(int id, String konfiguration);

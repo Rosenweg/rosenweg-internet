@@ -42,7 +42,7 @@ void main() {
     expect(k.gesperrt, isTrue);
     expect(k.bezeichnung, 'Handy');
     expect(vpnNameFuerApi('Handy von Max (Büro)'), 'Handy von Max -B-ro-');
-    expect(vpnNameFuerApi('   '), 'Profil');
+    expect(vpnNameFuerApi('   '), 'Konto');
     expect(vpnNameFuerApi('x' * 100).length, 80);
   });
 

@@ -1,6 +1,6 @@
 <p align="center"><img src="assets/logo/rosenweg-internet-512.png" width="96" alt="Logo"></p>
 <h1 align="center">Rosenweg ISP</h1>
-<p align="center">WLAN, VPN, Anschluss und Störungen im Rosenweg-Netz.</p>
+<p align="center">Anschluss, Störungen im Haus, WLAN, VPN, Speedtest und Mailboxen im Rosenweg-Netz.</p>
 <p align="center"><a href="docs/anleitung.md">Anleitung</a> · <a href="https://www.rosenweg4303.ch/apps">Herunterladen</a></p>
 
 Angelegt mit `werkzeug/neue-app.sh` aus der App-Vorlage von
@@ -31,8 +31,8 @@ Technik und Präsident.
 |---|---|---|
 | Übersicht | Lage im eigenen Haus (Wartungen, Störungen), Mein Anschluss mit Geräte-MAC, Störung melden, Speedtest | `GET /api/isp/stoerungen/meine`, `/api/isp/status-summary`, `/api/isp/subscribers/me`, `PUT …/me/:id/mac` |
 | WLAN | Haus-WLAN: Passwort erst nach „Zeigen“, QR nur zum Scannen, nichts zum Teilen. Gast-WLAN: QR gross und teilbar | `GET /api/wifi` |
-| VPN | WireGuard-Profile; der Schlüssel entsteht auf dem Gerät, QR und Datei zum Import in die WireGuard-App | `/api/isp/vpn-accounts?nur=meine`, `…/options`, `POST` mit `public_key` |
-| Mail | Meine Mailboxen: ansehen, beantragen, Anfangspasswort einmal, neues Passwort | `/api/isp/mailbox-requests?nur=meine` |
+| VPN | VPN-Konten (WireGuard, je Gerät eines); der Schlüssel entsteht auf dem Gerät, QR und Datei zum Import in die WireGuard-App | `/api/isp/vpn-accounts?nur=meine`, `…/options`, `POST` mit `public_key` |
+| Mail | Meine Mailboxen: ansehen, beantragen (gewöhnliche Adresse sofort, Funktionsadressen und ab der vierten nach Prüfung durch die Technik), Anfangspasswort einmal, neues Passwort | `/api/isp/mailbox-requests?nur=meine` |
 
 Auf geteilten Telefonen nur lesend: Übersicht (ohne MAC-Änderung und Speedtest) und das Gast-WLAN.
 Web-Routing und Mail-Relays gibt es nicht in der App (weiter auf isp.rosenweg4303.ch).
@@ -50,7 +50,7 @@ des RFC). An die API geht nur `public_key`. Die Antwort enthält die Vorlage mit
 `%PRIVATKEY%`; die App setzt den eigenen Schlüssel ein und legt die fertige Konfiguration im
 Schlüsselbund des Geräts ab (`lib/dienste.dart`). Auf Android sind Bildschirmfotos und
 die App-Vorschau gesperrt, solange QR oder Passwort zu sehen sind (`MainActivity.kt`,
-`FLAG_SECURE`). Profile, die auf einem anderen Gerät angelegt wurden, zeigen hier keinen
+`FLAG_SECURE`). VPN-Konten, die auf einem anderen Gerät angelegt wurden, zeigen hier keinen
 Schlüssel.
 
 ### Speedtest

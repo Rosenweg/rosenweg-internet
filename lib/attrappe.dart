@@ -191,6 +191,11 @@ class Attrappe implements Transport {
         if (_mail.any((m) => m['local_part'] == lokal)) return (status: 409, json: {'error': 'Diese Mailbox existiert bereits oder ist beantragt'});
         final id = _naechsteMail++;
         final domain = k['relay_id'] == 2 ? 'haus9.example' : 'beispiel.example';
+        // wie der Server: Funktionsadressen richtet er nicht sofort ein, die Technik prueft zuerst
+        if (const {'info', 'technik', 'verwaltung', 'postmaster'}.contains(lokal)) {
+          _mail.add({'id': id, 'local_part': lokal, 'domain': domain, 'status': 'pending'});
+          return (status: 200, json: {'id': id, 'status': 'pending', 'local_part': lokal});
+        }
         _mail.add({'id': id, 'local_part': lokal, 'domain': domain, 'status': 'approved', 'has_initial_password': true, 'initial_password': 'Beispiel-Neu-5678'});
         return (status: 200, json: {'id': id, 'status': 'approved', 'auto_approved': true, 'initial_password': 'Beispiel-Neu-5678', 'username': '$lokal@$domain', 'local_part': lokal});
     }

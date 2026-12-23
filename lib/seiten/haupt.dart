@@ -9,6 +9,7 @@ import '../daten.dart';
 import '../dienste.dart';
 import 'mail.dart';
 import 'netz.dart';
+import 'technik.dart';
 import 'uebersicht.dart';
 import 'vpn.dart';
 import 'wlan.dart';
@@ -16,7 +17,9 @@ import 'wlan.dart';
 /// Die App nach der Anmeldung. Das Geruest aus rosenweg_basis legt die Bereiche auf dem
 /// Handy unten und am Desktop (ab 840 px, Stationen, Laptops) links ab.
 ///
-/// Fuer Bewohner, immer rot: nur Eigenes, keine Verwaltung (die bleibt in der ISP-Verwaltung).
+/// Bewohner sehen nur Eigenes. Technik und Praesident (wie `ispIsAdmin` des Servers) bekommen
+/// zusaetzlich den Bereich «Technik» – am eigenen Geraet und auf geteilten Telefonen gleich. Ob
+/// jemand darf, entscheidet allein der Server; die App blendet den Bereich nur ein oder aus.
 class Haupt extends StatefulWidget {
   const Haupt({super.key, required this.sitzung, this.dienste, this.hintergrund, this.textLaden});
   final RosenwegSitzung sitzung;
@@ -81,6 +84,13 @@ class _HauptState extends State<Haupt> {
   @override
   Widget build(BuildContext context) {
     final sitzung = widget.sitzung;
+    // Die Rechte kommen nach dem Start und nach jedem Personenwechsel neu: der Bereich «Technik»
+    // erscheint und verschwindet damit, samt seinem Inhalt.
+    return ListenableBuilder(listenable: sitzung.rechte, builder: (context, _) => _geruest(context, technik: sitzung.rechte.stand?.verwalter == true));
+  }
+
+  Widget _geruest(BuildContext context, {required bool technik}) {
+    final sitzung = widget.sitzung;
     return RosenwegGeruest(
       titel: Text(sitzung.app.name),
       logo: Padding(
@@ -122,6 +132,13 @@ class _HauptState extends State<Haupt> {
             seite: (_) => MailSeite(api: _api, dienste: _dienste, name: sitzung.name),
           ),
         ],
+        if (technik)
+          GeruestZiel(
+            titel: 'Technik',
+            symbol: Icons.build_outlined,
+            gewaehltSymbol: Icons.build,
+            seite: (_) => TechnikSeite(api: _api, dienste: _dienste),
+          ),
       ],
     );
   }

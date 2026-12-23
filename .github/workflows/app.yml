@@ -60,6 +60,10 @@ jobs:
       # wenn #37 gemergt ist, sonst lehnt der Workflow die unbekannte Eingabe ab:
       veroeffentlichen: ${{ github.ref == 'refs/heads/main' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.veroeffentlichen)) }}
       stationen_seite: "rosenweg-isp-mein-zugang"
+      # Google Play (rosenweg-basis README "Google Play"): beim Release zusaetzlich ein AAB ohne
+      # Rosenweg Updater als Artefakt rosenweg-internet-play. Das Secret PLAY_DIENSTKONTO_JSON wird
+      # hier bewusst NICHT weitergereicht: nichts wird hochgeladen, die Play-Konsole bedient Stefan.
+      play: true
       mac: ${{ github.event_name == 'workflow_dispatch' && inputs.mac }}
     # nur bei Push auf main; bei pull_request leer (Debug-Signatur)
     secrets:

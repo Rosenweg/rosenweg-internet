@@ -32,6 +32,14 @@ void main() => rosenwegStarten(
         dienste: attrappe ? attrappeDienste() : null,
         hintergrund: attrappe ? null : () => HintergrundAbfrage.anmelden(appAngaben, hintergrund),
       ),
-      sitzung: attrappe ? RosenwegSitzung(appAngaben, transport: Attrappe()) : null,
+      // Vorfuehrung ohne Konto (rosenweg_basis docs/vorfuehrung.md): in der Fassung aus
+      // Google Play zeigt die Startseite «Anmelden» und «Vorführung ansehen»; mit
+      // RW_ATTRAPPE=1 startet gleich die Vorfuehrung. Erfundene Daten, nichts wird
+      // gesendet, keine Abfrage im Hintergrund, kein Push.
+      vorfuehrung: RosenwegVorfuehrung(
+        transport: Attrappe.new,
+        inhalt: (sitzung) => Haupt(sitzung: sitzung, dienste: attrappeDienste()),
+        text: 'Beispiel-Anschluss mit erfundenen Daten',
+      ),
       push: attrappe ? null : RosenwegPush(beiNachricht: (_) => neueDaten.value++),
     );

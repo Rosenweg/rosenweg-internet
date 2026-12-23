@@ -1,0 +1,464 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import 'package:material_ui/material_ui.dart';
+import 'package:rosenweg_basis/rosenweg_basis.dart';
+
+import '../daten.dart';
+
+/// "Mein Anschluss": die Netzwerkdose der Wohnung. Zustand, Angaben, Gastnetz an der Dose
+/// und der Adressblock der Einheit (Adresse fuer ein Geraet reservieren oder loesen).
+/// Die Regeln prueft der Server (Block, MAC, frei, eigene Dose); die Karte zeigt seine Antwort.
+class AnschlussKarte extends StatefulWidget {
+  const AnschlussKarte({super.key, required this.anschluss, required this.api, required this.geaendert});
+  final Anschluss anschluss;
+  final IspApi api;
+  final Future<void> Function() geaendert;
+
+  @override
+  State<AnschlussKarte> createState() => _AnschlussKarteState();
+}
+
+class _AnschlussKarteState extends State<AnschlussKarte> {
+  bool _arbeitet = false;
+
+  Future<void> _tun(Future<void> Function() was, {String? danach}) async {
+    setState(() => _arbeitet = true);
+    try {
+      await was();
+      if (mounted && danach != null) zeigeMeldung(context, danach);
+      await widget.geaendert();
+    } catch (e) {
+      if (mounted) zeigeMeldung(context, fehlerText(e), fehler: true);
+    } finally {
+      if (mounted) setState(() => _arbeitet = false);
+    }
+  }
+
+  Future<void> _macAendern() async {
+    final mac = await showDialog<String>(context: context, builder: (_) => _MacDialog(alt: widget.anschluss.mac));
+    if (mac == null || !mounted) return;
+    await _tun(() => widget.api.macSetzen(widget.anschluss.id, mac), danach: 'Die MAC ist geändert. Der Anschluss braucht kurz, bis er das neue Gerät kennt.');
+  }
+
+  Future<void> _gastnetz(bool an) async {
+    if (an) {
+      final ja = await frage(context, 'Gastnetz an deiner Dose zuschalten?',
+          'Das Gastnetz „Rosenweg-Guest“ kommt dann zusätzlich an deiner Netzwerkdose an (getaggt als VLAN 8). '
+              'Dein Router oder Access Point muss es einem eigenen WLAN zuordnen.',
+          ja: 'Zuschalten');
+      if (!ja || !mounted) return;
+    }
+    await _tun(() => widget.api.gastnetzSetzen(widget.anschluss.id, an), danach: an ? 'Das Gastnetz liegt jetzt an deiner Dose an.' : 'Das Gastnetz ist an deiner Dose abgeschaltet.');
+  }
+
+  Future<void> _reservieren({BlockAdresse? adresse, String? mac}) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (_) => ReservierenDialog(api: widget.api, anschluss: widget.anschluss, adresse: adresse, mac: mac),
+    );
+    if (ok != true || !mounted) return;
+    zeigeMeldung(context, 'Die Adresse ist reserviert. Das Gerät ist auch an deiner Netzwerkdose freigeschaltet.');
+    await widget.geaendert();
+  }
+
+  Future<void> _loesen(BlockAdresse a) async {
+    final ja = await frage(context, 'Reservierung lösen?',
+        '${a.ip}${a.name != null ? ' (${a.name})' : ''}: Das Gerät bekommt danach wieder eine beliebige Adresse '
+            'und ist an deiner Netzwerkdose nicht mehr freigeschaltet.',
+        ja: 'Lösen', gefaehrlich: true);
+    if (!ja || !mounted) return;
+    await _tun(() => widget.api.reservierungLoesen(widget.anschluss.id, a.eigeneReservierung!), danach: 'Die Reservierung ist gelöst.');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = widget.anschluss;
+    final f = Theme.of(context).colorScheme;
+    final farbe = switch (a.zustand) { 'aktiv' => Colors.green.shade700, 'fehler' => f.error, _ => f.onSurfaceVariant };
+    final s = a.statisch;
+    final block = a.adressblock;
+    // Die Geraete-MAC am Anschluss ist der alte Weg; mit Adressblock schaltet eine
+    // Reservierung das Geraet an der Dose frei (wie im Web). Eine noch hinterlegte MAC bleibt sichtbar.
+    final mitMac = a.mac != null || block == null;
+    return Abschnitt(
+      titel: 'Mein Anschluss',
+      symbol: Icons.router_outlined,
+      erklaerung: 'Die Netzwerkdose deiner Wohnung und die Geräte, die daran hängen.',
+      kind: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (_arbeitet) const LinearProgressIndicator(),
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(Icons.circle, size: 14, color: farbe),
+          title: Text(a.zustandText),
+          subtitle: a.grund == null ? null : Text(a.grund!),
+        ),
+        AngabeZeile('Wohnung', a.name),
+        if (a.bandbreite != null) AngabeZeile('Geschwindigkeit', a.bandbreite!),
+        if (a.netz != null) AngabeZeile('Netz', a.netz!),
+        if (a.schalter != null) AngabeZeile('Anschlusspunkt', '${a.schalter}${a.port != null ? ', Port ${a.port}' : ''}'),
+        if (mitMac) AngabeZeile('Geräte-MAC', a.mac ?? 'nicht hinterlegt'),
+        if (s != null)
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            title: const Text('Angaben für eine feste Adresse'),
+            children: [
+              AngabeZeile('IP-Adresse', '${s['ip'] ?? a.reserviertIp ?? '–'}'),
+              AngabeZeile('Maske', '${s['maske'] ?? '–'}'),
+              AngabeZeile('Gateway', '${s['gateway'] ?? '–'}'),
+              AngabeZeile('DNS', (s['dns'] as List?)?.join(', ') ?? '–'),
+            ],
+          ),
+        if (mitMac)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: _arbeitet ? null : _macAendern,
+              icon: const Icon(Icons.edit_outlined),
+              label: Text(a.mac == null ? 'Geräte-MAC eintragen' : 'Router gewechselt? MAC ändern'),
+            ),
+          ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Gastnetz an der Dose'),
+          subtitle: Text(!a.hatPort
+              ? 'Dein Anschluss hat noch keinen Switch-Port. Bitte bei der Technik melden.'
+              : a.gastnetz
+                  ? '„Rosenweg-Guest“ liegt an deiner Dose an (VLAN 8, getaggt).'
+                  : 'Aus. Zuschalten, wenn dein eigener Access Point das Gast-WLAN ausstrahlen soll.'),
+          value: a.gastnetz,
+          onChanged: a.hatPort && !_arbeitet ? _gastnetz : null,
+        ),
+        if (block == null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text('${a.adressblockHinweis ?? 'Adressblock noch nicht zugeteilt'}. Adressen reservieren geht erst danach.',
+                style: TextStyle(color: f.onSurfaceVariant)),
+          )
+        else
+          _BlockTeil(
+            block: block,
+            gesperrt: _arbeitet,
+            reservieren: _reservieren,
+            loesen: _loesen,
+          ),
+      ]),
+    );
+  }
+}
+
+/// Adressblock der Einheit: je Adresse frei/belegt, wer sie nutzt, reservieren oder loesen.
+class _BlockTeil extends StatelessWidget {
+  const _BlockTeil({required this.block, required this.gesperrt, required this.reservieren, required this.loesen});
+  final Adressblock block;
+  final bool gesperrt;
+  final Future<void> Function({BlockAdresse? adresse, String? mac}) reservieren;
+  final Future<void> Function(BlockAdresse) loesen;
+
+  @override
+  Widget build(BuildContext context) {
+    final f = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
+    final eigene = block.adressen.any((a) => a.eigeneReservierung != null);
+    return ExpansionTile(
+      tilePadding: EdgeInsets.zero,
+      childrenPadding: const EdgeInsets.only(bottom: 8),
+      initiallyExpanded: eigene,
+      title: const Text('Adressblock'),
+      subtitle: Text([
+        block.bereich,
+        if (block.einheitNr != null) 'Einheit ${block.einheitNr}',
+        ?block.netz,
+      ].join(' · ')),
+      expandedCrossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+            'Das sind die festen Adressen deiner Wohnung im Rosenweg-Netz. Eine freie Adresse kannst du für ein Gerät reservieren '
+            '(MAC-Adresse und Bezeichnung): Es bekommt dann immer diese Adresse und wird an deiner Netzwerkdose freigeschaltet. '
+            'Lösen nimmt beides zurück. Die erste Adresse gibt die Technik vor.',
+            style: t.bodySmall?.copyWith(color: f.onSurfaceVariant)),
+        const SizedBox(height: 8),
+        for (final a in block.adressen) _AdressZeile(block: block, adresse: a, gesperrt: gesperrt, reservieren: reservieren, loesen: loesen),
+        const SizedBox(height: 8),
+        FilledButton.tonalIcon(
+          onPressed: gesperrt || block.freie.isEmpty ? null : () => reservieren(),
+          icon: const Icon(Icons.add),
+          label: const Text('Adresse reservieren'),
+        ),
+        if (block.freie.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text('Im Block ist keine Adresse mehr frei.', style: t.bodySmall?.copyWith(color: f.onSurfaceVariant)),
+          ),
+      ],
+    );
+  }
+}
+
+class _AdressZeile extends StatelessWidget {
+  const _AdressZeile({required this.block, required this.adresse, required this.gesperrt, required this.reservieren, required this.loesen});
+  final Adressblock block;
+  final BlockAdresse adresse;
+  final bool gesperrt;
+  final Future<void> Function({BlockAdresse? adresse, String? mac}) reservieren;
+  final Future<void> Function(BlockAdresse) loesen;
+
+  void _angaben(BuildContext context) {
+    final g = block.angaben ?? const <String, dynamic>{};
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Angaben für eine feste Einrichtung'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Per DHCP bekommt das Gerät diese Adresse automatisch. Von Hand ist nur nötig, wenn das Gerät kein DHCP kann:'),
+          const SizedBox(height: 12),
+          AngabeZeile('IP-Adresse', adresse.ip),
+          AngabeZeile('Subnetzmaske', g['maske'] == null ? '–' : '${g['maske']}${g['praefix'] != null ? ' (/${g['praefix']})' : ''}'),
+          AngabeZeile('Gateway', '${g['gateway'] ?? '–'}'),
+          AngabeZeile('DNS', (g['dns'] as List?)?.join(', ') ?? '–'),
+        ]),
+        actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Schliessen'))],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final a = adresse;
+    final f = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
+    final farbe = a.technik ? f.onSurfaceVariant : (a.belegt ? f.error : Colors.green.shade700);
+    final wer = [?a.zweck, ?a.name].join(' · ');
+    final fest = block.festhaltbar(a);
+    Widget? aktion;
+    if (a.eigeneReservierung != null) {
+      aktion = TextButton(onPressed: gesperrt ? null : () => loesen(a), child: const Text('Lösen'));
+    } else if (a.frei) {
+      aktion = TextButton(onPressed: gesperrt ? null : () => reservieren(adresse: a), child: const Text('Reservieren'));
+    } else if (fest != null) {
+      aktion = Tooltip(
+        message: 'Das Gerät, das die Adresse gerade benutzt, fest reservieren',
+        child: TextButton(onPressed: gesperrt ? null : () => reservieren(adresse: a, mac: fest), child: const Text('Reservieren')),
+      );
+    }
+    return Container(
+      decoration: BoxDecoration(border: Border(top: BorderSide(color: f.outlineVariant))),
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Wrap(spacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              Text(a.ip, style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w600)),
+              Text(a.statusText, style: TextStyle(color: farbe)),
+            ]),
+            if (wer.isNotEmpty || a.mac != null)
+              Text.rich(
+                TextSpan(children: [
+                  if (wer.isNotEmpty) TextSpan(text: wer),
+                  if (wer.isNotEmpty && a.mac != null) const TextSpan(text: '  '),
+                  if (a.mac != null) TextSpan(text: a.mac, style: TextStyle(fontFamily: 'monospace', color: f.onSurfaceVariant)),
+                ]),
+                style: t.bodySmall,
+              ),
+          ]),
+        ),
+        if (a.eigeneReservierung != null && block.angaben != null)
+          IconButton(tooltip: 'Angaben für eine feste Einrichtung', onPressed: () => _angaben(context), icon: const Icon(Icons.info_outline)),
+        ?aktion,
+      ]),
+    );
+  }
+}
+
+/// Dialog "Adresse reservieren". [adresse] fest (Zeile im Block) oder zur Wahl aus den freien;
+/// [mac] fest, wenn das Geraet die Adresse schon benutzt. Schickt selbst ab und zeigt die
+/// Antwort des Servers im Dialog; Ergebnis true = reserviert.
+class ReservierenDialog extends StatefulWidget {
+  const ReservierenDialog({super.key, required this.api, required this.anschluss, this.adresse, this.mac});
+  final IspApi api;
+  final Anschluss anschluss;
+  final BlockAdresse? adresse;
+  final String? mac;
+
+  @override
+  State<ReservierenDialog> createState() => _ReservierenDialogState();
+}
+
+class _ReservierenDialogState extends State<ReservierenDialog> {
+  late final _mac = TextEditingController(text: widget.mac ?? '');
+  final _bez = TextEditingController();
+  late String? _ip = widget.adresse?.ip ?? widget.anschluss.adressblock?.freie.firstOrNull?.ip;
+  String? _macFehler;
+  String? _bezFehler;
+  String? _fehler;
+  bool _arbeitet = false;
+
+  @override
+  void dispose() {
+    _mac.dispose();
+    _bez.dispose();
+    super.dispose();
+  }
+
+  Future<void> _senden() async {
+    final mf = macFehler(_mac.text);
+    final bez = _bez.text.trim();
+    final bf = bezeichnungFehler(bez);
+    setState(() {
+      _macFehler = mf;
+      _bezFehler = bf;
+      _fehler = null;
+    });
+    if (mf != null || bf != null || _ip == null) return;
+    setState(() => _arbeitet = true);
+    try {
+      await widget.api.adresseReservieren(widget.anschluss.id, ip: _ip!, mac: macNormal(_mac.text)!, bezeichnung: bez);
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _arbeitet = false;
+          _fehler = fehlerText(e);
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final f = Theme.of(context).colorScheme;
+    final freie = widget.anschluss.adressblock?.freie ?? const <BlockAdresse>[];
+    return AlertDialog(
+      title: const Text('Adresse reservieren'),
+      content: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          if (widget.adresse != null)
+            Text(widget.adresse!.ip, style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w600))
+          else
+            DropdownButtonFormField<String>(
+              initialValue: _ip,
+              decoration: const InputDecoration(labelText: 'Adresse', border: OutlineInputBorder()),
+              items: [for (final x in freie) DropdownMenuItem(value: x.ip, child: Text(x.ip))],
+              onChanged: _arbeitet ? null : (v) => setState(() => _ip = v),
+            ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _mac,
+            readOnly: widget.mac != null,
+            autofocus: widget.mac == null,
+            autocorrect: false,
+            decoration: InputDecoration(
+              labelText: 'MAC-Adresse des Geräts',
+              hintText: '94:2a:6f:1c:3b:af',
+              helperText: widget.mac != null ? 'Das Gerät, das die Adresse gerade benutzt.' : 'Steht auf dem Gerät (Aufkleber) oder in seinen Netzwerk-Einstellungen.',
+              helperMaxLines: 2,
+              errorText: _macFehler,
+              errorMaxLines: 3,
+              border: const OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _bez,
+            autofocus: widget.mac != null,
+            maxLength: 80,
+            decoration: InputDecoration(labelText: 'Bezeichnung', hintText: 'z. B. Drucker Büro', errorText: _bezFehler, border: const OutlineInputBorder()),
+            onSubmitted: (_) => _senden(),
+          ),
+          Text('Das Gerät muss zu deiner Wohnung gehören: am Kabel an deiner Netzwerkdose oder im WLAN deines Hauses.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: f.onSurfaceVariant)),
+          if (_fehler != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_fehler!, style: TextStyle(color: f.error))),
+        ]),
+      ),
+      actions: [
+        TextButton(onPressed: _arbeitet ? null : () => Navigator.pop(context), child: const Text('Abbrechen')),
+        FilledButton(onPressed: _arbeitet || _ip == null ? null : _senden, child: Text(_arbeitet ? 'Reserviere …' : 'Reservieren')),
+      ],
+    );
+  }
+}
+
+/// Dieselbe Regel wie der Server: nicht leer, hoechstens 80 Zeichen, ohne < > und Steuerzeichen.
+String? bezeichnungFehler(String bez) {
+  if (bez.isEmpty) return 'Bitte eine Bezeichnung eintragen, z. B. Drucker Büro.';
+  if (bez.length > 80) return 'Höchstens 80 Zeichen.';
+  if (RegExp(r'[<>\u0000-\u001F\u007F]').hasMatch(bez)) return 'Ohne die Zeichen < und >.';
+  return null;
+}
+
+/// 12 Hex-Zeichen, auch mit : - . oder Leerzeichen; Ergebnis `94:2a:6f:1c:3b:af`, sonst null.
+String? macNormal(String eingabe) {
+  final h = eingabe.toLowerCase().replaceAll(RegExp(r'[\s:.\-]'), '');
+  if (!RegExp(r'^[0-9a-f]{12}$').hasMatch(h)) return null;
+  return [for (var i = 0; i < 12; i += 2) h.substring(i, i + 2)].join(':');
+}
+
+/// Fehlertext zur Eingabe oder null, wenn sie passt (dieselben Regeln wie die API).
+String? macFehler(String eingabe) {
+  final m = macNormal(eingabe);
+  if (m == null) return 'Das sind keine 12 Zeichen 0–9 und a–f. Beispiel: 94:2a:6f:1c:3b:af';
+  if (m == '00:00:00:00:00:00' || m == 'ff:ff:ff:ff:ff:ff') return 'Das ist keine Geräte-Adresse.';
+  if (int.parse(m.substring(0, 2), radix: 16) & 1 == 1) return 'Das ist eine Gruppen-Adresse (zweites Zeichen ungerade), keine Geräte-MAC.';
+  return null;
+}
+
+class _MacDialog extends StatefulWidget {
+  const _MacDialog({this.alt});
+  final String? alt;
+
+  @override
+  State<_MacDialog> createState() => _MacDialogState();
+}
+
+class _MacDialogState extends State<_MacDialog> {
+  late final _c = TextEditingController(text: widget.alt ?? '');
+  String? _fehler;
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  void _weiter() {
+    final f = macFehler(_c.text);
+    if (f != null) return setState(() => _fehler = f);
+    Navigator.pop(context, macNormal(_c.text));
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        title: const Text('Geräte-MAC'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Die MAC-Adresse ist die Kennung deines Geräts. '
+              'Sie steht auf dem Router (Aufkleber) oder in seinen Einstellungen. '
+              'Mit einem neuen Router trägst du hier die neue ein.'),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _c,
+            autofocus: true,
+            autocorrect: false,
+            decoration: InputDecoration(labelText: 'MAC-Adresse', hintText: '94:2a:6f:1c:3b:af', errorText: _fehler, border: const OutlineInputBorder()),
+            onSubmitted: (_) => _weiter(),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Abbrechen')),
+          FilledButton(onPressed: _weiter, child: const Text('Speichern')),
+        ],
+      );
+}
+
+/// "Name   Wert" in zwei Spalten, Wert markierbar.
+class AngabeZeile extends StatelessWidget {
+  const AngabeZeile(this.name, this.wert, {super.key});
+  final String name;
+  final String wert;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SizedBox(width: 130, child: Text(name, style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))),
+          Expanded(child: SelectableText(wert)),
+        ]),
+      );
+}

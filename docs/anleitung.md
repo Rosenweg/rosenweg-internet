@@ -28,8 +28,20 @@ Alle Listen zeigen nur das, was zu dir gehört, auch für Technik und Präsident
   „Läuft jetzt: …“) – auf Android sofort (Google FCM, sonst eigene Verbindung zum Rosenweg;
   spätestens nach 15 Minuten), auch bei geschlossener App. Ist sie vorbei, verschwindet sie.
   Automatisch erkannte Geräte-Ausfälle stehen nur in der Liste.
-- **Mein Anschluss:** die Netzwerkdose deiner Wohnung. Zustand, Geschwindigkeit, Anschlusspunkt und die Geräte-MAC. Neuer Router?
-  „MAC ändern“ und die neue MAC eintragen (steht auf dem Router).
+- **Mein Anschluss:** die Netzwerkdose deiner Wohnung. Zustand, Geschwindigkeit und Anschlusspunkt.
+  - **Adressblock:** die festen Adressen deiner Wohnung im Rosenweg-Netz. Eine freie Adresse
+    kannst du für ein Gerät reservieren („Reservieren“, MAC-Adresse und Bezeichnung eintragen). Das
+    Gerät bekommt dann immer diese Adresse und ist an deiner Netzwerkdose freigeschaltet. Es muss zu
+    deiner Wohnung gehören: am Kabel an deiner Dose oder im WLAN deines Hauses. Benutzt ein Gerät
+    eine Adresse schon, kannst du genau dieses Gerät darauf festhalten. „Lösen“ nimmt Adresse und
+    Freischaltung zurück; hängt noch eine Portweiterleitung oder ein IPv6-Netz daran, sagt die App,
+    was zuerst weg muss. Die erste Adresse im Block gibt die Technik vor. Das „i“ neben einer eigenen
+    Reservierung zeigt Maske, Gateway und DNS für Geräte, die man von Hand einrichtet.
+  - **Gastnetz an der Dose:** schaltet das Gastnetz „Rosenweg-Guest“ zusätzlich auf deine Dose
+    (getaggt als VLAN 8), damit dein eigener Access Point es ausstrahlen kann. Dein Router oder
+    Access Point muss es einem eigenen WLAN zuordnen.
+  - **Geräte-MAC:** erscheint nur noch, wenn am Anschluss eine hinterlegt ist oder noch kein
+    Adressblock zugeteilt ist. Neuer Router? „MAC ändern“ und die neue MAC eintragen.
 - **Störung melden:** öffnet Rosenweg Reparatur mit Kategorie „Netzwerk“. Dein Anschluss und die
   letzte Messung stehen schon im Text, du ergänzt nur, was nicht geht. Läuft gerade eine Wartung,
   fragt die App vorher nach.

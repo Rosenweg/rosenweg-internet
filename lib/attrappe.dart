@@ -5,6 +5,7 @@ import 'package:rosenweg_basis/rosenweg_basis.dart';
 
 import 'attrappe_allgemein.dart';
 import 'attrappe_erschliessung.dart';
+import 'attrappe_technik.dart';
 import 'attrappe_vxlan.dart';
 import 'attrappe_web.dart';
 import 'dienste.dart';
@@ -53,6 +54,17 @@ class Attrappe implements Transport {
       'erreichbar': [{'wo': 'GBT', 'adresse': '100.64.99.31:631'}],
     },
   ];
+
+  /// Technik-Endpunkte (attrappe_technik.dart). Ohne [technik] antworten sie mit 403.
+  final tk = TechnikAttrappe();
+
+  /// Die Person gehoert zur Gruppe Technik (sieht den Bereich «Technik»).
+  bool get technik => (_ich['groups'] as List).contains('Technik');
+  set technik(bool an) => _ich['groups'] = [
+        for (final g in _ich['groups'] as List)
+          if (g != 'Technik') g,
+        if (an) 'Technik',
+      ];
 
   final _web = WebAttrappe();
   /// Geraete an allgemeinen Anschluessen (attrappe_allgemein.dart); Tests stellen daran.
@@ -284,6 +296,8 @@ class Attrappe implements Transport {
     final z = erzwungen.remove('$methode $pfad');
     if (z != null) return z;
     final k = koerper is Map ? koerper : const {};
+    final t = tk.anfrage(methode, pfad, k, darf: technik);
+    if (t != null) return t;
     final fach = ohneWohnung ? null : (_web.anfrage(methode, pfad, k) ?? allg.anfrage(methode, pfad, k) ?? _vx.fremdEntscheid(methode, pfad, k) ?? _vx.anfrage(methode, pfad, k, netze: _netze));
     if (fach != null) return fach;
     final e = erschl.anfrage(methode, pfad, k, ohneAnschluss: ohneWohnung);

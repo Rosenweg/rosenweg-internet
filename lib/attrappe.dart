@@ -50,6 +50,77 @@ class Attrappe implements Transport {
     },
   ];
 
+  var _naechstesNetz = 10;
+
+  /// Netzwerk-Antraege (vlan-requests): ein laufendes eigenes Netz mit WLAN, eines als Mitnutzer,
+  /// ein offener Antrag.
+  final _netze = <Map<String, dynamic>>[
+    {
+      'id': 7, 'status': 'deployed', 'gewuenschter_name': 'Werkstatt', 'zweck': 'Maschinen und Messgeräte in der Werkstatt', 'kind': 'subnet', 'art': 'vlan',
+      'vlan_id': 907, 'subnet_v4': '192.168.99.48/28', 'is_owner': true, 'is_mitnutzer': false, 'mitnutzer_emails': ['max@beispiel.example'],
+      'with_wlan': true, 'wlan_password': 'Beispiel-Werkstatt-77', 'unifi_network_id': 'netz-7', 'wohnung_id': 3, 'wohnung_bezeichnung': 'RW9-3.OG',
+      'gewuenschte_groesse': '/28', 'geraete_anzahl': 8, 'internet_zugriff': true, 'vrf_name': null,
+      'einstellungen': {
+        'dhcp_von': '192.168.99.50', 'dhcp_bis': '192.168.99.62', 'subnet': '192.168.99.48/28', 'maske': '255.255.255.240',
+        'gateway': '192.168.99.49', 'dns': ['192.168.99.49'], 'vlan': 907, 'ipv6_praefix': null, 'ipv6_gateway': null,
+      },
+    },
+    {
+      'id': 8, 'status': 'deployed', 'gewuenschter_name': 'Atelier', 'zweck': 'Gemeinsames Atelier im Hobbyraum', 'kind': 'vlan', 'art': 'vlan',
+      'vlan_id': 911, 'subnet_v4': null, 'is_owner': false, 'is_mitnutzer': true, 'mitnutzer_emails': <String>[],
+      'with_wlan': false, 'wlan_password': null, 'unifi_network_id': null, 'wohnung_bezeichnung': 'RW9-HR2', 'internet_zugriff': true,
+    },
+    {
+      'id': 9, 'status': 'pending', 'gewuenschter_name': 'Smart-Home', 'zweck': 'Lampen und Sensoren getrennt vom Hausnetz', 'kind': 'subnet', 'art': 'vlan',
+      'vlan_id': null, 'subnet_v4': null, 'is_owner': true, 'is_mitnutzer': false, 'mitnutzer_emails': <String>[],
+      'with_wlan': true, 'wlan_password': null, 'unifi_network_id': null, 'wohnung_id': 3, 'wohnung_bezeichnung': 'RW9-3.OG',
+      'gewuenschte_groesse': '/29', 'geraete_anzahl': 5, 'internet_zugriff': true, 'vrf_name': null,
+    },
+  ];
+
+  /// Wie der Server (vlanAntragFehler), soweit es die App betrifft.
+  String? _netzFehler(Map k, {required bool neu}) {
+    if (neu && '${k['zweck'] ?? ''}'.trim().isEmpty) return 'zweck erforderlich';
+    final name = k['gewuenschter_name'];
+    if (name != null && !RegExp(r'^[A-Za-z0-9 ._-]{1,32}$').hasMatch('$name')) return 'Name: höchstens 32 Zeichen, ohne Umlaute';
+    if (k['kind'] != null && k['kind'] != 'vlan' && k['kind'] != 'subnet') return 'kind muss vlan oder subnet sein';
+    final g = k['gewuenschte_groesse'];
+    if (g != null && !RegExp(r'^/\d{1,2}$').hasMatch('$g')) return 'Grösse als /NN angeben';
+    return null;
+  }
+
+  static const _netzFelder = ['zweck', 'gewuenschter_name', 'gewuenschte_groesse', 'geraete_anzahl', 'internet_zugriff', 'andere_vlans_zugriff', 'kind', 'with_wlan', 'mitnutzer_emails'];
+
+  ApiAntwort _netzAnfrage(String methode, int id, String? zusatz, Map k) {
+    final v = _netze.where((x) => x['id'] == id).firstOrNull;
+    if (v == null) return (status: 404, json: {'error': 'Nicht gefunden'});
+    final eigen = v['is_owner'] == true;
+    if (zusatz == '/wlan-passwort' && methode == 'PUT') {
+      if (v['with_wlan'] != true || v['unifi_network_id'] == null) return (status: 409, json: {'error': 'Dieses Netz hat (noch) kein eigenes WLAN'});
+      final pw = k['passwort'];
+      if (pw == 'Schon-Vergeben-1') return (status: 409, json: {'error': 'Dieses Passwort ist schon vergeben – bitte ein anderes wählen'});
+      v['wlan_password'] = pw ?? 'Beispiel-Gewuerfelt-42';
+      return (status: 200, json: {'ok': true, 'wlan_password': v['wlan_password']});
+    }
+    if (zusatz != null) return (status: 404, json: {'error': 'Nicht gefunden'});
+    if (methode == 'DELETE') {
+      if (!eigen && v['is_mitnutzer'] != true) return (status: 403, json: {'error': 'Nur Antragsteller oder Mitnutzer'});
+      _netze.remove(v);
+      return (status: 200, json: eigen ? {'ok': true} : {'ok': true, 'ausgetragen': true});
+    }
+    if (methode == 'PUT') {
+      if (!eigen) return (status: 403, json: {'error': 'Nur der Antragsteller kann ändern'});
+      if (v['status'] != 'pending') return (status: 409, json: {'error': 'Antrag ist schon entschieden'});
+      final f = _netzFehler(k, neu: false);
+      if (f != null) return (status: 400, json: {'error': f});
+      for (final n in _netzFelder) {
+        if (k.containsKey(n)) v[n] = k[n];
+      }
+      return (status: 200, json: v);
+    }
+    return (status: 404, json: {'error': 'Nicht gefunden'});
+  }
+
   /// Wie der Server (eingabePruefen, pfAnlegen), soweit es die App betrifft.
   ApiAntwort _pfAnlegen(Map k) {
     final port = int.tryParse('${k['ziel_port'] ?? ''}');
@@ -232,6 +303,19 @@ class Attrappe implements Transport {
         );
       case 'POST /api/isp/portfreigaben/me':
         return _pfAnlegen(k);
+      case 'GET /api/isp/vlan-requests?nur=meine':
+        return (status: 200, json: {'vlan_requests': ohneWohnung ? [] : _netze});
+      case 'POST /api/isp/vlan-requests':
+        if (k['wohnung_id'] != 3) return (status: 403, json: {'error': 'Diese Einheit gehört nicht zu dir'});
+        final f = _netzFehler(k, neu: true);
+        if (f != null) return (status: 400, json: {'error': f});
+        _netze.insert(0, {
+          'id': _naechstesNetz++, 'status': 'pending', 'art': 'vlan', 'vlan_id': null, 'subnet_v4': null, 'is_owner': true, 'is_mitnutzer': false,
+          'wlan_password': null, 'unifi_network_id': null, 'wohnung_bezeichnung': 'RW9-3.OG', 'mitnutzer_emails': <String>[],
+          for (final n in _netzFelder) if (k.containsKey(n)) n: k[n],
+          'wohnung_id': 3,
+        });
+        return (status: 200, json: _netze.first);
       case 'GET /api/wifi':
         return (
           status: 200,
@@ -277,7 +361,7 @@ class Attrappe implements Transport {
             'options': ohneWohnung
                 ? []
                 : [
-                    {'kind': 'wohnung', 'vlan': 99, 'bezeichnung': 'RW9-3.OG'}
+                    {'kind': 'wohnung', 'vlan': 99, 'bezeichnung': 'RW9-3.OG', 'wohnung_id': 3}
                   ],
           }
         );
@@ -345,6 +429,8 @@ class Attrappe implements Transport {
       _pf.removeWhere((f) => '${f['id']}' == pf.group(1));
       return _pf.length == vorher ? (status: 404, json: {'error': 'Portweiterleitung nicht gefunden'}) : (status: 200, json: {'ok': true});
     }
+    final nz = RegExp(r'^(PUT|DELETE) /api/isp/vlan-requests/(\d+)(/[a-z-]+)?$').firstMatch('$methode $pfad');
+    if (nz != null) return _netzAnfrage(methode, int.parse(nz.group(2)!), nz.group(3), k);
     final m = RegExp(r'^(PUT|DELETE|POST) /api/isp/(vpn-accounts|mailbox-requests)/(\d+)(/[a-z-]+)?$').firstMatch('$methode $pfad');
     if (m != null) {
       final id = int.parse(m.group(3)!);

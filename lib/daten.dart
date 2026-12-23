@@ -76,7 +76,7 @@ class Anschluss {
         mac: _text(j['mac']),
         netz: _text(j['netz_name']),
         zustand: _text(j['zustand']) ?? '',
-        grund: _text(j['grund']),
+        grund: mehrzahl(_text(j['grund'])),
         statisch: j['statisch'] is Map<String, dynamic> ? j['statisch'] as Map<String, dynamic> : null,
         gastnetz: j['gastnetz'] == true,
         adressblock: j['adressblock'] is Map<String, dynamic> ? Adressblock.aus(j['adressblock'] as Map<String, dynamic>) : null,
@@ -174,8 +174,11 @@ class BlockAdresse {
         eigeneReservierung: _zahl(j['eigene_reservierung_id']),
       );
 
-  /// Wie im Web: "reserviert" (Technik), "belegt", "belegt (reserviert)", "frei".
-  String get statusText => technik ? 'reserviert' : (belegt ? (quelle == 'reservierung' ? 'belegt (reserviert)' : 'belegt') : 'frei');
+  /// "reserviert" (Technik), "belegt", "belegt (reserviert)", "frei". Laeuft ein reserviertes
+  /// Geraet gerade, meldet der Server `quelle: client` und `reserviert: true`: auch das ist
+  /// "belegt (reserviert)" (Geraetetest 23.12.: sonst steht "belegt" neben "Lösen").
+  String get statusText =>
+      technik ? 'reserviert' : (belegt ? (reserviert || quelle == 'reservierung' ? 'belegt (reserviert)' : 'belegt') : 'frei');
 }
 
 /// Eine Portweiterleitung der Person (GET /api/isp/portfreigaben/me, Feld `portfreigaben`).
@@ -322,6 +325,144 @@ class PortDaten {
       );
 }
 
+/// Ein Netzwerk-Antrag bzw. das eigene Netz daraus (GET /api/isp/vlan-requests?nur=meine).
+/// Nicht zu verwechseln mit dem Anschluss (Dose der Wohnung).
+class NetzAntrag {
+  const NetzAntrag({
+    required this.id,
+    required this.status,
+    this.name,
+    this.zweck = '',
+    this.subnet = false,
+    this.vxlan = false,
+    this.vlan,
+    this.subnetV4,
+    this.eigentuemer = false,
+    this.mitnutzer = false,
+    this.mitnutzerEmails = const [],
+    this.mitWlan = false,
+    this.wlanPasswort,
+    this.wlanAenderbar = false,
+    this.einstellungen,
+    this.ablehnungGrund,
+    this.vrfName,
+    this.vxlanText,
+    this.wohnung,
+    this.groesse,
+    this.geraete,
+    this.internet = true,
+  });
+  final int id;
+
+  /// 'pending' | 'approved' | 'deployed' | 'rejected'
+  final String status;
+  final String? name;
+  final String zweck;
+
+  /// true: Netz mit Router und DHCP von Rosenweg; false: nur das VLAN.
+  final bool subnet;
+  final bool vxlan;
+  final int? vlan;
+  final String? subnetV4;
+
+  /// Antragsteller (darf aendern und loeschen) bzw. Mitnutzer (darf sich austragen).
+  final bool eigentuemer;
+  final bool mitnutzer;
+  final List<String> mitnutzerEmails;
+  final bool mitWlan;
+  final String? wlanPasswort;
+
+  /// Das Netz ist in UniFi angelegt: erst dann laesst sich das WLAN-Passwort setzen.
+  final bool wlanAenderbar;
+  final Map<String, dynamic>? einstellungen;
+  final String? ablehnungGrund;
+  final String? vrfName;
+  final String? vxlanText;
+  final String? wohnung;
+  final String? groesse;
+  final int? geraete;
+  final bool internet;
+
+  factory NetzAntrag.aus(Map<String, dynamic> j) {
+    final vx = j['art'] == 'vxlan';
+    return NetzAntrag(
+      id: _zahl(j['id']) ?? 0,
+      status: _text(j['status']) ?? 'pending',
+      name: _text(j['gewuenschter_name']),
+      zweck: _text(j['zweck']) ?? '',
+      subnet: j['kind'] == 'subnet',
+      vxlan: vx,
+      vlan: _zahl(j['vlan_id']),
+      subnetV4: _text(j['subnet_v4']),
+      eigentuemer: j['is_owner'] == true,
+      mitnutzer: j['is_mitnutzer'] == true,
+      mitnutzerEmails: [for (final e in (j['mitnutzer_emails'] as List? ?? const [])) '$e'],
+      mitWlan: j['with_wlan'] == true,
+      wlanPasswort: _text(j['wlan_password']),
+      wlanAenderbar: _text(j['unifi_network_id']) != null,
+      einstellungen: j['einstellungen'] is Map<String, dynamic> ? j['einstellungen'] as Map<String, dynamic> : null,
+      ablehnungGrund: _text(j['ablehnung_grund']),
+      vrfName: _text(j['vrf_name']),
+      vxlanText: !vx
+          ? null
+          : '${_text(j['vxlan_name']) ?? 'VXLAN'}${j['vxlan_vni'] != null ? ' (VNI ${j['vxlan_vni']})' : ''}, innen '
+              '${j['vxlan_innen'] == 'untagged' ? 'ungetaggt' : 'Tag ${j['vxlan_innen']}'}',
+      wohnung: _text(j['wohnung_bezeichnung']),
+      groesse: _text(j['gewuenschte_groesse']),
+      geraete: _zahl(j['geraete_anzahl']),
+      internet: j['internet_zugriff'] != false,
+    );
+  }
+
+  String get titel => name ?? 'Netz ohne Namen';
+  bool get laeuft => status == 'approved' || status == 'deployed';
+
+  String get statusText => switch (status) {
+        'pending' => 'Beantragt – wartet auf die Technik',
+        'approved' => 'Genehmigt – wird eingerichtet',
+        'deployed' => 'In Betrieb',
+        'rejected' => 'Abgelehnt',
+        _ => status,
+      };
+
+  String get artText => vxlan ? 'Netz im VXLAN' : (subnet ? 'Netz mit Router und DHCP' : 'Nur VLAN');
+
+  /// Wie der Server: das WLAN des Netzes gibt es fuer Antragsteller und Mitnutzer, sobald es genehmigt ist.
+  bool get wlanSichtbar => mitWlan && (eigentuemer || mitnutzer) && laeuft;
+}
+
+/// Der Server schreibt "4 Gerät(e) im VLAN": hier mit richtiger Ein- und Mehrzahl.
+String? mehrzahl(String? text) =>
+    text?.replaceAllMapped(RegExp(r'(\d+) Gerät\(e\)'), (m) => m[1] == '1' ? '1 Gerät' : '${m[1]} Geräte');
+
+/// Dieselbe Regel wie der Server (VLAN_NAME_RE): leer erlaubt, sonst 1–32 Zeichen ohne Umlaute.
+String? netzNameFehler(String name) =>
+    name.isEmpty || RegExp(r'^[A-Za-z0-9 ._-]{1,32}$').hasMatch(name) ? null : 'Höchstens 32 Zeichen: Buchstaben ohne Umlaute, Ziffern, Leerzeichen und . _ -';
+
+/// Dieselbe Regel wie der Server (lib/wlan-ppsk.js passwortFehler).
+String? wlanPasswortFehler(String pw) {
+  if (pw.length < 8 || pw.length > 63) return 'Das Passwort braucht 8 bis 63 Zeichen.';
+  if (!RegExp(r'^[\x20-\x7e]+$').hasMatch(pw)) return 'Nur druckbare Zeichen ohne Umlaute.';
+  if (pw != pw.trim()) return 'Kein Leerzeichen am Anfang oder Ende.';
+  return null;
+}
+
+/// E-Mail-Adressen aus einem Feld (Komma, Strichpunkt, Leerzeichen, Zeile); wie der Server
+/// klein geschrieben, ohne Doppel. [ungueltig] sammelt, was keine Adresse ist.
+List<String> mitnutzerAusText(String text, {List<String>? ungueltig}) {
+  final aus = <String>{};
+  for (final roh in text.split(RegExp(r'[,;\s]+'))) {
+    final e = roh.trim().toLowerCase();
+    if (e.isEmpty) continue;
+    if (RegExp(r'^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$').hasMatch(e)) {
+      aus.add(e);
+    } else {
+      ungueltig?.add(e);
+    }
+  }
+  return aus.toList();
+}
+
 String hausName(int h) => h == 0 ? 'Kooperation (RK)' : 'Haus $h';
 
 enum WlanArt { haus, kooperation, eigenesNetz }
@@ -455,9 +596,12 @@ class VpnKonto {
 
 /// Wohin ein neues VPN-Konto fuehrt (GET /api/isp/vpn-accounts/options).
 class VpnOption {
-  const VpnOption({required this.vlan, required this.name});
+  const VpnOption({required this.vlan, required this.name, this.wohnungId});
   final int vlan;
   final String name;
+
+  /// Die Einheit dahinter (fuer Netzwerk-Antraege: `wohnung_id`).
+  final int? wohnungId;
 
   factory VpnOption.aus(Map<String, dynamic> j) {
     final art = switch ('${j['kind']}') {
@@ -467,7 +611,7 @@ class VpnOption {
       _ => 'Netz',
     };
     final bez = _text(j['bezeichnung']);
-    return VpnOption(vlan: _zahl(j['vlan']) ?? 0, name: bez == null ? art : '$art $bez');
+    return VpnOption(vlan: _zahl(j['vlan']) ?? 0, name: bez == null ? art : '$art $bez', wohnungId: _zahl(j['wohnung_id']));
   }
 }
 
@@ -594,6 +738,28 @@ class IspApi {
       api.post('/api/isp/subscribers/me/$anschluss/reservierungen', {'ip': ip, 'mac': mac, 'bezeichnung': bezeichnung});
 
   Future<void> reservierungLoesen(int anschluss, int reservierung) => api.delete('/api/isp/subscribers/me/$anschluss/reservierungen/$reservierung');
+
+  /// Netzwerk-Antraege und eigene Netze der Person (eigene und mitgenutzte).
+  Future<List<NetzAntrag>> netzAntraege() async {
+    final j = await api.objekt('/api/isp/vlan-requests?nur=meine');
+    return [for (final v in (j['vlan_requests'] as List? ?? const [])) if (v is Map<String, dynamic>) NetzAntrag.aus(v)];
+  }
+
+  /// Felder wie im Web: wohnung_id, kind (vlan|subnet), with_wlan, gewuenschter_name, zweck,
+  /// gewuenschte_groesse, geraete_anzahl, internet_zugriff, mitnutzer_emails.
+  Future<void> netzBeantragen(Map<String, dynamic> felder) => api.post('/api/isp/vlan-requests', {...felder, 'andere_vlans_zugriff': false});
+
+  /// Aendern geht fuer den Antragsteller, solange die Technik nicht entschieden hat.
+  Future<void> netzAendern(int id, Map<String, dynamic> felder) => api.put('/api/isp/vlan-requests/$id', felder);
+
+  /// Antragsteller: zurueckziehen bzw. Netz abbauen. Mitnutzer: nur sich selbst austragen.
+  Future<void> netzLoeschen(int id) => api.delete('/api/isp/vlan-requests/$id');
+
+  /// WLAN-Passwort des eigenen Netzes setzen; ohne [passwort] wuerfelt der Server. Liefert das neue.
+  Future<String?> netzWlanPasswort(int id, {String? passwort}) async {
+    final j = await api.put('/api/isp/vlan-requests/$id/wlan-passwort', {'passwort': ?passwort});
+    return j is Map<String, dynamic> ? _text(j['wlan_password']) : null;
+  }
 
   /// Portweiterleitungen der Person samt moeglicher Ziele (reservierte Geraete, eigene Netze).
   Future<PortDaten> portfreigaben() async => PortDaten.aus(await api.objekt('/api/isp/portfreigaben/me'));

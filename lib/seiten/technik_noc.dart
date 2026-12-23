@@ -592,7 +592,11 @@ class _TkNocSeiteState extends State<TkNocSeite> {
                 ),
               ]),
             ]),
-            if (fehler != null)
+            // Jeder Eintrag behält seinen Platz in der Liste – sonst würden die Blöcke weiter unten
+            // neu angelegt (und lüden doppelt), sobald hier etwas dazukommt.
+            if (fehler == null)
+              const SizedBox.shrink()
+            else
               Container(
                 key: const ValueKey('noc-fehler'),
                 margin: const EdgeInsets.only(top: 12),
@@ -606,7 +610,7 @@ class _TkNocSeiteState extends State<TkNocSeite> {
               ),
             const SizedBox(height: 14),
             Wrap(spacing: 8, runSpacing: 8, children: _dienste()),
-            if (d != null && d.wacht.isNotEmpty) _wacht(d.wacht),
+            if (d != null && d.wacht.isNotEmpty) _wacht(d.wacht) else const SizedBox.shrink(),
             const SizedBox(height: 16),
             _mailGitter(d, u),
             NocBlockKopf(

@@ -13,6 +13,7 @@ import 'technik_anschluss.dart';
 import 'technik_netze.dart';
 import 'technik_ports.dart';
 import 'technik_v6.dart';
+import 'technik_web.dart';
 import 'technik_senden.dart';
 
 /// Technik-Sicht (wie isp-admin.html): Reiter wie im Web, je mit Zaehler der offenen Antraege.
@@ -92,6 +93,10 @@ class _TechnikSeiteState extends State<TechnikSeite> {
         ReiterSeite(
           reiter: const ReiterEintrag(id: 'ips', titel: 'Fix-IPs', symbol: Icons.pin_drop_outlined),
           seite: (_) => TkFixIpSeite(api: widget.api, fehlerAnzeige: (f, nochmals) => TkFehler(fehler: f, nochmals: nochmals)),
+        ),
+        ReiterSeite(
+          reiter: const ReiterEintrag(id: 'rp', titel: 'Routing', symbol: Icons.alt_route),
+          seite: (_) => TkWebSeite(api: widget.api, fehlerAnzeige: (f, nochmals) => TkFehler(fehler: f, nochmals: nochmals)),
         ),
       ]);
 }

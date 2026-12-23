@@ -153,13 +153,13 @@ class TkZugriffFilter {
   String? get bisIso => bis == null ? null : DateTime(bis!.year, bis!.month, bis!.day, 23, 59, 59).toUtc().toIso8601String();
 
   Map<String, String> get abfrage => {
-        if (vonIso != null) 'von': vonIso!,
-        if (bisIso != null) 'bis': bisIso!,
-        if (_t(quelle) != null) 'quelle': _t(quelle)!,
-        if (_t(aktion) != null) 'aktion': _t(aktion)!,
-        if (_t(person) != null) 'person': _t(person)!,
-        if (_t(pfad) != null) 'pfad': _t(pfad)!,
-        if (_t(server) != null) 'server': _t(server)!,
+        'von': ?vonIso,
+        'bis': ?bisIso,
+        'quelle': ?_t(quelle),
+        'aktion': ?_t(aktion),
+        'person': ?_t(person),
+        'pfad': ?_t(pfad),
+        'server': ?_t(server),
       };
 }
 
@@ -246,7 +246,7 @@ String _mit(String pfad, Map<String, String> abfrage) => abfrage.isEmpty ? pfad 
 extension TechnikBerichteApi on IspApi {
   /// Problemmeldungen; [offen] zaehlt ueber alle Apps (Zaehler am Reiter), unabhaengig vom Filter.
   Future<({List<TkProblem> meldungen, List<TkProblemPaket> pakete, int offen})> tkProblemmeldungen({String status = 'offen', String? paket}) async {
-    final j = await api.objekt(_mit('/api/isp/noc/problemmeldungen', {'status': status, if (_t(paket) != null) 'paket': _t(paket)!}));
+    final j = await api.objekt(_mit('/api/isp/noc/problemmeldungen', {'status': status, 'paket': ?_t(paket)}));
     final pakete = <TkProblemPaket>[for (final p in _liste(j['pakete'])) (paket: _t(p['paket']) ?? '', anzahl: _z(p['anzahl']) ?? 0, offen: _z(p['offen']) ?? 0)];
     return (meldungen: [for (final m in _liste(j['meldungen'])) TkProblem.aus(m)], pakete: pakete, offen: pakete.fold<int>(0, (n, p) => n + p.offen));
   }
@@ -258,12 +258,12 @@ extension TechnikBerichteApi on IspApi {
 
   /// Zugriffsprotokoll. Der Server haelt jede Suche selbst fest – nur auf Wunsch der Person rufen.
   Future<TkZugriffSeite> tkZugriffe(TkZugriffFilter f, {String? weiter}) async {
-    final j = await api.objekt(_mit('/api/isp/noc/zugriffe', {...f.abfrage, 'limit': '200', if (weiter != null) 'weiter': weiter}));
+    final j = await api.objekt(_mit('/api/isp/noc/zugriffe', {...f.abfrage, 'limit': '200', 'weiter': ?weiter}));
     final z = _objekt(j['zeitraum']);
     return (eintraege: [for (final e in _liste(j['eintraege'])) TkZugriff.aus(e)], weiter: _t(j['weiter']), von: _t(z['von']), bis: _t(z['bis']), tage: _z(j['aufbewahrung_tage']) ?? 90);
   }
 
   /// Zeitleiste einer Person: per Nummer ([userId]) oder Konto/Name ([person], mind. 2 Zeichen).
   Future<TkZeitleiste> tkZeitleiste({String? userId, String? person, String? von, String? bis}) async => TkZeitleiste.aus(await api.objekt(
-      _mit('/api/isp/noc/zugriffe/zeitleiste', {if (userId != null) 'user_id': userId else if (person != null) 'person': person, if (von != null) 'von': von, if (bis != null) 'bis': bis})));
+      _mit('/api/isp/noc/zugriffe/zeitleiste', {'user_id': ?userId, if (userId == null) 'person': ?person, 'von': ?von, 'bis': ?bis})));
 }

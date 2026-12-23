@@ -12,7 +12,7 @@ const appAngaben = RosenwegApp(
   kennung: 'ch.rosenweg4303.internet',
   name: 'Rosenweg ISP',
   ordner: 'rosenweg-internet',
-  beschreibung: 'WLAN, VPN, Anschluss und Störungen im Rosenweg-Netz.',
+  beschreibung: 'Anschluss, Störungen im Haus, WLAN, VPN, Speedtest und Mailboxen im Rosenweg-Netz.',
   quelle: 'https://github.com/Rosenweg/rosenweg-isp',
   logo: AssetImage('assets/logo/rosenweg-internet-512.png'),
   // Farbe des Anmeldeschirms wie der Logo-Grund (assets/logo/erzeugen.sh GRUPPE);

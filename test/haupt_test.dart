@@ -131,10 +131,10 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Handy von Erika'), findsOneWidget);
     expect(find.textContaining('Schlüssel nicht auf diesem Gerät'), findsNWidgets(2));
-    await t.tap(find.text('Neues VPN-Profil'));
+    await t.tap(find.text('Neues VPN-Konto'));
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextField), 'Tablet');
-    await t.tap(find.text('Profil anlegen'));
+    await t.tap(find.text('VPN-Konto anlegen'));
     await t.pumpAndSettle();
 
     final post = a.anfragen.singleWhere((r) => r.methode == 'POST' && r.pfad == '/api/isp/vpn-accounts');
@@ -150,12 +150,12 @@ void main() {
     expect(base64.encode(wgOeffentlichAus(base64.decode(privat))), body['public_key']);
     expect(jsonEncode(a.anfragen.map((r) => r.koerper).toList()), isNot(contains(privat)));
     expect(konfig, isNot(contains('%PRIVATKEY%')));
-    // Danach: Profil mit QR zum Import
+    // Danach: Konto mit QR zum Import
     expect(find.text('Tablet'), findsWidgets);
     expect(t.widget<QrBild>(find.byType(QrBild)).data, konfig);
   });
 
-  testWidgets('VPN: Profil auf anderem Geraet zeigt keinen Schluessel; Loeschen entfernt auch lokal', (t) async {
+  testWidgets('VPN: Konto auf anderem Geraet zeigt keinen Schluessel; Loeschen entfernt auch lokal', (t) async {
     final a = await zeigen(t, const Size(412, 1600));
     vpn.daten[1] = '[Interface]\nPrivateKey = lokal\n';
     await t.tap(find.text('VPN').last);
@@ -193,18 +193,33 @@ void main() {
     final a = await zeigen(t, const Size(412, 1600));
     await t.tap(find.text('Mail').last);
     await t.pumpAndSettle();
-    await t.tap(find.text('Neue Mailbox'));
+    await t.tap(find.text('Mailbox beantragen'));
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextField).first, 'Ab..c');
-    await t.tap(find.text('Mailbox beantragen'));
+    await t.tap(find.text('Beantragen'));
     await t.pumpAndSettle();
     expect(find.textContaining('Nur Buchstaben'), findsOneWidget);
     await t.enterText(find.byType(TextField).first, 'erika.privat');
-    await t.tap(find.text('Mailbox beantragen'));
+    await t.tap(find.text('Beantragen'));
     await t.pumpAndSettle();
     expect(find.text('erika.privat@beispiel.example'), findsOneWidget);
     expect(find.text('Beispiel-Neu-5678'), findsOneWidget);
     expect(a.anfragen.last.pfad, '/api/isp/mailbox-requests');
+  });
+
+  testWidgets('Mail: Funktionsadresse geht an die Technik, kein Passwort, Liste zeigt das Warten', (t) async {
+    await zeigen(t, const Size(412, 1600));
+    await t.tap(find.text('Mail').last);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Mailbox beantragen'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Funktionsadressen wie info@'), findsOneWidget);
+    await t.enterText(find.byType(TextField).first, 'info');
+    await t.tap(find.text('Beantragen'));
+    await t.pumpAndSettle();
+    expect(find.text('Beispiel-Neu-5678'), findsNothing);
+    expect(find.textContaining('prüft zuerst die Technik'), findsOneWidget);
+    expect(find.text('Wartet auf die Technik'), findsOneWidget);
   });
 
   testWidgets('Geteiltes Telefon: dieselben Bereiche und Rechte wie am eigenen Geraet', (t) async {
@@ -224,7 +239,7 @@ void main() {
     expect(find.text('Gast-WLAN'), findsOneWidget);
     await t.tap(find.text('VPN').last);
     await t.pumpAndSettle();
-    await t.tap(find.text('Neues VPN-Profil'));
+    await t.tap(find.text('Neues VPN-Konto'));
     await t.pumpAndSettle();
     expect(find.textContaining('Bewohner mit einer Wohnung'), findsOneWidget);
   });

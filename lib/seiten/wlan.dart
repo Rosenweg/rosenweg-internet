@@ -14,7 +14,7 @@ import '../qr_bild.dart';
 /// Entscheid Stefan 28.11.2026.
 class WlanSeite extends StatefulWidget {
   const WlanSeite({super.key, required this.api, required this.dienste});
-  final InternetApi api;
+  final IspApi api;
   final Dienste dienste;
 
   @override

@@ -193,7 +193,7 @@ class _TechnikSeiteState extends State<TechnikSeite> {
         // Das Lagebild aus isp-admin.html (js/noc-cockpit.js); im Web steht es über den Reitern
         ReiterSeite(
           reiter: const ReiterEintrag(id: 'noc', titel: 'NOC', symbol: Icons.monitor_heart_outlined),
-          seite: (_) => TkNocSeite(api: widget.api, dienste: widget.dienste),
+          seite: (_) => TkNocReiter(api: widget.api, dienste: widget.dienste),
         ),
       ]);
 }

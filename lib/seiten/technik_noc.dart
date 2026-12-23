@@ -163,7 +163,10 @@ class NocBlockKopf extends StatelessWidget {
 
 /// Die Uhr im Kopf; tickt für sich, damit nicht das ganze Lagebild jede Sekunde neu baut.
 class _Uhr extends StatefulWidget {
-  const _Uhr();
+  const _Uhr({this.utc = false});
+
+  /// Wandbild: zusätzlich die Weltzeit, wie auf dem Wandbildschirm.
+  final bool utc;
 
   @override
   State<_Uhr> createState() => _UhrState();
@@ -188,7 +191,8 @@ class _UhrState extends State<_Uhr> {
   Widget build(BuildContext context) {
     final d = DateTime.now();
     String z(int n) => n.toString().padLeft(2, '0');
-    return Text('${z(d.hour)}:${z(d.minute)}:${z(d.second)}', style: _klein);
+    final u = d.toUtc();
+    return Text('${z(d.hour)}:${z(d.minute)}:${z(d.second)}${widget.utc ? '  ·  UTC ${z(u.hour)}:${z(u.minute)}:${z(u.second)}' : ''}', style: _klein);
   }
 }
 
@@ -225,13 +229,49 @@ class _WanVerlauf extends CustomPainter {
   bool shouldRepaint(_WanVerlauf alt) => true;
 }
 
-/// Reiter «NOC» der Technik: das Lagebild aus isp-admin.html bzw. vom Wandbildschirm
-/// (js/noc-cockpit.js). Lädt wie das eingebettete Cockpit alle 30 Sekunden neu.
+/// Reiter «NOC» der Technik. Zeigt das Lagebild wie in isp-admin.html (alle 30 Sekunden neu)
+/// und schaltet auf Wunsch in den Wandbild-Modus von noc-fullscreen.html: alle 5 Sekunden neu,
+/// grössere Schrift, Weltzeit im Kopf. Einen Wandbild-Token braucht die App nicht – sie ist angemeldet.
+class TkNocReiter extends StatefulWidget {
+  const TkNocReiter({super.key, required this.api, required this.dienste});
+  final IspApi api;
+  final Dienste dienste;
+
+  @override
+  State<TkNocReiter> createState() => _TkNocReiterState();
+}
+
+class _TkNocReiterState extends State<TkNocReiter> {
+  bool _wandbild = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    // der Schlüssel legt das Lagebild beim Umschalten neu an: alle Takte laufen dann im neuen Abstand
+    final seite = TkNocSeite(
+      key: ValueKey(_wandbild),
+      api: widget.api,
+      dienste: widget.dienste,
+      intervall: Duration(seconds: _wandbild ? 5 : 30),
+      wandbild: _wandbild,
+      umschalten: () => setState(() => _wandbild = !_wandbild),
+    );
+    return _wandbild ? MediaQuery(data: mq.copyWith(textScaler: TextScaler.linear(mq.textScaler.scale(100) / 100 * 1.25)), child: seite) : seite;
+  }
+}
+
+/// Das Lagebild aus isp-admin.html bzw. vom Wandbildschirm (js/noc-cockpit.js).
 class TkNocSeite extends StatefulWidget {
-  const TkNocSeite({super.key, required this.api, required this.dienste, this.intervall = const Duration(seconds: 30), this.jetzt});
+  const TkNocSeite({super.key, required this.api, required this.dienste, this.intervall = const Duration(seconds: 30), this.jetzt, this.wandbild = false, this.umschalten});
   final IspApi api;
   final Dienste dienste;
   final Duration intervall;
+
+  /// Wandbild-Modus: Weltzeit im Kopf, mehr Rand.
+  final bool wandbild;
+
+  /// Schaltet zwischen Lagebild und Wandbild um; ohne Angabe fehlt der Knopf.
+  final VoidCallback? umschalten;
 
   /// Für Tests: die Uhr, an der das Alter der Befunde gemessen wird.
   final DateTime Function()? jetzt;
@@ -581,15 +621,22 @@ class _TkNocSeiteState extends State<TkNocSeite> {
         color: _grund,
         child: DefaultTextStyle.merge(
           style: const TextStyle(color: _text),
-          child: _actions ? TkNocActionsAnsicht(api: widget.api, dienste: widget.dienste, zurueck: () => setState(() => _actions = false)) : ListView(padding: const EdgeInsets.all(16), children: [
+          child: _actions ? TkNocActionsAnsicht(api: widget.api, dienste: widget.dienste, zurueck: () => setState(() => _actions = false)) : ListView(padding: EdgeInsets.all(widget.wandbild ? 24 : 16), children: [
             Wrap(spacing: 10, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, alignment: WrapAlignment.spaceBetween, children: [
               Wrap(spacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
                 KeyedSubtree(key: const ValueKey('noc-gesamt'), child: NocLed(_gesamt)),
                 const Text('NETWORK · OPS · COCKPIT', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: _hell, letterSpacing: 0.6)),
-                const _Uhr(),
+                _Uhr(utc: widget.wandbild),
               ]),
               Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
                 Text('Auto-Refresh ${widget.intervall.inSeconds}s', style: _klein),
+                if (widget.umschalten != null)
+                  OutlinedButton(
+                    key: const ValueKey('noc-wandbild'),
+                    onPressed: widget.umschalten,
+                    style: OutlinedButton.styleFrom(foregroundColor: _hell, side: const BorderSide(color: _grau), visualDensity: VisualDensity.compact),
+                    child: Text(widget.wandbild ? 'Wandbild aus' : 'Wandbild', style: _fest),
+                  ),
                 OutlinedButton(
                   onPressed: _jetztAlles,
                   style: OutlinedButton.styleFrom(foregroundColor: _hell, side: const BorderSide(color: _grau), visualDensity: VisualDensity.compact),

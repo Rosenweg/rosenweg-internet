@@ -15,7 +15,7 @@ const _fest = TextStyle(fontFamily: 'monospace');
 
 /// Fehler einer Liste als ruhiger Hinweis in der Seite – für Reiter, die der Server nur der Gruppe Technik gibt.
 class TkNurTechnikFehler extends StatelessWidget {
-  const TkNurTechnikFehler({required this.fehler, required this.nochmals});
+  const TkNurTechnikFehler({super.key, required this.fehler, required this.nochmals});
   final Object fehler;
   final VoidCallback nochmals;
 

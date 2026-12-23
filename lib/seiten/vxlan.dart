@@ -127,7 +127,7 @@ class _VxlanSeiteState extends State<VxlanSeite> {
         ],
       ),
     );
-    c.dispose();
+    // Der Regler wird nicht von Hand entsorgt: der Dialog zeichnet beim Schliessen noch damit.
     return w;
   }
 
@@ -155,7 +155,6 @@ class _VxlanSeiteState extends State<VxlanSeite> {
         ],
       ),
     );
-    c.dispose();
     return q;
   }
 

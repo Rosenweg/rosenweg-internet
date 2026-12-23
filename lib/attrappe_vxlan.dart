@@ -26,7 +26,7 @@ class VxAttrappe {
       'wg_schluessel': 'Um91dGVyLWV4YW1wbGUta2V5LW5vdC1yZWFsLTAwMDA=', 'tunnel_port': 4789,
       'router': {'id': 1, 'bezeichnung': 'Usernetz-Router Haus 9', 'art': 'routeros', 'client_vlan_id': 99},
       'gegenstellen': [
-        {'adresse': '100.64.139.101', 'bezeichnung': 'Router Hobbyraum', 'schluessel': _schluessel, 'transfer_ip': '10.255.5.2', 'freigabe': 'wartet', 'wartet_auf': 'wohnung'},
+        <String, dynamic>{'adresse': '100.64.139.101', 'bezeichnung': 'Router Hobbyraum', 'schluessel': _schluessel, 'transfer_ip': '10.255.5.2', 'freigabe': 'wartet', 'wartet_auf': 'wohnung'},
       ],
       'wohnungen': [
         {'wohnung_id': 3, 'eingeladen_am': null, 'angenommen_am': '2026-12-01T10:00:00Z', 'bezeichnung': 'RW9-3.OG'},
@@ -60,7 +60,7 @@ class VxAttrappe {
       'wg_schluessel': 'V2Vya2hvZi1leGFtcGxlLWtleS1ub3QtcmVhbC0wMDA=', 'tunnel_port': 4789,
       'router': {'id': 3, 'bezeichnung': 'Usernetz-Router Haus 13', 'art': 'routeros', 'client_vlan_id': 139},
       'gegenstellen': [
-        {'adresse': '100.64.1.20', 'bezeichnung': 'Werkhof-Switch', 'schluessel': _schluessel, 'transfer_ip': '10.255.8.2', 'freigabe': 'wartet', 'wartet_auf': 'technik'},
+        <String, dynamic>{'adresse': '100.64.1.20', 'bezeichnung': 'Werkhof-Switch', 'schluessel': _schluessel, 'transfer_ip': '10.255.8.2', 'freigabe': 'wartet', 'wartet_auf': 'technik'},
       ],
       'wohnungen': [
         {'wohnung_id': 12, 'eingeladen_am': '2026-12-10T10:00:00Z', 'angenommen_am': '2026-12-11T10:00:00Z', 'bezeichnung': '13.Hobbyraum'},

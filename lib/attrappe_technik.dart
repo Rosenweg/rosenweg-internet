@@ -1235,6 +1235,106 @@ class TechnikAttrappe {
     return _nein(404, 'Nicht gefunden: $methode $p');
   }
 
+  /// Wartungen und Stoerungen (Reiter «Wartungen»), in der Reihenfolge des Servers: laufend, geplant, abgeschlossen.
+  final wartungen = <Map<String, dynamic>>[
+    {
+      'id': 11, 'title': 'Glasfaser-Störung Haus 9', 'description': 'Der Anbieter sucht den Fehler.', 'severity': 'critical', 'status': 'active', 'scope': {'houses': [9]},
+      'start_at': '2026-12-23T08:00:00Z', 'end_at': null, 'notify_email': true, 'notify_whatsapp': true, 'notify_lead_time_minutes': 0, 'auto_source': 'manual',
+      'notify_email_pre_at': null, 'notify_start_at': '2026-12-23T08:01:00Z', 'notify_end_at': null,
+    },
+    {
+      'id': 12, 'title': 'Switch-Tausch RW13', 'description': null, 'severity': 'info', 'status': 'planned', 'scope': {'houses': [13], 'vlans': [139]},
+      'start_at': '2026-12-28T05:00:00Z', 'end_at': '2026-12-28T06:00:00Z', 'notify_email': true, 'notify_whatsapp': false, 'notify_lead_time_minutes': 60, 'auto_source': 'manual',
+      'notify_email_pre_at': null, 'notify_start_at': null, 'notify_end_at': null,
+    },
+    {
+      'id': 13, 'title': 'UniFi-Update AP RW9-3.OG', 'description': null, 'severity': 'warning', 'status': 'completed', 'scope': {'all': true},
+      'start_at': '2026-12-20T02:00:00Z', 'end_at': '2026-12-20T02:10:00Z', 'notify_email': false, 'notify_whatsapp': false, 'notify_lead_time_minutes': 60,
+      'auto_source': 'unifi_device_update', 'notify_email_pre_at': '2026-12-20T01:00:00Z', 'notify_start_at': '2026-12-20T02:00:00Z', 'notify_end_at': '2026-12-20T02:10:00Z',
+    },
+  ];
+  var _naechsteWartung = 20;
+
+  /// Meldungen der Proxmox-Hosts (Reiter «Host-Meldungen»), neueste zuerst.
+  final hostMeldungen = <Map<String, dynamic>>[
+    {'id': 33, 'host': 'pve3', 'severity': 'warning', 'subject': 'Backup dauerte lange', 'body': null, 'received_at': '2026-12-23T03:10:00Z', 'read_at': null},
+    {'id': 32, 'host': 'pve1', 'severity': 'info', 'subject': 'cron: apt-daily', 'body': 'Nichts zu tun.', 'received_at': '2026-12-22T06:00:00Z', 'read_at': '2026-12-22T07:00:00Z'},
+    {'id': 31, 'host': 'pve2', 'severity': 'error', 'subject': 'ZFS pool degraded', 'body': 'pool: tank\nstate: DEGRADED', 'received_at': '2026-12-21T22:00:00Z', 'read_at': null},
+  ];
+
+  /// Tests: der Server lehnt Wartungen und Host-Meldungen ab (Rolle entzogen).
+  bool meldungenVerboten = false;
+
+  /// [darf] = Technik/Praesident. Die oeffentliche Liste (/public) fuehrt die Haupt-Attrappe.
+  ApiAntwort? _meldungenTechnik(String methode, Uri uri, Map<dynamic, dynamic> k, {required bool darf}) {
+    final p = uri.path;
+    final w = RegExp(r'^/api/isp/maintenance(?:/(\d+)(/notify)?)?$').firstMatch(p);
+    final h = RegExp(r'^/api/pve-messages(?:/(read|\d+))?$').firstMatch(p);
+    if (w == null && h == null) return null;
+    final erlaubt = darf && !meldungenVerboten;
+    if (h != null) {
+      if (!erlaubt) return _nein(403, 'Nur Admin');
+      if (methode == 'GET' && h.group(1) == null) {
+        return (status: 200, json: {'messages': hostMeldungen, 'unread': hostMeldungen.where((m) => m['read_at'] == null).length});
+      }
+      if (methode == 'POST' && h.group(1) == 'read') {
+        final ids = k['ids'] is List ? (k['ids'] as List) : null;
+        for (final m in hostMeldungen) {
+          if (m['read_at'] == null && (ids == null || ids.isEmpty || ids.contains(m['id']))) m['read_at'] = '2026-12-23T20:00:00Z';
+        }
+        return (status: 200, json: {'ok': true});
+      }
+      if (methode == 'DELETE' && int.tryParse(h.group(1) ?? '') != null) {
+        hostMeldungen.removeWhere((m) => m['id'] == int.parse(h.group(1)!));
+        return (status: 200, json: {'ok': true});
+      }
+      return _nein(404, 'Nicht gefunden: $methode $p');
+    }
+    if (methode == 'GET' && w!.group(1) == null) {
+      // ohne Schreibrecht: nur Laufendes und Geplantes in Kurzform, kein 403
+      if (!erlaubt) {
+        return (status: 200, json: {'maintenance': [for (final m in wartungen) if (m['status'] == 'active' || m['status'] == 'planned') {'id': m['id'], 'title': m['title'], 'status': m['status']}], 'can_write': false});
+      }
+      return (status: 200, json: {'maintenance': wartungen, 'can_write': true});
+    }
+    if (!erlaubt) return _nein(403, 'Nur Technik oder Präsident');
+    if (w!.group(1) == null) {
+      if (methode != 'POST') return _nein(404, 'Nicht gefunden: $methode $p');
+      if ('${k['title'] ?? ''}'.isEmpty) return _nein(400, 'title Pflicht');
+      final zeile = <String, dynamic>{
+        'auto_source': 'manual', 'notify_email_pre_at': null, 'notify_start_at': null, 'notify_end_at': null,
+        for (final e in k.entries) '${e.key}': e.value,
+        'id': _naechsteWartung++,
+      };
+      wartungen.insert(0, zeile);
+      return (status: 200, json: zeile);
+    }
+    final m = wartungen.where((m) => m['id'] == int.parse(w.group(1)!)).firstOrNull;
+    if (m == null) return _nein(404, 'Nicht gefunden');
+    if (w.group(2) != null) {
+      if (methode != 'POST') return _nein(404, 'Nicht gefunden: $methode $p');
+      final art = uri.queryParameters['kind'] ?? 'pre';
+      if (!const ['pre', 'start', 'end'].contains(art)) return _nein(400, 'kind muss pre|start|end sein');
+      m[art == 'pre' ? 'notify_email_pre_at' : (art == 'start' ? 'notify_start_at' : 'notify_end_at')] = '2026-12-23T20:00:00Z';
+      return (status: 200, json: {'ok': true, 'kind': art, 'email': {'sent': m['notify_email'] == true ? 12 : 0}, 'whatsapp': {'sent': m['notify_whatsapp'] == true ? 5 : 0}});
+    }
+    if (methode == 'DELETE') {
+      wartungen.remove(m);
+      return (status: 200, json: {'ok': true});
+    }
+    if (methode == 'PUT') {
+      final vorher = m['status'];
+      for (final e in k.entries) {
+        m['${e.key}'] = e.value;
+      }
+      // wie der Server: der Wechsel des Status verschickt die Start- bzw. Ende-Meldung
+      if (vorher != 'active' && m['status'] == 'active') m['notify_start_at'] = '2026-12-23T20:00:00Z';
+      if (vorher != 'completed' && m['status'] == 'completed') m['notify_end_at'] = '2026-12-23T20:00:00Z';
+      return (status: 200, json: m);
+    }
+    return _nein(404, 'Nicht gefunden: $methode $p');
+  }
+
   ApiAntwort? _webTechnik(String methode, String p, Map<dynamic, dynamic> k) {
     final m = RegExp(r'^/api/isp/(reverse-proxy|redirects)(?:/(\d+))?$').firstMatch(p);
     if (m == null) return null;
@@ -1302,6 +1402,8 @@ class TechnikAttrappe {
     if (vpn != null) return vpn;
     final mail = _mailTechnik(methode, uri, k, darf: darf);
     if (mail != null) return mail;
+    final meldung = _meldungenTechnik(methode, uri, k, darf: darf);
+    if (meldung != null) return meldung;
     // Routing: Bewohner bekommen auf denselben Pfaden ihre eigenen Eintraege (Bewohner-Attrappe)
     if (darf) {
       if (methode != 'GET' && perEmail && RegExp(r'^/api/isp/(reverse-proxy|redirects)(/\d+)?$').hasMatch(p)) {

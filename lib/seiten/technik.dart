@@ -5,12 +5,14 @@ import 'package:rosenweg_basis/rosenweg_basis.dart';
 import '../daten.dart';
 import '../daten_technik.dart';
 import '../daten_technik_anschluss.dart';
+import '../daten_technik_meldungen.dart';
 import '../daten_technik_netze.dart';
 import '../daten_technik_ports.dart';
 import '../daten_technik_v6.dart';
 import '../dienste.dart';
 import 'technik_anschluss.dart';
 import 'technik_mail.dart';
+import 'technik_meldungen.dart';
 import 'technik_netze.dart';
 import 'technik_ports.dart';
 import 'technik_router.dart';
@@ -38,6 +40,8 @@ class _TechnikSeiteState extends State<TechnikSeite> {
   int _pf = 0;
   int _v6 = 0;
   int _allg = 0;
+  int _maint = 0;
+  int _pve = 0;
 
   void _zaehler(void Function() setzen) {
     if (mounted) setState(setzen);
@@ -67,6 +71,14 @@ class _TechnikSeiteState extends State<TechnikSeite> {
     try {
       final d = await widget.api.tkV6Antraege();
       _zaehler(() => _v6 = d.offen);
+    } catch (_) {}
+    try {
+      final d = await widget.api.tkWartungen();
+      _zaehler(() => _maint = d.where((m) => m.status == 'active').length);
+    } catch (_) {}
+    try {
+      final d = await widget.api.tkHostMeldungen();
+      _zaehler(() => _pve = d.ungelesen);
     } catch (_) {}
   }
 
@@ -112,6 +124,14 @@ class _TechnikSeiteState extends State<TechnikSeite> {
         ReiterSeite(
           reiter: const ReiterEintrag(id: 'mail', titel: 'Mailserver/PMG', symbol: Icons.mark_email_read_outlined),
           seite: (_) => TkMailSeite(api: widget.api, dienste: widget.dienste, fehlerAnzeige: (f, nochmals) => TkFehler(fehler: f, nochmals: nochmals)),
+        ),
+        ReiterSeite(
+          reiter: ReiterEintrag(id: 'maint', titel: 'Wartungen', symbol: Icons.campaign_outlined, zaehler: _maint),
+          seite: (_) => TkWartungSeite(api: widget.api, laufend: (n) => _zaehler(() => _maint = n), fehlerAnzeige: (f, nochmals) => TkFehler(fehler: f, nochmals: nochmals)),
+        ),
+        ReiterSeite(
+          reiter: ReiterEintrag(id: 'pvemsg', titel: 'Host-Meldungen', symbol: Icons.dvr_outlined, zaehler: _pve),
+          seite: (_) => TkHostMeldungenSeite(api: widget.api, ungelesen: (n) => _zaehler(() => _pve = n), fehlerAnzeige: (f, nochmals) => TkFehler(fehler: f, nochmals: nochmals)),
         ),
       ]);
 }

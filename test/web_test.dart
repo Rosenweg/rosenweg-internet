@@ -93,9 +93,10 @@ void main() {
       expect(liste.last.eintraege.map((e) => e.zweck), ['DKIM', 'Return-Path']);
     });
 
-    test('Fremde oeffentliche Routen bleiben weg', () async {
+    test('Fremde oeffentliche Routen: wie im Web als Anzeige dabei, als fremd gekennzeichnet', () async {
       final routen = await IspApi(RosenwegApi(_Leitung())).webRouten();
-      expect(routen.map((r) => r.hostname), ['cloud.beispiel.example', 'nas.haus9.example']);
+      expect(routen.map((r) => r.hostname), ['cloud.beispiel.example', 'nas.haus9.example', 'fremd.beispiel.example']);
+      expect(routen.map((r) => r.fremd), [false, false, true]);
     });
   });
 
@@ -164,7 +165,7 @@ void main() {
     await t.pumpAndSettle();
     final post = l.letzte('POST');
     expect(post.pfad, '/api/isp/reverse-proxy');
-    expect(post.koerper, {'hostname': 'neu.beispiel.example', 'backend_url': 'http://192.168.99.30:8080', 'public': false, 'auth_required': false, 'notizen': null});
+    expect(post.koerper, {'hostname': 'neu.beispiel.example', 'backend_url': 'http://192.168.99.30:8080', 'public': false, 'auth_required': false, 'notizen': null, 'owner_group': null});
     // zurueck in der Liste: neu geladen, mit Meldung; fuer Bewohner nie sofort aktiv
     expect(find.textContaining('Route angelegt.'), findsOneWidget);
     final neu = find.ancestor(of: find.text('neu.beispiel.example'), matching: find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('route-')));
@@ -342,7 +343,9 @@ void main() {
     await t.pumpAndSettle();
     expect(l.letzte('POST').koerper,
         {'source_host': 'umzug.beispiel.example', 'source_path': '/', 'target_url': 'https://neu.beispiel.example', 'http_code': 301, 'preserve_path': false, 'notizen': null});
-    expect(find.text('aktiv'), findsNWidgets(2));
+    expect(inKarte('umleitung-64', 'aktiv'), findsOneWidget);
+    final neu = find.ancestor(of: find.text('umzug.beispiel.example'), matching: find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('umleitung-')));
+    expect(find.descendant(of: neu, matching: find.text('aktiv')), findsOneWidget);
   });
 
   testWidgets('Reverse-Proxy loeschen: fragt nach, dann DELETE', (t) async {

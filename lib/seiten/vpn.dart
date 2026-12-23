@@ -212,6 +212,8 @@ class _VpnNeuSeiteState extends State<VpnNeuSeite> {
         case VpnSchluesselWeg.eigener:
           final r = await widget.api.vpnAnlegen(bezeichnung: bez, vlan: _vlan!, oeffentlich: eigener);
           if (!mounted) return;
+          // Angelegt: der Knopf dahinter dreht nicht weiter, waehrend die Angaben offen sind.
+          setState(() => _arbeitet = false);
           await _vorlageZeigen(context, r.vorlage!);
           if (mounted) Navigator.of(context).pop<VpnNeu>((id: r.id, konfig: null));
         case VpnSchluesselWeg.server:

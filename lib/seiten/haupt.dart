@@ -47,7 +47,10 @@ class _HauptState extends State<Haupt> {
   void initState() {
     super.initState();
     // Gruppen der Person (Auswahl «Gehört: der Gruppe …»); nach einem Personenwechsel laedt die Basis selbst neu.
-    unawaited(widget.sitzung.rechte.laden().then((_) {}, onError: (_) {}));
+    // Erst nach dem Aufbau: das Laden meldet sich sofort bei allen, die auf die Rechte hoeren.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(widget.sitzung.rechte.laden().then((_) {}, onError: (_) {}));
+    });
     if (widget.hintergrund == null) return;
     _abmeldenAbmelden = widget.sitzung.vorAbmelden(() => HintergrundAbfrage.abmelden(widget.sitzung.app));
     WidgetsBinding.instance.addPostFrameCallback((_) => _benachrichtigungen());

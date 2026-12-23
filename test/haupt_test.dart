@@ -92,6 +92,9 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Nochmals messen'), findsOneWidget);
     expect(find.textContaining('Gemessen im Kabel'), findsOneWidget);
+    // Die Karte «Störung melden» steht ueber der Messung
+    await t.dragUntilVisible(find.widgetWithText(FilledButton, 'Störung melden'), find.byType(ListView).first, const Offset(0, 200));
+    await t.pumpAndSettle();
     await t.tap(find.widgetWithText(FilledButton, 'Störung melden'));
     await t.pumpAndSettle();
     expect(geoeffnet.last.queryParameters['text'], contains('Messung'));

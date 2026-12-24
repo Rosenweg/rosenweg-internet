@@ -86,6 +86,9 @@ class Attrappe implements Transport {
 
   var _naechsterV6 = 52;
 
+  /// IPv6-Angaben des Hausnetzes, wie sie der Server aus der UDM liest (Link-Local erfunden).
+  static const _hausV6 = <String, dynamic>{'praefix': '2a02:16a:1400:15::/64', 'praefixlaenge': 64, 'gateway': '2a02:16a:1400:15::1', 'gateway_link_local': 'fe80::1:2ff:fe03:405', 'dns': ['2a02:16a:1400:15::1'], 'automatisch': true};
+
   /// IPv6-/60 fuer eigene Router (ipv6-client): ein aktives fuer den Router am Anschluss.
   final _v6 = <Map<String, dynamic>>[
     {
@@ -93,6 +96,8 @@ class Attrappe implements Transport {
       'status': 'aktiv', 'praefix': '2a02:16a:1400:f930::/60', 'wohnung_bezeichnung': 'RW9-3.OG', 'haus': 9, 'ablehnung_grund': null,
       'einrichtung': {
         'praefix': '2a02:16a:1400:f930::/60',
+        'praefixlaenge': 60,
+        'wan': {'adresse': '2a02:16a:1400:15:962a:6fff:fe1c:3baf', ..._hausV6},
         'praefixe64': [for (var i = 0; i < 16; i++) '2a02:16a:1400:f93${i.toRadixString(16)}::/64'],
         'hinweise': [
           'Im Router als statische IPv6-Präfixe eintragen (je Netz ein /64 aus der Liste), kein NAT/NPTv6.',
@@ -229,7 +234,7 @@ class Attrappe implements Transport {
         'einheit_nr': 3,
         'vlan': 99,
         'netz': '100.64.99.0/24',
-        'angaben': {'ip': null, 'praefix': 24, 'maske': '255.255.255.0', 'gateway': '100.64.99.1', 'dns': ['100.64.99.1']},
+        'angaben': {'ip': null, 'praefix': 24, 'maske': '255.255.255.0', 'gateway': '100.64.99.1', 'dns': ['100.64.99.1'], 'ipv6': _hausV6},
         'adressen': [
           for (var n = 30; n < 40; n++)
             {
@@ -339,7 +344,7 @@ class Attrappe implements Transport {
                       'netz_name': 'RW9-Clients',
                       'zustand': 'aktiv',
                       'grund': 'Gerät da unter 100.64.99.50 (router)',
-                      'statisch': {'ip': '100.64.99.50', 'praefix': 24, 'maske': '255.255.255.0', 'gateway': '100.64.99.1', 'dns': ['100.64.99.1']},
+                      'statisch': {'ip': '100.64.99.50', 'praefix': 24, 'maske': '255.255.255.0', 'gateway': '100.64.99.1', 'dns': ['100.64.99.1'], 'ipv6': _hausV6},
                       'gastnetz': _gastnetz,
                       'adressblock': _adressblock(),
                     }

@@ -111,7 +111,7 @@ class _NetzKarteState extends State<NetzKarte> {
       ('Gateway', e['gateway']),
       ('DNS', (e['dns'] as List?)?.join(', ')),
       ('VLAN', e['vlan']),
-      ('IPv6-Präfix', e['ipv6_praefix']),
+      ('IPv6-Netz', e['ipv6_praefix']),
       ('IPv6-Gateway', e['ipv6_gateway']),
     ];
     showDialog<void>(

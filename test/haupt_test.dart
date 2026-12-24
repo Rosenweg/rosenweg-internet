@@ -399,6 +399,11 @@ void main() {
     expect(find.text('IPv6 für eigenen Router'), findsOneWidget);
     expect(find.text('2a02:16a:1400:f930::/60'), findsOneWidget);
     expect(find.textContaining('kein NAT/NPTv6'), findsOneWidget);
+    // WAN des Routers: Adresse, Netz, Gateway (global und Link-Local) und DNS des Hausnetzes.
+    expect(find.text('WAN deines Routers (Hausnetz)'), findsOneWidget);
+    expect(find.text('2a02:16a:1400:15:962a:6fff:fe1c:3baf'), findsOneWidget);
+    expect(find.text('IPv6-Gateway (Link-Local)'), findsOneWidget);
+    expect(find.text('fe80::1:2ff:fe03:405'), findsOneWidget);
     expect(find.textContaining('bitte der Technik melden'), findsOneWidget); // aktives gibt nur die Technik zurueck
     await t.tap(find.text('Die 16 Netze (/64) daraus'));
     await t.pumpAndSettle();

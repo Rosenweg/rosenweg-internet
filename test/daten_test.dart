@@ -13,6 +13,35 @@ import 'package:rosenweg_internet/stoerung.dart';
 void main() {
   setUpAll(() => Protokoll.nurKonsole = true);
 
+  test('IPv6-Angaben: Zeilen aus dem, was der Server liefert; ohne Gateway nichts', () {
+    const v6 = {'praefix': '2a02:16a:1400:15::/64', 'praefixlaenge': 64, 'gateway': '2a02:16a:1400:15::1', 'gateway_link_local': 'fe80::1:2ff:fe03:405', 'dns': ['2a02:16a:1400:15::1'], 'automatisch': true};
+    expect(v6Zeilen(v6), [
+      ('IPv6-Netz', '2a02:16a:1400:15::/64'),
+      ('IPv6-Präfixlänge', '/64'),
+      ('IPv6-Gateway', '2a02:16a:1400:15::1'),
+      ('IPv6-Gateway (Link-Local)', 'fe80::1:2ff:fe03:405'),
+      ('IPv6-DNS', '2a02:16a:1400:15::1'),
+    ]);
+    // Aelterer Server (Feld fehlt), Netz ohne IPv6 (null) oder unvollstaendig: keine Zeile, nichts geraten.
+    expect(v6Zeilen(null), isEmpty);
+    expect(v6Zeilen(const {'praefix': '2a02:16a:1400:15::/64'}), isEmpty);
+    expect(v6Zeilen(const {'gateway': '2a02:16a:1400:15::1', 'gateway_link_local': null, 'dns': []}), [('IPv6-Gateway', '2a02:16a:1400:15::1')]);
+  });
+
+  test('IPv6 fuer eigenen Router: WAN-Angaben mit der Adresse des Routers', () {
+    final a = V6Antrag.aus({
+      'id': 1, 'subscriber_id': 1, 'geraet_mac': '00:11:22:33:44:55', 'status': 'aktiv',
+      'einrichtung': {
+        'praefix': '2a02:16a:1400:f900::/60',
+        'wan': {'adresse': '2a02:16a:1400:15:211:22ff:fe33:4455', 'praefix': '2a02:16a:1400:15::/64', 'praefixlaenge': 64, 'gateway': '2a02:16a:1400:15::1', 'gateway_link_local': null, 'dns': ['2a02:16a:1400:15::1']},
+      },
+    });
+    expect(a.wanZeilen.first, ('Adresse des Routers', '2a02:16a:1400:15:211:22ff:fe33:4455'));
+    expect(a.wanZeilen.map((z) => z.$1), ['Adresse des Routers', 'IPv6-Netz', 'IPv6-Präfixlänge', 'IPv6-Gateway', 'IPv6-DNS']);
+    // Aelterer Server ohne «wan»: kein Kasten.
+    expect(V6Antrag.aus({'id': 2, 'subscriber_id': 1, 'geraet_mac': 'x', 'status': 'aktiv', 'einrichtung': {'praefix': 'p'}}).wanZeilen, isEmpty);
+  });
+
   test('WLAN-QR: Sonderzeichen werden maskiert, Gast ohne Passwort', () {
     expect(wlanQrText('Rosenweg', 'abc'), 'WIFI:T:WPA;S:Rosenweg;P:abc;;');
     expect(wlanQrText('Ro;se', r'a\b;c,d"e:f'), r'WIFI:T:WPA;S:Ro\;se;P:a\\b\;c\,d\"e\:f;;');

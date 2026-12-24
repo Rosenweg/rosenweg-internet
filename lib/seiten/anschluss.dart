@@ -109,9 +109,14 @@ class _AnschlussKarteState extends State<AnschlussKarte> {
               AngabeZeile('Gateway', '${s['gateway'] ?? '–'}'),
               AngabeZeile('DNS', (s['dns'] as List?)?.join(', ') ?? '–'),
               if (s['domain'] != null) AngabeZeile('Domäne', '${s['domain']}'),
+              for (final (name, wert) in v6Zeilen(s['ipv6'])) AngabeZeile(name, wert),
               Padding(
                 padding: const EdgeInsets.only(top: 4, bottom: 8),
-                child: Text('Per DHCP bekommst du dieselbe Adresse von selbst. Von Hand ist nur nötig, wenn das Gerät kein DHCP kann.',
+                child: Text(
+                    [
+                      'Per DHCP bekommst du dieselbe Adresse von selbst. Von Hand ist nur nötig, wenn das Gerät kein DHCP kann.',
+                      if (v6Zeilen(s['ipv6']).isNotEmpty) v6Hinweis,
+                    ].join('\n'),
                     style: Theme.of(context).textTheme.bodySmall),
               ),
             ],
@@ -216,14 +221,21 @@ class _AdressZeile extends StatelessWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Angaben für eine feste Einrichtung'),
-        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Per DHCP bekommt das Gerät diese Adresse automatisch. Von Hand ist nur nötig, wenn das Gerät kein DHCP kann:'),
-          const SizedBox(height: 12),
-          AngabeZeile('IP-Adresse', adresse.ip),
-          AngabeZeile('Subnetzmaske', g['maske'] == null ? '–' : '${g['maske']}${g['praefix'] != null ? ' (/${g['praefix']})' : ''}'),
-          AngabeZeile('Gateway', '${g['gateway'] ?? '–'}'),
-          AngabeZeile('DNS', (g['dns'] as List?)?.join(', ') ?? '–'),
-        ]),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Per DHCP bekommt das Gerät diese Adresse automatisch. Von Hand ist nur nötig, wenn das Gerät kein DHCP kann:'),
+            const SizedBox(height: 12),
+            AngabeZeile('IP-Adresse', adresse.ip),
+            AngabeZeile('Subnetzmaske', g['maske'] == null ? '–' : '${g['maske']}${g['praefix'] != null ? ' (/${g['praefix']})' : ''}'),
+            AngabeZeile('Gateway', '${g['gateway'] ?? '–'}'),
+            AngabeZeile('DNS', (g['dns'] as List?)?.join(', ') ?? '–'),
+            for (final (name, wert) in v6Zeilen(g['ipv6'])) AngabeZeile(name, wert),
+            if (v6Zeilen(g['ipv6']).isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(v6Hinweis, style: Theme.of(ctx).textTheme.bodySmall),
+            ],
+          ]),
+        ),
         actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Schliessen'))],
       ),
     );

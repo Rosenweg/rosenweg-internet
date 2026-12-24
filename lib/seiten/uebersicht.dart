@@ -17,7 +17,10 @@ import 'erschliessung.dart';
 /// Zustand des eigenen Anschlusses, bekannte Stoerungen im Haus, "Stoerung melden"
 /// (Rosenweg Reparatur) und der Speedtest ins Haus.
 class UebersichtSeite extends StatefulWidget {
-  const UebersichtSeite({super.key, required this.api, required this.dienste, this.meldungen = false, this.name});
+  const UebersichtSeite({super.key, required this.api, required this.dienste, this.meldungen = false, this.name, this.bisherigeAnsicht});
+
+  /// Web-Version im Parallelbetrieb: Verweis zu den bisherigen Seiten ganz unten; null = keiner.
+  final VoidCallback? bisherigeAnsicht;
   final IspApi api;
   final Dienste dienste;
 
@@ -107,7 +110,7 @@ class _UebersichtSeiteState extends State<UebersichtSeite> {
         children: [
           _Kopf(name: widget.name, lage: lage),
           const SizedBox(height: 8),
-          _LageKarte(lage: lage),
+          LageKarte(lage: lage),
           const SizedBox(height: 8),
           if (anschluesse.isEmpty)
             const Abschnitt(
@@ -147,6 +150,16 @@ class _UebersichtSeiteState extends State<UebersichtSeite> {
           ],
           const SizedBox(height: 8),
           const _AnbieterKarte(),
+          if (widget.bisherigeAnsicht != null)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                key: const Key('uebersicht-bisher'),
+                onPressed: widget.bisherigeAnsicht,
+                icon: const Icon(Icons.undo),
+                label: const Text('Zur bisherigen Ansicht'),
+              ),
+            ),
         ],
       ),
     );
@@ -157,14 +170,17 @@ String _wann(DateTime? t) => t == null
     ? ''
     : '${t.day.toString().padLeft(2, '0')}.${t.month.toString().padLeft(2, '0')}. ${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
-class _LageKarte extends StatelessWidget {
-  const _LageKarte({required this.lage});
+/// Bekannte Stoerungen und Wartungen. [oeffentlich]: ohne Anmeldung (Web-Version) – ohne Haus-Bezug,
+/// der Server zeigt dort nur, was er allen zeigt.
+class LageKarte extends StatelessWidget {
+  const LageKarte({super.key, required this.lage, this.oeffentlich = false});
   final Lage lage;
+  final bool oeffentlich;
 
   @override
   Widget build(BuildContext context) {
     final f = Theme.of(context).colorScheme;
-    final haus = lage.haeuser.isEmpty ? '' : (lage.haeuser.length == 1 ? ' in Rosenweg ${lage.haeuser.first}' : ' im Rosenweg');
+    final haus = oeffentlich ? ' im Rosenweg' : lage.haeuser.isEmpty ? '' : (lage.haeuser.length == 1 ? ' in Rosenweg ${lage.haeuser.first}' : ' im Rosenweg');
     final stoerung = lage.internet == false;
     final ruhig = lage.wartungen.isEmpty && !stoerung;
     Color farbe(Wartung w) => switch (w.schwere) { 'critical' => f.error, 'warning' => Colors.amber.shade800, _ => f.primary };
@@ -184,7 +200,7 @@ class _LageKarte extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${w.marke}${w.meinHaus ? '' : ' · betrifft dein Haus nicht'}'.toUpperCase(),
+                  Text('${w.marke}${w.meinHaus || oeffentlich ? '' : ' · betrifft dein Haus nicht'}'.toUpperCase(),
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(color: farbe(w), fontWeight: FontWeight.w700)),
                   Text(w.titel, style: const TextStyle(fontWeight: FontWeight.w600)),
                   Text(w.laeuft
@@ -209,8 +225,27 @@ class _Kopf extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    final f = Theme.of(context).colorScheme;
     final vorname = (name ?? '').trim().split(' ').first;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text('Hallo${vorname.isEmpty ? '' : ', $vorname'}.', style: t.titleLarge),
+        const SizedBox(height: 6),
+        DiensteLampen(lage: lage),
+      ]),
+    );
+  }
+}
+
+/// Die drei Lampen der Dienste samt Gesamtstatus (wie die Fusszeile der Webseite).
+class DiensteLampen extends StatelessWidget {
+  const DiensteLampen({super.key, required this.lage});
+  final Lage lage;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final f = Theme.of(context).colorScheme;
     Widget lampe(String dienst, bool? ok) => Semantics(
           label: '$dienst: ${ok == null ? 'unbekannt' : ok ? 'läuft' : 'gestört'}',
           child: ExcludeSemantics(
@@ -221,21 +256,16 @@ class _Kopf extends StatelessWidget {
             ]),
           ),
         );
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Hallo${vorname.isEmpty ? '' : ', $vorname'}.', style: t.titleLarge),
-        const SizedBox(height: 6),
-        Wrap(spacing: 16, runSpacing: 4, children: [
-          lampe('Internet', lage.internet),
-          lampe('Mail', lage.mail),
-          lampe('Webdienste', lage.web),
-        ]),
-        const SizedBox(height: 4),
-        Text(lage.alleDiensteOk ? 'Alle Systeme laufen.' : 'Einige Dienste sind eingeschränkt.',
-            style: t.bodySmall?.copyWith(color: lage.alleDiensteOk ? f.onSurfaceVariant : f.error)),
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Wrap(spacing: 16, runSpacing: 4, children: [
+        lampe('Internet', lage.internet),
+        lampe('Mail', lage.mail),
+        lampe('Webdienste', lage.web),
       ]),
-    );
+      const SizedBox(height: 4),
+      Text(lage.alleDiensteOk ? 'Alle Systeme laufen.' : 'Einige Dienste sind eingeschränkt.',
+          style: t.bodySmall?.copyWith(color: lage.alleDiensteOk ? f.onSurfaceVariant : f.error)),
+    ]);
   }
 }
 

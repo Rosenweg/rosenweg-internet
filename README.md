@@ -64,6 +64,29 @@ LibreSpeed-Server im Haus, Adresse beim Bauen mit `--dart-define=RW_SPEEDTEST=ht
 nicht erreichbar“; der Rest läuft. Das Ergebnis trägt „WLAN“ oder „Kabel“; für das Internet
 verweist die App auf den Init7-Speedtest.
 
+## Web-Version
+
+Dieselbe App läuft seit 0.35.0 auch im Browser (Flutter-Web, `web/`): `https://isp.rosenweg4303.ch/app/isp/`,
+vorerst **parallel** zu den bisherigen Seiten (`isp*.html`), die unverändert der Rückweg bleiben
+(Entscheid Stefan 24.12.2026; umgeschaltet wird erst nach seiner Prüfung). Weg und Anmeldung wie bei
+allen Rosenweg-Apps: `rosenweg-basis` `docs/web.md` – keine eigene Anmeldung, es gilt die Sitzung der
+Website; ausgerollt wird von Hand mit `scripts/rw-web-ausrollen.sh --app isp` (Website-Repo).
+
+Was im Browser anders ist:
+
+| Thema | Im Browser |
+|---|---|
+| Ohne Anmeldung | Lage der Dienste und bekannte Wartungen (öffentliche Routen `status-summary`, `maintenance/public`), «Anmelden», «Vorführung ansehen» |
+| VPN-Schlüssel | entsteht im Browser, wird **nirgends gespeichert** (`EinmalVpnSpeicher`): QR-Code und Datei gibt es genau einmal gleich nach dem Anlegen, beim Verlassen fragt die Seite nach. Schlüssel vom Server (Rückfall) bleibt abrufbar wie bisher |
+| Bildschirmfotos | kein Schutz möglich (kann keine Web-Seite); WLAN-Passwörter bleiben hinter «Zeigen» |
+| Meldungen | kein Push, keine Abfrage im Hintergrund; bei offener Seite lädt die Übersicht jede Minute neu |
+| Speedtest | anderer Hostname: die App fragt mit `cors=true`, LibreSpeed erlaubt dann das Lesen (`Access-Control-Allow-Origin`); keine Änderung am Server nötig |
+| Interne Adressen | Links auf `100.64.…` (Proxmox, UniFi) gehen nur im Haus oder per VPN; steht dabei |
+| Vorführung | auf der Seite ohne Anmeldung, mit Wahl der Person (Bewohnerin, Technik, Präsident, ohne Wohnung); nur erfundene Daten |
+
+Lokal ansehen (Vorführdaten, ohne Server): `flutter run -d chrome --dart-define=RW_ATTRAPPE=1`.
+Bauen wie die CI: `flutter build web --release --base-href /app/isp/`.
+
 ## Bedienung
 
 Siehe [docs/anleitung.md](docs/anleitung.md).

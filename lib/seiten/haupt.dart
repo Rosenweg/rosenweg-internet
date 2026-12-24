@@ -5,12 +5,14 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 import 'package:rosenweg_basis/rosenweg_basis.dart';
 
+import '../attrappe.dart' show vorfuehrPerson;
 import '../daten.dart';
 import '../dienste.dart';
 import 'mail.dart';
 import 'netz.dart';
 import 'technik.dart';
 import 'uebersicht.dart';
+import 'vorfuehr_person.dart';
 import 'vpn.dart';
 import 'wlan.dart';
 
@@ -21,8 +23,15 @@ import 'wlan.dart';
 /// zusaetzlich den Bereich «Technik» – am eigenen Geraet und auf geteilten Telefonen gleich. Ob
 /// jemand darf, entscheidet allein der Server; die App blendet den Bereich nur ein oder aus.
 class Haupt extends StatefulWidget {
-  const Haupt({super.key, required this.sitzung, this.dienste, this.hintergrund, this.textLaden});
+  const Haupt({super.key, required this.sitzung, this.dienste, this.hintergrund, this.textLaden, this.personenWahl = false, this.bisherigeAnsicht});
   final RosenwegSitzung sitzung;
+
+  /// Vorfuehrung (Web-Version): Band ueber der Uebersicht, mit dem man die Person wechselt
+  /// (Bewohnerin, Technik, Praesident, ohne Wohnung). Nur mit der Attrappe sinnvoll.
+  final bool personenWahl;
+
+  /// Web-Version im Parallelbetrieb: Verweis «Zur bisherigen Ansicht» unter der Uebersicht; null = keiner.
+  final VoidCallback? bisherigeAnsicht;
 
   /// Fuer Tests: Antworten, die kein JSON sind (WireGuard-Konfiguration). Sonst der Datei-Abruf der Sitzung.
   final Future<String> Function(String pfad)? textLaden;
@@ -126,7 +135,29 @@ class _HauptState extends State<Haupt> with WidgetsBindingObserver {
     final sitzung = widget.sitzung;
     // Die Rechte kommen nach dem Start und nach jedem Personenwechsel neu: der Bereich «Technik»
     // erscheint und verschwindet damit, samt seinem Inhalt.
-    return ListenableBuilder(listenable: sitzung.rechte, builder: (context, _) => _geruest(context, technik: sitzung.rechte.stand?.verwalter == true));
+    if (!widget.personenWahl) {
+      return ListenableBuilder(listenable: sitzung.rechte, builder: (context, _) => _geruest(context, technik: sitzung.rechte.stand?.verwalter == true));
+    }
+    // Vorfuehrung: nach einem Wechsel der Person alle Seiten neu aufbauen (sie halten geladene Daten).
+    return ListenableBuilder(
+      listenable: Listenable.merge([sitzung.rechte, vorfuehrPerson]),
+      builder: (context, _) => KeyedSubtree(key: ValueKey(vorfuehrPerson.value), child: _geruest(context, technik: sitzung.rechte.stand?.verwalter == true)),
+    );
+  }
+
+  Widget _uebersicht() {
+    final seite = UebersichtSeite(
+      api: _api,
+      dienste: _dienste,
+      meldungen: widget.hintergrund != null && !widget.sitzung.geteiltesTelefon,
+      name: _name,
+      bisherigeAnsicht: widget.bisherigeAnsicht,
+    );
+    if (!widget.personenWahl) return seite;
+    return Column(children: [
+      VorfuehrPersonBand(gewechselt: (_) => unawaited(_rechteLaden(neu: true))),
+      Expanded(child: seite),
+    ]);
   }
 
   /// Name der Person für die Begrüssung. Auf dem geteilten Telefon kennt die Anmeldung keinen
@@ -151,7 +182,7 @@ class _HauptState extends State<Haupt> with WidgetsBindingObserver {
           titel: 'Übersicht',
           symbol: Icons.home_outlined,
           gewaehltSymbol: Icons.home,
-          seite: (_) => UebersichtSeite(api: _api, dienste: _dienste, meldungen: widget.hintergrund != null && !widget.sitzung.geteiltesTelefon, name: _name),
+          seite: (_) => _uebersicht(),
         ),
         GeruestZiel(
           titel: 'WLAN',

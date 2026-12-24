@@ -419,10 +419,14 @@ class _TkNetzwerkSeiteState extends State<TkNetzwerkSeite> {
     if (!ok && mounted) zeigeMeldung(context, 'Der Link liess sich nicht öffnen: $adresse');
   }
 
+  /// Adressen aus dem Rosenweg-Netz (100.64.0.0/10) gehen nur im Haus oder per VPN – dazuschreiben,
+  /// damit ein Link aus der Web-Version von unterwegs nicht wie eine Stoerung aussieht.
+  static bool _nurIntern(String adresse) => RegExp(r'^https?://100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.').hasMatch(adresse);
+
   Widget _dienst(String key, IconData symbol, String titel, String text, String adresse) => Card(
         key: ValueKey(key),
         margin: EdgeInsets.zero,
-        child: ListTile(leading: Icon(symbol), title: Text(titel), subtitle: Text('$text\n$adresse'), isThreeLine: true, trailing: const Icon(Icons.open_in_new), onTap: () => _oeffnen(adresse)),
+        child: ListTile(leading: Icon(symbol), title: Text(titel), subtitle: Text('$text\n$adresse${_nurIntern(adresse) ? ' · nur im Haus oder per VPN' : ''}'), isThreeLine: true, trailing: const Icon(Icons.open_in_new), onTap: () => _oeffnen(adresse)),
       );
 
   @override
@@ -448,7 +452,7 @@ class _TkNetzwerkSeiteState extends State<TkNetzwerkSeite> {
         const SizedBox(height: 16),
         Text('UniFi Geräte', style: t.titleSmall),
         const SizedBox(height: 4),
-        Text('Geräte-Details sind im UniFi Controller einsehbar.', style: t.bodySmall),
+        Text('Geräte-Details sind im UniFi Controller einsehbar (nur im Haus oder per VPN erreichbar).', style: t.bodySmall),
         Wrap(spacing: 8, children: [
           TextButton.icon(onPressed: () => _oeffnen('https://100.64.9.1'), icon: const Icon(Icons.open_in_new, size: 18), label: const Text('UniFi Controller')),
           TextButton.icon(onPressed: () => _oeffnen('https://github.com/Rosenweg/Website/blob/main/docs/unifi.md'), icon: const Icon(Icons.description_outlined, size: 18), label: const Text('Technische Dokumentation (docs/unifi.md)')),

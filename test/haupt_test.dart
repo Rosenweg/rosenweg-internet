@@ -942,6 +942,17 @@ void main() {
     expect(find.text('Zivilschutz Nord, Dose 3'), findsOneWidget);
     expect(find.text('Ort: Waschküche Haus 9, neben dem Fenster'), findsOneWidget);
     expect(find.text('Grund: Dort gibt es keine Dose'), findsOneWidget);
+    // Aktives Geraet: Angaben fuers Einrichten von Hand wie bei einer Reservierung (IPv4 und IPv6).
+    final karte = find.ancestor(of: find.text('Access Point Keller'), matching: find.byType(Column)).first;
+    final info = find.descendant(of: karte, matching: find.byTooltip('Angaben für eine feste Einrichtung'));
+    expect(info, findsOneWidget);
+    await t.tap(info);
+    await t.pumpAndSettle();
+    expect(find.text('100.64.99.61'), findsOneWidget);
+    expect(find.text('IPv6-Gateway'), findsOneWidget);
+    expect(find.text('2a02:16a:1400:15::/64'), findsOneWidget);
+    await t.tap(find.text('Schliessen'));
+    await t.pumpAndSettle();
 
     await t.tap(find.text('Gerät anmelden'));
     await t.pumpAndSettle();

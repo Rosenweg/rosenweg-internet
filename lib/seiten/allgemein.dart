@@ -4,6 +4,7 @@ import 'package:rosenweg_basis/rosenweg_basis.dart';
 
 import '../daten.dart';
 import '../daten_allgemein.dart';
+import 'anschluss.dart' show zeigeEinrichtungsAngaben;
 
 /// Abschnitt «Gerät an einem allgemeinen Anschluss» am Ende der Übersicht (Thema Anschluss).
 /// Laedt selbst. Kennt der Server die Funktion noch nicht (oder gibt es weder Anschluss noch
@@ -106,7 +107,15 @@ class _AllgKarte extends StatelessWidget {
         Text(a.bezeichnung, style: t.titleSmall),
         Text(a.statusText, style: TextStyle(color: farbe, fontWeight: FontWeight.w600)),
         Text(a.wo, style: t.bodySmall),
-        Text('${a.ip} · ${a.mac}', style: t.bodySmall?.copyWith(fontFamily: 'monospace')),
+        Row(children: [
+          Expanded(child: Text('${a.ip} · ${a.mac}', style: t.bodySmall?.copyWith(fontFamily: 'monospace'))),
+          if (a.angaben != null)
+            IconButton(
+              tooltip: 'Angaben für eine feste Einrichtung',
+              onPressed: () => zeigeEinrichtungsAngaben(context, a.ip, a.angaben),
+              icon: const Icon(Icons.info_outline),
+            ),
+        ]),
         if (a.grund != null) Text('Grund: ${a.grund}', style: TextStyle(color: a.status == 'abgelehnt' ? f.error : f.onSurfaceVariant)),
         TextButton.icon(onPressed: entfernen, icon: const Icon(Icons.delete_outline), label: Text(knopf)),
       ]),

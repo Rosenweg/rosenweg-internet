@@ -5,7 +5,7 @@ import 'package:rosenweg_basis/rosenweg_basis.dart';
 import '../daten.dart';
 import '../daten_erschliessung.dart';
 
-/// Abschnitt «Anschluss beantragen (Erschliessung)» in der Übersicht, bei «Mein Anschluss»
+/// Abschnitt «Anschluss beantragen (Erschliessung)» in der Übersicht, beim Anschluss
 /// (Thema Anschluss, kein Netzwerk-Antrag). Laedt selbst. Kennt der Server die Funktion noch
 /// nicht, oder gibt es weder ein Objekt ohne Anschluss noch einen eigenen Antrag, bleibt der
 /// Abschnitt weg. Den Anschluss legt weiterhin nur die Technik an.

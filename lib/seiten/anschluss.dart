@@ -4,7 +4,7 @@ import 'package:rosenweg_basis/rosenweg_basis.dart';
 
 import '../daten.dart';
 
-/// "Mein Anschluss": die Netzwerkdose der Wohnung. Zustand, Angaben, Gastnetz an der Dose
+/// Der Anschluss (Titel: Name der Erschliessung): die Netzwerkdose der Wohnung. Zustand, Angaben, Gastnetz an der Dose
 /// und der Adressblock der Einheit (Adresse fuer ein Geraet reservieren oder loesen).
 /// Die Regeln prueft der Server (Block, MAC, frei, eigene Dose); die Karte zeigt seine Antwort.
 class AnschlussKarte extends StatefulWidget {
@@ -80,7 +80,8 @@ class _AnschlussKarteState extends State<AnschlussKarte> {
     // Reservierung das Geraet an der Dose frei (wie im Web). Eine noch hinterlegte MAC bleibt sichtbar.
     final mitMac = a.mac != null || block == null;
     return Abschnitt(
-      titel: 'Mein Anschluss',
+      // Stefan 24.12.2026: nie «Mein Anschluss», immer der Name der Erschliessung (z. B. «RW9-3.OG»)
+      titel: a.name == 'Anschluss' ? 'Anschluss' : 'Anschluss ${a.name}',
       symbol: Icons.router_outlined,
       erklaerung: 'Die Netzwerkdose deiner Wohnung und die Geräte, die daran hängen.',
       kind: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

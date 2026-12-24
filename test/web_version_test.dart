@@ -135,6 +135,8 @@ void main() {
       expect(find.textContaining('Vorführung mit erfundenen Daten'), findsOneWidget);
       expect(find.widgetWithText(NavigationDestination, 'Technik'), findsNothing);
       expect(find.text('Lage in Rosenweg 9'), findsOneWidget);
+      expect(find.text('Anschluss RW9-3.OG'), findsOneWidget); // Name der Erschliessung, nie «Mein Anschluss»
+      expect(find.textContaining('Mein Anschluss'), findsNothing);
 
       await t.tap(find.byKey(const Key('vorfuehr-technik')));
       await t.pumpAndSettle();

@@ -49,7 +49,7 @@ class V6Teil extends StatelessWidget {
         if (daten.geraete.isEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: Text('Zuerst in der Übersicht unter „Mein Anschluss“ eine Adresse für den Router reservieren (MAC-Adresse seines WAN-Anschlusses).',
+            child: Text('Zuerst in der Übersicht beim Anschluss deiner Wohnung eine Adresse für den Router reservieren (MAC-Adresse seines WAN-Anschlusses).',
                 style: TextStyle(color: f.onSurfaceVariant)),
           ),
         FilledButton.icon(onPressed: frei ? () => _neu(context) : null, icon: const Icon(Icons.add), label: const Text('IPv6-Präfix beantragen')),

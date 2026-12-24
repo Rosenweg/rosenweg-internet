@@ -35,7 +35,7 @@ class EigeneNetzeTeil extends StatelessWidget {
       symbol: Icons.hub_outlined,
       erklaerung: 'Ein eigenes Netz ist vom Hausnetz getrennt und nur für deine Geräte da, z. B. für Smart-Home-Geräte oder ein Büro. '
           'Du beantragst es hier, die Technik genehmigt es und richtet es ein. '
-          'Eine einzelne feste Adresse für ein Gerät brauchst du dafür nicht: die reservierst du in der Übersicht unter „Mein Anschluss“.',
+          'Eine einzelne feste Adresse für ein Gerät brauchst du dafür nicht: die reservierst du in der Übersicht beim Anschluss deiner Wohnung.',
       kind: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (antraege.isEmpty) Text('Keine Netzwerk-Anträge.', style: TextStyle(color: f.onSurfaceVariant)),
         for (final a in antraege) NetzKarte(antrag: a, api: api, dienste: dienste, geaendert: geaendert, aendern: () => _formular(context, a)),

@@ -114,7 +114,7 @@ class _UebersichtSeiteState extends State<UebersichtSeite> {
           const SizedBox(height: 8),
           if (anschluesse.isEmpty)
             const Abschnitt(
-              titel: 'Mein Anschluss',
+              titel: 'Anschluss',
               symbol: Icons.router_outlined,
               kind: Text('Für dich ist kein Anschluss erfasst. Den gibt es für Bewohner ab dem Einzug. '
                   'Fehlt er trotzdem, melde dich bei der Technik.'),

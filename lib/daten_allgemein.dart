@@ -79,6 +79,7 @@ class AllgAntrag {
     this.portBezeichnung,
     this.ort,
     this.grund,
+    this.angaben,
   });
   final int id;
   final int anschluss;
@@ -91,6 +92,10 @@ class AllgAntrag {
   final String? portBezeichnung;
   final String? ort;
   final String? grund;
+
+  /// Maske, Gateway, DNS (IPv4 und IPv6) fuers Einrichten von Hand; nur bei aktiven Geraeten,
+  /// null, wenn der Server nichts liefert.
+  final Map<String, dynamic>? angaben;
 
   bool get offen => status == 'beantragt' || status == 'aktiv';
 
@@ -117,6 +122,7 @@ class AllgAntrag {
       portBezeichnung: _text(j['port_bezeichnung']),
       ort: _text(j['ort']),
       grund: _text(j['ablehnung_grund']),
+      angaben: j['angaben'] is Map<String, dynamic> ? j['angaben'] as Map<String, dynamic> : null,
     );
   }
 }

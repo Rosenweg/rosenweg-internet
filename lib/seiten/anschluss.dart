@@ -215,31 +215,7 @@ class _AdressZeile extends StatelessWidget {
   final Future<void> Function({BlockAdresse? adresse, String? mac}) reservieren;
   final Future<void> Function(BlockAdresse) loesen;
 
-  void _angaben(BuildContext context) {
-    final g = block.angaben ?? const <String, dynamic>{};
-    showDialog<void>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Angaben für eine feste Einrichtung'),
-        content: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Per DHCP bekommt das Gerät diese Adresse automatisch. Von Hand ist nur nötig, wenn das Gerät kein DHCP kann:'),
-            const SizedBox(height: 12),
-            AngabeZeile('IP-Adresse', adresse.ip),
-            AngabeZeile('Subnetzmaske', g['maske'] == null ? '–' : '${g['maske']}${g['praefix'] != null ? ' (/${g['praefix']})' : ''}'),
-            AngabeZeile('Gateway', '${g['gateway'] ?? '–'}'),
-            AngabeZeile('DNS', (g['dns'] as List?)?.join(', ') ?? '–'),
-            for (final (name, wert) in v6Zeilen(g['ipv6'])) AngabeZeile(name, wert),
-            if (v6Zeilen(g['ipv6']).isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text(v6Hinweis, style: Theme.of(ctx).textTheme.bodySmall),
-            ],
-          ]),
-        ),
-        actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Schliessen'))],
-      ),
-    );
-  }
+  void _angaben(BuildContext context) => zeigeEinrichtungsAngaben(context, adresse.ip, block.angaben);
 
   @override
   Widget build(BuildContext context) {
@@ -480,6 +456,34 @@ class _MacDialogState extends State<_MacDialog> {
 }
 
 /// "Name   Wert" in zwei Spalten, Wert markierbar.
+/// Dialog «Angaben für eine feste Einrichtung»: IP, Maske, Gateway, DNS (IPv4 und IPv6) eines Netzes,
+/// wie sie der Server liefert (`adressblock.angaben` bzw. `antraege[].angaben` der allgemeinen Anschluesse).
+void zeigeEinrichtungsAngaben(BuildContext context, String ip, Map<String, dynamic>? angaben) {
+  final g = angaben ?? const <String, dynamic>{};
+  showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('Angaben für eine feste Einrichtung'),
+      content: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Per DHCP bekommt das Gerät diese Adresse automatisch. Von Hand ist nur nötig, wenn das Gerät kein DHCP kann:'),
+          const SizedBox(height: 12),
+          AngabeZeile('IP-Adresse', ip),
+          AngabeZeile('Subnetzmaske', g['maske'] == null ? '–' : '${g['maske']}${g['praefix'] != null ? ' (/${g['praefix']})' : ''}'),
+          AngabeZeile('Gateway', '${g['gateway'] ?? '–'}'),
+          AngabeZeile('DNS', (g['dns'] as List?)?.join(', ') ?? '–'),
+          for (final (name, wert) in v6Zeilen(g['ipv6'])) AngabeZeile(name, wert),
+          if (v6Zeilen(g['ipv6']).isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(v6Hinweis, style: Theme.of(ctx).textTheme.bodySmall),
+          ],
+        ]),
+      ),
+      actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Schliessen'))],
+    ),
+  );
+}
+
 class AngabeZeile extends StatelessWidget {
   const AngabeZeile(this.name, this.wert, {super.key});
   final String name;

@@ -21,6 +21,11 @@ class AllgAttrappe {
     {
       'id': 41, 'subscriber_id': 1, 'port_id': 2, 'port_bezeichnung': 'Zivilschutz Nord, Dose 3', 'ort': null,
       'mac': '02:aa:00:00:00:41', 'bezeichnung': 'Access Point Keller', 'ip': '100.64.99.61', 'status': 'aktiv', 'ablehnung_grund': null,
+      // wie vom Server: Angaben des Hausnetzes der Wohnung, nur bei aktiven (Link-Local erfunden)
+      'angaben': {
+        'ip': '100.64.99.61', 'praefix': 24, 'maske': '255.255.255.0', 'gateway': '100.64.99.1', 'dns': ['100.64.99.1'],
+        'ipv6': {'praefix': '2a02:16a:1400:15::/64', 'praefixlaenge': 64, 'gateway': '2a02:16a:1400:15::1', 'gateway_link_local': 'fe80::1:2ff:fe03:405', 'dns': ['2a02:16a:1400:15::1'], 'automatisch': true},
+      },
     },
     {
       'id': 42, 'subscriber_id': 1, 'port_id': null, 'port_bezeichnung': null, 'ort': 'Waschküche Haus 9, neben dem Fenster',

@@ -32,6 +32,10 @@ void main() {
     expect(d.ports.map((p) => p.titel), ['Haus 13 – Zivilschutz Nord, Dose 3', 'Haus 9 – Veloraum, Dose links']);
     expect(d.antraege.length, 2);
     expect(d.antraege.first.statusText, 'Aktiv');
+    // Angaben fuers Einrichten von Hand: nur beim aktiven Geraet, samt IPv6
+    expect(d.antraege.first.angaben?['gateway'], '100.64.99.1');
+    expect(v6Zeilen(d.antraege.first.angaben?['ipv6']).map((z) => z.$1), contains('IPv6-Gateway'));
+    expect(d.antraege.last.angaben, isNull);
     expect(d.antraege.first.wo, 'Zivilschutz Nord, Dose 3');
     expect(d.antraege.last.wo, 'Ort: Waschküche Haus 9, neben dem Fenster');
     expect(d.antraege.last.offen, isFalse);

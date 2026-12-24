@@ -36,7 +36,7 @@ class Haupt extends StatefulWidget {
   State<Haupt> createState() => _HauptState();
 }
 
-class _HauptState extends State<Haupt> {
+class _HauptState extends State<Haupt> with WidgetsBindingObserver {
   late final Dienste _dienste = widget.dienste ?? Dienste();
   late final IspApi _api = IspApi(
     widget.sitzung.api,
@@ -46,13 +46,22 @@ class _HauptState extends State<Haupt> {
 
   void Function()? _abmeldenAbmelden;
 
+  /// Neuer Versuch, wenn die Rechte nicht geladen werden konnten.
+  Timer? _rechteNochmals;
+  int _rechteFehler = 0;
+
+  /// Abstände der neuen Versuche; der letzte gilt für alle weiteren.
+  static const _rechteAbstaende = [Duration(seconds: 5), Duration(seconds: 15), Duration(seconds: 60)];
+
   @override
   void initState() {
     super.initState();
-    // Gruppen der Person (Auswahl «Gehört: der Gruppe …»); nach einem Personenwechsel laedt die Basis selbst neu.
-    // Erst nach dem Aufbau: das Laden meldet sich sofort bei allen, die auf die Rechte hoeren.
+    WidgetsBinding.instance.addObserver(this);
+    // Rechte der Person (Bereich «Technik», Auswahl «Gehört: der Gruppe …»); nach einem Personenwechsel
+    // laedt die Basis selbst neu. Erst nach dem Aufbau: das Laden meldet sich sofort bei allen, die auf
+    // die Rechte hoeren.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) unawaited(widget.sitzung.rechte.laden().then((_) {}, onError: (_) {}));
+      if (mounted) unawaited(_rechteLaden());
     });
     if (widget.hintergrund == null) return;
     _abmeldenAbmelden = widget.sitzung.vorAbmelden(() => HintergrundAbfrage.abmelden(widget.sitzung.app));
@@ -75,8 +84,39 @@ class _HauptState extends State<Haupt> {
     }
   }
 
+  /// Laedt die Rechte. Geht es nicht, gibt es einen Hinweis (einmal je Störung) und die App versucht es
+  /// von selbst wieder – sonst bliebe der Bereich «Technik» bis zum nächsten Start still verborgen.
+  Future<void> _rechteLaden({bool neu = false}) async {
+    _rechteNochmals?.cancel();
+    final rechte = widget.sitzung.rechte;
+    try {
+      await rechte.laden(neu: neu);
+      _rechteFehler = 0;
+    } on Object catch (e) {
+      if (!mounted) return;
+      // Beim Auffrischen bleibt der letzte Stand gültig: kein Hinweis, nur ein neuer Versuch
+      if (rechte.stand == null && _rechteFehler == 0) {
+        zeigeMeldung(context, 'Deine Berechtigungen liessen sich nicht laden (${fehlerText(e)}). Die App versucht es weiter.', fehler: true);
+      }
+      final abstand = _rechteAbstaende[_rechteFehler < _rechteAbstaende.length ? _rechteFehler : _rechteAbstaende.length - 1];
+      _rechteFehler++;
+      _rechteNochmals = Timer(abstand, () {
+        if (mounted) unawaited(_rechteLaden(neu: neu));
+      });
+    }
+  }
+
+  /// Zurück in der App: Rechte auffrischen – wer inzwischen in die Technik aufgenommen wurde (oder dessen
+  /// Anmeldung jetzt mehr darf), sieht den Bereich ohne Neustart.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) unawaited(_rechteLaden(neu: true));
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _rechteNochmals?.cancel();
     _abmeldenAbmelden?.call();
     super.dispose();
   }

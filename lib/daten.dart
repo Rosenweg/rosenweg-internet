@@ -8,6 +8,26 @@ String? _text(Object? v) {
 }
 
 int? _zahl(Object? v) => v is num ? v.toInt() : int.tryParse('${v ?? ''}');
+
+/// Hinweis zu den IPv6-Zeilen (gleicher Text wie im Web, isp-mein-zugang.html).
+const v6Hinweis = 'IPv6 richtet sich von selbst ein (SLAAC): Adresse, Gateway und DNS kommen automatisch. '
+    'Eintragen musst du die IPv6-Werte nur, wenn dein Gerät das nicht kann. Als Gateway geht jede der beiden Adressen.';
+
+/// IPv6-Angaben eines Netzes als Zeilen (Name, Wert) fuers Einrichten von Hand: Netz, Praefixlaenge,
+/// Gateway (global und Link-Local), DNS. Der Server liefert sie in `statisch.ipv6`,
+/// `adressblock.angaben.ipv6` und `einrichtung.wan`. Leer, wenn er nichts kennt (kein IPv6 im Netz
+/// oder die Werte sind gerade nicht bekannt) – dann zeigt die App nichts statt etwas Geratenem.
+List<(String, String)> v6Zeilen(Object? v6) {
+  if (v6 is! Map || _text(v6['gateway']) == null) return const [];
+  final dns = [for (final d in (v6['dns'] as List? ?? const [])) '$d'].join(', ');
+  return [
+    if (_text(v6['praefix']) != null) ('IPv6-Netz', _text(v6['praefix'])!),
+    if (_zahl(v6['praefixlaenge']) != null) ('IPv6-Präfixlänge', '/${_zahl(v6['praefixlaenge'])}'),
+    ('IPv6-Gateway', _text(v6['gateway'])!),
+    if (_text(v6['gateway_link_local']) != null) ('IPv6-Gateway (Link-Local)', _text(v6['gateway_link_local'])!),
+    if (dns.isNotEmpty) ('IPv6-DNS', dns),
+  ];
+}
 DateTime? _zeit(Object? v) => v == null ? null : DateTime.tryParse('$v')?.toLocal();
 
 /// Ein Anschluss der Person (GET /api/isp/subscribers/me).
@@ -502,6 +522,7 @@ class V6Antrag {
     this.praefix,
     this.praefixe64 = const [],
     this.hinweise = const [],
+    this.wan,
   });
   final int id;
   final int anschluss;
@@ -519,6 +540,16 @@ class V6Antrag {
   final List<String> praefixe64;
   final List<String> hinweise;
 
+  /// WAN des Routers im Hausnetz: `adresse` (an sie ist das /60 geroutet) und die IPv6-Angaben
+  /// des Hausnetzes (siehe [v6Zeilen]). null, wenn der Server nichts liefert.
+  final Map<String, dynamic>? wan;
+
+  /// Zeilen fuer den Kasten «WAN deines Routers».
+  List<(String, String)> get wanZeilen => [
+        if (_text(wan?['adresse']) != null) ('Adresse des Routers', _text(wan!['adresse'])!),
+        ...v6Zeilen(wan),
+      ];
+
   factory V6Antrag.aus(Map<String, dynamic> j) {
     final e = j['einrichtung'] is Map<String, dynamic> ? j['einrichtung'] as Map<String, dynamic> : const <String, dynamic>{};
     return V6Antrag(
@@ -533,6 +564,7 @@ class V6Antrag {
       praefix: _text(e['praefix']) ?? _text(j['praefix']),
       praefixe64: [for (final x in (e['praefixe64'] as List? ?? const [])) '$x'],
       hinweise: [for (final x in (e['hinweise'] as List? ?? const [])) '$x'],
+      wan: e['wan'] is Map<String, dynamic> ? e['wan'] as Map<String, dynamic> : null,
     );
   }
 

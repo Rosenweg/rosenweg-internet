@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rosenweg_basis/rosenweg_basis.dart';
 
 import '../daten.dart';
+import 'anschluss.dart' show AngabeZeile;
 
 /// IPv6 fuer den eigenen Router: ein eigenes /60 (16 Netze zu /64), fest an den Router hinter
 /// dem Anschluss geroutet. Beantragen fuer ein Geraet mit reservierter Adresse (oder den Router
@@ -94,6 +95,23 @@ class _V6Karte extends StatelessWidget {
                 title: Text('Die ${a.praefixe64.length} Netze (/64) daraus', style: t.bodyMedium),
                 children: [for (final p in a.praefixe64) SelectableText(p, style: fest)],
               ),
+            ),
+          if (a.wanZeilen.isNotEmpty)
+            Container(
+              margin: const EdgeInsets.only(top: 4, bottom: 4),
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(border: Border.all(color: f.outlineVariant), borderRadius: BorderRadius.circular(8)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('WAN deines Routers (Hausnetz)', style: t.labelLarge),
+                for (final (name, wert) in a.wanZeilen) AngabeZeile(name, wert),
+                const SizedBox(height: 4),
+                Text(
+                    [
+                      if (a.wan?['adresse'] != null) 'An die «Adresse des Routers» ist dein Präfix geroutet – sie muss so bleiben.',
+                      if (a.wan?['gateway'] != null) 'Per SLAAC kommen Gateway und DNS von selbst; eintragen musst du sie nur bei einem von Hand eingerichteten WAN.',
+                    ].join(' '),
+                    style: t.bodySmall),
+              ]),
             ),
           for (final h in a.hinweise)
             Padding(

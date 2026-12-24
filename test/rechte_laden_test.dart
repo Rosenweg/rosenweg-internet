@@ -25,6 +25,22 @@ void main() {
     return a;
   }
 
+  /// App in den Hintergrund und zurück – in der Reihenfolge, die Flutter zulässt
+  /// (resumed → inactive → hidden → paused und denselben Weg zurück).
+  Future<void> wegUndZurueck(WidgetTester t) async {
+    for (final z in const [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      t.binding.handleAppLifecycleStateChanged(z);
+      await t.pump();
+    }
+  }
+
   final reiter = find.descendant(of: find.byType(NavigationBar), matching: find.text('Technik'));
   int abrufe(Attrappe a) => a.anfragen.where((x) => x.pfad == '/api/auth/me').length;
 
@@ -66,9 +82,7 @@ void main() {
 
     // inzwischen darf die Anmeldung mehr (z. B. der Server gibt die Gruppe Technik jetzt mit)
     a.technik = true;
-    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-    await t.pump();
-    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await wegUndZurueck(t);
     await t.pumpAndSettle();
     expect(abrufe(a), greaterThan(vorher));
     expect(reiter, findsOneWidget);
@@ -78,8 +92,7 @@ void main() {
     final a = await starten(t, technik: true);
     expect(reiter, findsOneWidget);
     a.erzwungen['GET /api/auth/me'] = (status: 503, json: null);
-    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await wegUndZurueck(t);
     await t.pumpAndSettle();
     expect(reiter, findsOneWidget);
     expect(find.textContaining('Deine Berechtigungen liessen sich nicht laden'), findsNothing);

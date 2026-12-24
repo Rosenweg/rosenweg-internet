@@ -4,6 +4,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 import 'package:rosenweg_basis/rosenweg_basis.dart';
 
@@ -50,7 +51,7 @@ Future<String?> verbindungsArt() async {
 /// LibreSpeed-Messung: Ping (`empty.php`), Download (`garbage.php`), Upload (`empty.php` per POST).
 /// Gemessen wird nur bis zum Server im Haus, nie ins Internet.
 class Speedtest {
-  Speedtest({String? adresse, this.client, this.dauer = const Duration(seconds: 6), this.parallel = 3, Future<String?> Function()? verbindung})
+  Speedtest({String? adresse, this.client, this.dauer = const Duration(seconds: 6), this.parallel = 3, Future<String?> Function()? verbindung, this.cors = kIsWeb})
       : basis = Uri.parse((adresse ?? speedtestAdresse).endsWith('/') ? (adresse ?? speedtestAdresse) : '${adresse ?? speedtestAdresse}/'),
         _verbindung = verbindung ?? verbindungsArt;
 
@@ -58,10 +59,16 @@ class Speedtest {
   final Duration dauer;
   final int parallel;
   final http.Client? client;
+
+  /// Im Browser (Web-Version unter isp.rosenweg4303.ch) liegt der Speedtest-Server auf einem anderen
+  /// Hostnamen: der Browser liest die Antworten nur, wenn der Server es erlaubt. LibreSpeed schickt
+  /// die Erlaubnis (`Access-Control-Allow-Origin`), sobald die Anfrage `cors=true` traegt – so wie
+  /// die eigene Seite von LibreSpeed es auch macht. Ausserhalb des Browsers unnoetig.
+  final bool cors;
   final Future<String?> Function() _verbindung;
   final _zufall = Random();
 
-  Uri _url(String datei, [Map<String, String>? q]) => basis.resolve(datei).replace(queryParameters: {...?q, 'r': '${_zufall.nextDouble()}'});
+  Uri _url(String datei, [Map<String, String>? q]) => basis.resolve(datei).replace(queryParameters: {...?q, if (cors) 'cors': 'true', 'r': '${_zufall.nextDouble()}'});
 
   /// [stand] meldet die Phase: ('Ping', null), ('Download', Mbit/s) …; [abbrechen] true = Schluss.
   Future<Messung> messen({void Function(String phase, double? wert)? stand, bool Function()? abbrechen}) async {

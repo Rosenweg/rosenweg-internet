@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:rosenweg_basis/rosenweg_basis.dart';
@@ -11,6 +12,9 @@ import 'speedtest.dart';
 /// Wo der private WireGuard-Schluessel bleibt: nur auf diesem Geraet (Entscheid
 /// Stefan 28.11.2026). Abgelegt wird die fertige Konfiguration je VPN-Konto.
 abstract class VpnSpeicher {
+  /// false: dieser Speicher behaelt nichts (Browser). Die Seiten zeigen die Konfiguration dann
+  /// genau einmal, gleich nach dem Anlegen, und sagen das auch.
+  bool get dauerhaft;
   Future<String?> konfiguration(int id);
   Future<void> merken(int id, String konfiguration);
   Future<void> vergessen(int id);
@@ -24,6 +28,9 @@ class SchluesselbundVpnSpeicher implements VpnSpeicher {
   final Schluesselbund _bund;
 
   @override
+  bool get dauerhaft => true;
+
+  @override
   Future<String?> konfiguration(int id) => _bund.lesen('vpn.$id');
 
   @override
@@ -33,9 +40,31 @@ class SchluesselbundVpnSpeicher implements VpnSpeicher {
   Future<void> vergessen(int id) => _bund.setzen({'vpn.$id': null});
 }
 
+/// Im Browser (Web-Version, Entscheid Stefan 24.12.2026): der private Schluessel darf nicht im
+/// Speicher des Browsers landen (localStorage, IndexedDB – auch nicht «verschluesselt», der
+/// Schluessel dazu laege daneben). Darum behaelt dieser Speicher nichts: der Schluessel entsteht im
+/// Browser, Konfiguration und QR-Code gibt es genau einmal gleich nach dem Anlegen
+/// ([VpnSpeicher.dauerhaft] = false), danach nie wieder.
+class EinmalVpnSpeicher implements VpnSpeicher {
+  @override
+  bool get dauerhaft => false;
+
+  @override
+  Future<String?> konfiguration(int id) async => null;
+
+  @override
+  Future<void> merken(int id, String konfiguration) async {}
+
+  @override
+  Future<void> vergessen(int id) async {}
+}
+
 /// Fuer Tests.
 class SpeicherVpnSpeicher implements VpnSpeicher {
   final daten = <int, String>{};
+
+  @override
+  bool get dauerhaft => true;
 
   @override
   Future<String?> konfiguration(int id) async => daten[id];
@@ -48,7 +77,9 @@ class SpeicherVpnSpeicher implements VpnSpeicher {
 }
 
 /// Sperrt auf Android Bildschirmfotos und die Vorschau der App, solange
-/// Geheimes zu sehen ist (FLAG_SECURE, MainActivity.kt). Anderswo ohne Wirkung.
+/// Geheimes zu sehen ist (FLAG_SECURE, MainActivity.kt). Anderswo ohne Wirkung –
+/// auch im Browser: dort kann keine Seite Bildschirmfotos verhindern. Geheimes
+/// (WLAN-Passwoerter, VPN-Konfiguration) bleibt darum hinter «Zeigen» bzw. erscheint nur einmal.
 /// Mehrere Anzeigen gleichzeitig: erst wenn die letzte weg ist, wird entsperrt.
 class SchirmSchutz {
   static const _kanal = MethodChannel('ch.rosenweg4303.internet/schutz');
@@ -67,6 +98,7 @@ class SchirmSchutz {
   }
 
   Future<void> _senden(String was) async {
+    if (kIsWeb) return; // kein Kanal im Browser
     try {
       await _kanal.invokeMethod<void>(was);
     } on MissingPluginException {
@@ -109,7 +141,8 @@ class _GeheimState extends State<Geheim> {
 /// Alles, was die Seiten von aussen brauchen und Tests ersetzen koennen.
 class Dienste {
   Dienste({VpnSpeicher? vpn, Speedtest? speedtest, Future<bool> Function(Uri)? oeffnen, SchirmSchutz? schutz})
-      : vpn = vpn ?? SchluesselbundVpnSpeicher(),
+      // Browser: nichts speichern (siehe [EinmalVpnSpeicher]); sonst der Schluesselbund des Systems
+      : vpn = vpn ?? (kIsWeb ? EinmalVpnSpeicher() : SchluesselbundVpnSpeicher()),
         speedtest = speedtest ?? Speedtest(),
         oeffnen = oeffnen ?? _imBrowser,
         schutz = schutz ?? SchirmSchutz();

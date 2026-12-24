@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import 'package:flutter/foundation.dart' show ValueNotifier, kIsWeb;
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:rosenweg_basis/rosenweg_basis.dart';
@@ -12,10 +13,49 @@ import 'dienste.dart';
 import 'speedtest.dart';
 import 'wireguard.dart';
 
+/// Als wen man die Vorfuehrung sieht (Web-Version und RW_ATTRAPPE): damit sich alles ohne echte
+/// Daten durchklicken laesst, auch der Bereich «Technik».
+enum VorfuehrPerson {
+  bewohner('Bewohnerin', 'Wohnung mit Anschluss, eigene Netze, VPN und Mail'),
+  technik('Technik', 'zusätzlich der ganze Bereich «Technik»'),
+  praesident('Präsident', 'Bereich «Technik» ohne Problemmeldungen und Zugriffsprotokoll'),
+  ohneWohnung('Ohne Wohnung', 'Konto ohne Anschluss: was jemand vor dem Einzug sieht');
+
+  const VorfuehrPerson(this.titel, this.text);
+  final String titel;
+  final String text;
+}
+
+/// Die gewaehlte Person der Vorfuehrung. Neue Attrappen uebernehmen sie; [vorfuehrPersonSetzen]
+/// stellt auch die laufende um.
+final vorfuehrPerson = ValueNotifier<VorfuehrPerson>(VorfuehrPerson.bewohner);
+
+/// Attrappe der laufenden Vorfuehrung (main.dart legt sie mit [Attrappe.vorfuehrung] an).
+Attrappe? _vorfuehrAttrappe;
+
+/// Person der Vorfuehrung wechseln: die laufende Attrappe antwortet ab sofort als [p].
+void vorfuehrPersonSetzen(VorfuehrPerson p) {
+  _vorfuehrAttrappe?.person = p;
+  vorfuehrPerson.value = p;
+}
+
 /// Antwortet wie die Haupt-API, mit erfundenen Daten (keine echten Personen, Passwoerter
 /// oder Schluessel). Fuer Tests, Bildschirmfotos und Entwicklung ohne Server
 /// (--dart-define=RW_ATTRAPPE=1).
 class Attrappe implements Transport {
+  Attrappe();
+
+  /// Fuer die Vorfuehrung (main.dart): antwortet als die gewaehlte [vorfuehrPerson] und laesst sich
+  /// mit [vorfuehrPersonSetzen] umstellen. Tests nehmen `Attrappe()` und stellen selbst.
+  factory Attrappe.vorfuehrung() => _vorfuehrAttrappe = Attrappe()..person = vorfuehrPerson.value;
+
+  /// Stellt [technik], [praesident] und [ohneWohnung] passend zur Person.
+  set person(VorfuehrPerson p) {
+    technik = p == VorfuehrPerson.technik;
+    praesident = p == VorfuehrPerson.praesident;
+    ohneWohnung = p == VorfuehrPerson.ohneWohnung;
+  }
+
   /// Alle Anfragen in der Reihenfolge (fuer Tests).
   final anfragen = <({String methode, String pfad, Object? koerper})>[];
 
@@ -631,9 +671,10 @@ http.Client speedtestAttrappe() => MockClient.streaming((r, body) async {
       return http.StreamedResponse(const Stream.empty(), 200);
     });
 
-/// Dienste fuer RW_ATTRAPPE: Schluessel nur im Speicher, Messung gegen die Attrappe, Links nur melden.
+/// Dienste fuer RW_ATTRAPPE und die Vorfuehrung: Schluessel nur im Speicher (im Browser gar nicht), Messung gegen die Attrappe, Links nur melden.
 Dienste attrappeDienste() => Dienste(
-      vpn: SpeicherVpnSpeicher(),
+      // Im Browser wie die echte Web-Version: der Schluessel wird nicht behalten, auch nicht im Speicher
+      vpn: kIsWeb ? EinmalVpnSpeicher() : SpeicherVpnSpeicher(),
       speedtest: Speedtest(client: speedtestAttrappe(), dauer: const Duration(milliseconds: 900), verbindung: () async => 'WLAN'),
       oeffnen: (u) async {
         Protokoll.schreiben('Attrappe öffnet', u.toString().split('?').first);

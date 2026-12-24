@@ -55,6 +55,8 @@ jobs:
     with:
       app: rosenweg-internet
       paket: ch.rosenweg4303.internet
+      web: true
+      web_name: isp
       titel: Rosenweg ISP
       # Web-Seite der Stationen, die diese App ersetzt (Rosenweg/rosenweg-basis#37). Erst einschalten,
       # wenn #37 gemergt ist, sonst lehnt der Workflow die unbekannte Eingabe ab:

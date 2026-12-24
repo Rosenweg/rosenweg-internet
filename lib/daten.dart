@@ -1092,6 +1092,19 @@ class IspApi {
     );
   }
 
+  /// Lage ohne Anmeldung (Web-Version, wie die alte Startseite isp.html): die drei Lampen und die
+  /// Wartungen, die der Server allen zeigt. Beide Routen sind oeffentlich; ohne Haus-Bezug.
+  Future<Lage> lageOeffentlich() async {
+    final lampen = await diensteLage();
+    final o = await api.objekt('/api/isp/maintenance/public');
+    return Lage(
+      wartungen: [for (final x in (o['maintenance'] as List? ?? const [])) if (x is Map<String, dynamic>) Wartung.aus(x, meinHaus: false)],
+      internet: lampen.internet,
+      mail: lampen.mail,
+      web: lampen.web,
+    );
+  }
+
   Future<List<VpnKonto>> vpnKonten() async {
     final j = await api.objekt('/api/isp/vpn-accounts?nur=meine');
     return [for (final v in (j['vpn_accounts'] as List? ?? const [])) if (v is Map<String, dynamic>) VpnKonto.aus(v)];

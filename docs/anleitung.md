@@ -28,7 +28,7 @@ Alle Listen zeigen nur das, was zu dir gehört, auch für Technik und Präsident
   „Läuft jetzt: …“) – auf Android sofort (Google FCM, sonst eigene Verbindung zum Rosenweg;
   spätestens nach 15 Minuten), auch bei geschlossener App. Ist sie vorbei, verschwindet sie.
   Automatisch erkannte Geräte-Ausfälle stehen nur in der Liste.
-- **Mein Anschluss:** die Netzwerkdose deiner Wohnung. Zustand, Geschwindigkeit und Anschlusspunkt.
+- **Anschluss** (mit dem Namen deiner Erschliessung, z. B. „Anschluss RW9-3.OG“): die Netzwerkdose deiner Wohnung. Zustand, Geschwindigkeit und Anschlusspunkt.
   - **Adressblock:** die festen Adressen deiner Wohnung im Rosenweg-Netz. Eine freie Adresse
     kannst du für ein Gerät reservieren („Reservieren“, MAC-Adresse und Bezeichnung eintragen). Das
     Gerät bekommt dann immer diese Adresse und ist an deiner Netzwerkdose freigeschaltet. Es muss zu
@@ -97,7 +97,7 @@ sich gegenseitig sehen. Netze im selben VRF erreichen sich, Netze in verschieden
 „VRF ändern“ (bei einem laufenden Netz sind die Verbindungen dabei kurz unterbrochen).
 
 **Portweiterleitungen:** Damit ist ein Gerät von aussen erreichbar, z. B. ein Netzwerkspeicher. Das
-Gerät braucht zuerst eine reservierte Adresse (Übersicht, „Mein Anschluss“, Adressblock) oder
+Gerät braucht zuerst eine reservierte Adresse (Übersicht, beim Anschluss deiner Wohnung, Adressblock) oder
 steht in deinem eigenen Netz.
 
 1. „Portweiterleitung beantragen“: Gerät wählen, Port am Gerät, Protokoll und Bezeichnung eintragen.
@@ -116,7 +116,7 @@ Löschen (Papierkorb) wirkt sofort. Höchstens 20 Portweiterleitungen je Anschlu
 betreibst (z. B. eine eigene UniFi-Konsole). Er bekommt ein eigenes IPv6-Netz (ein /60, das sind
 16 Netze zu /64), fest an ihn geroutet. Ohne eigenen Router haben deine Geräte IPv6 schon vom Hausnetz.
 
-1. Zuerst in der Übersicht unter „Mein Anschluss“ eine Adresse für den Router reservieren
+1. Zuerst in der Übersicht beim Anschluss deiner Wohnung eine Adresse für den Router reservieren
    (MAC-Adresse seines WAN-Anschlusses). Der Router am Anschluss selbst steht schon zur Wahl.
 2. „IPv6-Präfix beantragen“, Router wählen. Der Router muss sein WAN per IPv6 (SLAAC) im Hausnetz
    beziehen, mit fester Adresse (EUI-64, keine Privacy-Adresse).

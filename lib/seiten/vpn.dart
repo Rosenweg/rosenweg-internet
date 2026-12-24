@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
@@ -102,7 +103,9 @@ class _VpnSeiteState extends State<VpnSeite> {
                         ? 'Schlüssel auf diesem Gerät'
                         : k.schluessel == 'server'
                             ? 'Schlüssel auf dem Server (Rückfall)'
-                            : 'Schlüssel nicht auf diesem Gerät',
+                            : widget.dienste.vpn.dauerhaft
+                                ? 'Schlüssel nicht auf diesem Gerät'
+                                : 'Schlüssel beim Gerät, nicht im Browser',
                     if (k.letzterKontakt != null) 'zuletzt verbunden ${_vor(k.letzterKontakt!)}',
                   ].join(' · ')),
                   trailing: const Icon(Icons.chevron_right),
@@ -124,8 +127,8 @@ String _vor(DateTime t) {
   return 'vor ${d.inDays} Tagen';
 }
 
-/// Ergebnis von [VpnNeuSeite]: das neue Konto; [konfig] nur beim Schluessel vom Server
-/// (wird gleich gezeigt, nicht auf dem Geraet gespeichert).
+/// Ergebnis von [VpnNeuSeite]: das neue Konto; [konfig] beim Schluessel vom Server und im Browser
+/// (dort speichert nichts, [VpnSpeicher.dauerhaft]): wird gleich gezeigt, nicht gespeichert.
 typedef VpnNeu = ({int id, String? konfig});
 
 /// Woher der Schluessel eines neuen Kontos kommt (wie im Web, Vorgabe: dieses Geraet).
@@ -207,6 +210,11 @@ class _VpnNeuSeiteState extends State<VpnNeuSeite> {
           final schluessel = (widget.erzeugen ?? wgSchluesselErzeugen)();
           final r = await widget.api.vpnAnlegen(bezeichnung: bez, vlan: _vlan!, oeffentlich: schluessel.oeffentlich);
           final konfig = wgKonfiguration(r.vorlage!, schluessel.privat);
+          if (!widget.dienste.vpn.dauerhaft) {
+            // Browser: nichts speichern. Die Konfiguration geht nur an die naechste Seite und wird dort einmal gezeigt.
+            if (mounted) Navigator.of(context).pop<VpnNeu>((id: r.id, konfig: konfig));
+            return;
+          }
           try {
             await widget.dienste.vpn.merken(r.id, konfig);
           } catch (e) {
@@ -267,10 +275,12 @@ class _VpnNeuSeiteState extends State<VpnNeuSeite> {
                         initialValue: _weg,
                         isExpanded: true,
                         decoration: const InputDecoration(labelText: 'Schlüssel', border: OutlineInputBorder()),
-                        items: const [
-                          DropdownMenuItem(value: VpnSchluesselWeg.geraet, child: Text('Auf diesem Gerät erzeugen (empfohlen)', overflow: TextOverflow.ellipsis)),
-                          DropdownMenuItem(value: VpnSchluesselWeg.eigener, child: Text('Eigener öffentlicher Schlüssel', overflow: TextOverflow.ellipsis)),
-                          DropdownMenuItem(value: VpnSchluesselWeg.server, child: Text('Schlüssel vom Server (Rückfall)', overflow: TextOverflow.ellipsis)),
+                        items: [
+                          DropdownMenuItem(
+                              value: VpnSchluesselWeg.geraet,
+                              child: Text(widget.dienste.vpn.dauerhaft ? 'Auf diesem Gerät erzeugen (empfohlen)' : 'Hier im Browser erzeugen (empfohlen)', overflow: TextOverflow.ellipsis)),
+                          const DropdownMenuItem(value: VpnSchluesselWeg.eigener, child: Text('Eigener öffentlicher Schlüssel', overflow: TextOverflow.ellipsis)),
+                          const DropdownMenuItem(value: VpnSchluesselWeg.server, child: Text('Schlüssel vom Server (Rückfall)', overflow: TextOverflow.ellipsis)),
                         ],
                         onChanged: _arbeitet ? null : (v) => setState(() => _weg = v ?? VpnSchluesselWeg.geraet),
                       ),
@@ -292,6 +302,9 @@ class _VpnNeuSeiteState extends State<VpnNeuSeite> {
                         const SizedBox(height: 12),
                       ],
                       Hinweis(switch (_weg) {
+                        VpnSchluesselWeg.geraet when !widget.dienste.vpn.dauerhaft => 'Der Schlüssel entsteht hier im Browser und wird nirgends gespeichert. '
+                            'Rosenweg bekommt nur den öffentlichen Teil, mit dem niemand etwas anfangen kann. '
+                            'Du bekommst QR-Code und Datei für die WireGuard-App genau einmal, gleich nach dem Anlegen: halte das Gerät bereit, das ins VPN soll.',
                         VpnSchluesselWeg.geraet => 'Der Schlüssel entsteht auf diesem Gerät und bleibt hier. '
                             'Rosenweg bekommt nur den öffentlichen Teil, mit dem niemand etwas anfangen kann.',
                         VpnSchluesselWeg.eigener => 'Für ein anderes Gerät: Dort in der WireGuard-App ein Schlüsselpaar erzeugen und hier nur den öffentlichen Schlüssel eintragen. '
@@ -344,7 +357,8 @@ class VpnKontoSeite extends StatefulWidget {
   const VpnKontoSeite({super.key, required this.konto, required this.api, required this.dienste, this.sofort});
   final VpnKonto konto;
 
-  /// Konfiguration eines eben angelegten Kontos mit Schluessel vom Server: gleich zeigen, nie speichern.
+  /// Konfiguration eines eben angelegten Kontos mit Schluessel vom Server oder (im Browser) mit eben
+  /// erzeugtem Schluessel: gleich zeigen, nie speichern.
   final String? sofort;
   final IspApi api;
   final Dienste dienste;
@@ -359,6 +373,21 @@ class _VpnKontoSeiteState extends State<VpnKontoSeite> {
   bool _text = false;
   bool _holt = false;
   late String _name = widget.konto.bezeichnung;
+
+  /// Browser, Schluessel eben hier erzeugt: die Konfiguration gibt es nur jetzt (nichts ist gespeichert,
+  /// der Server kennt den Schluessel nicht). Beim Verlassen wird darum nachgefragt.
+  bool get _nurJetzt => widget.sofort != null && !widget.dienste.vpn.dauerhaft && !widget.konto.vomServerAbrufbar;
+  bool _verlassenErlaubt = false;
+
+  Future<void> _verlassen() async {
+    final ja = await frage(context, 'Konfiguration übernommen?',
+        'QR-Code und Datei gibt es nur jetzt: der Browser speichert den Schlüssel nicht, und Rosenweg kennt ihn nicht. '
+            'Hast du den QR-Code gescannt oder die Datei gesichert? Sonst musst du dieses VPN-Konto löschen und ein neues anlegen.',
+        ja: 'Ja, schliessen');
+    if (!ja || !mounted) return;
+    setState(() => _verlassenErlaubt = true);
+    Navigator.of(context).pop();
+  }
 
   @override
   void initState() {
@@ -431,6 +460,16 @@ class _VpnKontoSeiteState extends State<VpnKontoSeite> {
     final k = widget.konto;
     final konfig = _konfig;
     final t = Theme.of(context).textTheme;
+    return PopScope(
+      canPop: !_nurJetzt || _verlassenErlaubt,
+      onPopInvokedWithResult: (weg, _) {
+        if (!weg) unawaited(_verlassen());
+      },
+      child: _seite(context, k, konfig, t),
+    );
+  }
+
+  Widget _seite(BuildContext context, VpnKonto k, String? konfig, TextTheme t) {
     return Scaffold(
       appBar: AppBar(title: Text(_name), actions: [
         IconButton(tooltip: 'Umbenennen', onPressed: _umbenennen, icon: const Icon(Icons.edit_outlined)),
@@ -454,13 +493,26 @@ class _VpnKontoSeiteState extends State<VpnKontoSeite> {
                       label: const Text('Konfiguration und QR-Code abrufen'),
                     ),
                   ),
-                ] else if (konfig == null)
+                ] else if (konfig == null && !widget.dienste.vpn.dauerhaft)
+                  const Hinweis('Im Browser wird kein Schlüssel gespeichert: QR-Code und Datei gab es einmal, gleich nach dem Anlegen. '
+                      'Der Schlüssel ist nur auf dem Gerät, das sie damals übernommen hat. '
+                      'Für ein weiteres Gerät (oder wenn die Datei verloren ist) lege ein neues VPN-Konto an und lösche dieses.')
+                else if (konfig == null)
                   const Hinweis('Der Schlüssel dieses VPN-Kontos liegt nicht auf diesem Gerät. Er bleibt dort, wo das Konto angelegt wurde. '
                       'Lege hier ein neues VPN-Konto an, wenn du dieses Gerät verbinden willst.')
                 else
                   Geheim(
                     schutz: widget.dienste.schutz,
                     kind: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      if (_nurJetzt) ...[
+                        const WarnKarte(
+                          key: Key('vpn-nur-jetzt'),
+                          titel: 'Nur jetzt sichtbar',
+                          text: 'Der Browser speichert den Schlüssel nicht. Scanne jetzt den QR-Code oder sichere die Datei – '
+                              'nach dem Schliessen dieser Seite gibt es beides nicht mehr.',
+                        ),
+                        const SizedBox(height: 12),
+                      ],
                       Center(
                         child: QrBild(data: konfig, groesse: 260, beschreibung: 'QR-Code des VPN-Kontos'),
                       ),

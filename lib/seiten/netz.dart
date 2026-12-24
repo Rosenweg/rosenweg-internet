@@ -98,7 +98,7 @@ class _NetzSeiteState extends State<NetzSeite> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Text(
-                      'Zuerst in der Übersicht unter „Mein Anschluss“ eine Adresse für das Gerät reservieren. '
+                      'Zuerst in der Übersicht beim Anschluss deiner Wohnung eine Adresse für das Gerät reservieren. '
                       'Ohne Wohnung im Rosenweg gibt es keine Portweiterleitungen.',
                       style: TextStyle(color: f.onSurfaceVariant)),
                 )

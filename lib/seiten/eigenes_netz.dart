@@ -113,6 +113,8 @@ class _NetzKarteState extends State<NetzKarte> {
       ('VLAN', e['vlan']),
       ('IPv6-Netz', e['ipv6_praefix']),
       ('IPv6-Gateway', e['ipv6_gateway']),
+      // nur gesetzt, wenn der Router den DNS wirklich im Router Advertisement ankündigt
+      ('IPv6-DNS', (e['ipv6_dns'] as List?)?.join(', ')),
     ];
     showDialog<void>(
       context: context,

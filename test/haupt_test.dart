@@ -292,6 +292,11 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('192.168.99.50 – 192.168.99.62'), findsOneWidget);
     expect(find.text('255.255.255.240'), findsOneWidget);
+    // IPv6 wie auf der Webseite: Netz, Gateway und der angekuendigte DNS
+    final dialog = find.byType(AlertDialog);
+    for (final text in ['IPv6-Netz', '2a02:16a:1400:f090::/64', '2a02:16a:1400:f090::1', 'IPv6-DNS', '2a02:16a:1400:15::1']) {
+      expect(find.descendant(of: dialog, matching: find.text(text)), findsOneWidget, reason: text);
+    }
     await t.tap(find.text('Schliessen'));
     await t.pumpAndSettle();
 

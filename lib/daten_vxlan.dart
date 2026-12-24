@@ -397,8 +397,10 @@ extension VxlanApi on IspApi {
     );
   }
 
-  Future<VxFormular> vxFormular(int wohnung, {int? vxlan}) async =>
-      VxFormular.aus(await api.objekt('/api/isp/vxlans/formular?wohnung_id=$wohnung${vxlan == null ? '' : '&vxlan_id=$vxlan'}'));
+  /// Ohne [wohnung]: nur die Technik fuer ein bestehendes VXLAN der Technik (handelt im eigenen Namen,
+  /// wie «bearbeiten (Technik)» im ISP-Admin); der Server lehnt alles andere mit 400 ab.
+  Future<VxFormular> vxFormular(int? wohnung, {int? vxlan}) async => VxFormular.aus(
+      await api.objekt('/api/isp/vxlans/formular?${wohnung == null ? 'als_technik=1' : 'wohnung_id=$wohnung'}${vxlan == null ? '' : '&vxlan_id=$vxlan'}'));
 
   // Alle Aenderungen liefern die Meldung des Routers (vxAbgleichText) oder null.
 

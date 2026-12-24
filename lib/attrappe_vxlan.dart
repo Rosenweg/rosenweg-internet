@@ -164,8 +164,11 @@ class VxAttrappe {
     }
     if (rest == '/formular' && methode == 'GET') {
       final wid = int.tryParse(q['wohnung_id'] ?? '');
-      if (wid != 3 && !(technik && _wohnungen.containsKey(wid))) return _f(403, 'Nicht deine Wohnung');
       final vx = q['vxlan_id'];
+      // ohne Wohnung: nur die Technik (als_technik=1) fuer ein bestehendes VXLAN der Technik
+      final ohne = q['wohnung_id'] == null && technik && q['als_technik'] == '1';
+      if (q['wohnung_id'] == null && !(ohne && vx != null && _vx(vx)?['besitz'] == 'technik')) return _f(400, 'wohnung_id Pflicht');
+      if (!ohne && wid != 3 && !(technik && _wohnungen.containsKey(wid))) return _f(403, 'Nicht deine Wohnung');
       return (
         status: 200,
         json: {
@@ -188,8 +191,11 @@ class VxAttrappe {
           'vni_vorschlag': vx == null ? 1002 : _vx(vx)?['vni'],
           'port_vorschlag': {'klar': 4791, 'wireguard': 51821},
           'quellen': [
-            {'ip': '100.64.99.30', 'vorgabe': true, 'hinweis': 'Usernetz-Router der Einheit (.n0)'},
-            {'ip': '100.64.99.34', 'vorgabe': false, 'hinweis': null},
+            if (ohne) {'ip': _vx(vx!)?['quelle'], 'vorgabe': false, 'hinweis': 'bisherige Quelle'},
+            if (!ohne) ...[
+              {'ip': '100.64.99.30', 'vorgabe': true, 'hinweis': 'Usernetz-Router der Einheit (.n0)'},
+              {'ip': '100.64.99.34', 'vorgabe': false, 'hinweis': null},
+            ],
           ],
           'vorschlaege': [{'adresse': '100.64.139.101', 'bezeichnung': 'ROUTERR13H1'}],
           'hinweis': null,

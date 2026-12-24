@@ -164,16 +164,20 @@ class _VxlanSeiteState extends State<VxlanSeite> {
     await _tun(() => widget.api.vxBesitzAnnehmen(vxlan, wohnung, quelle: q, technik: _t), danach: _t ? 'Der Besitz ist angenommen.' : 'Du bist jetzt Besitzerin.');
   }
 
-  Future<void> _formular({Vxlan? alt}) async {
+  /// [ohneWohnung]: die Technik bearbeitet ein VXLAN der Technik, in dem noch keine Wohnung dabei ist –
+  /// im eigenen Namen (der Server schreibt die Person ins Protokoll), ohne Netze.
+  Future<void> _formular({Vxlan? alt, bool ohneWohnung = false}) async {
     final int? w;
-    if (alt == null && _t) {
+    if (ohneWohnung) {
+      w = null;
+    } else if (alt == null && _t) {
       w = await _wohnungFragen();
     } else {
       final wahl = alt == null ? [for (final e in _einheiten) e.wohnungId!] : alt.meineDabei;
       if (wahl.isEmpty) return;
       w = await _einheitWaehlen(alt == null ? 'Besitzer-Einheit des VXLANs' : (_t ? 'Für welche Wohnung?' : 'Für welche Einheit?'), wahl, alt);
     }
-    if (w == null || !mounted) return;
+    if ((w == null && !ohneWohnung) || !mounted) return;
     final wohnung = w;
     final ok = await Navigator.of(context).push<String>(MaterialPageRoute(builder: (_) => VxlanFormularSeite(api: widget.api, wohnung: wohnung, alt: alt, technik: _t)));
     if (ok == null) return;
@@ -455,6 +459,17 @@ class _VxlanSeiteState extends State<VxlanSeite> {
         const Divider(),
         Wrap(spacing: 4, children: [
           if (v.meineDabei.isNotEmpty && !v.verwaist) TextButton.icon(onPressed: () => _formular(alt: v), icon: const Icon(Icons.edit_outlined), label: const Text('Bearbeiten')),
+          // wie im ISP-Admin: gehoert das VXLAN der Technik und ist noch keine Wohnung dabei, aendert die Technik im eigenen Namen
+          if (_t && v.besitzTechnik && v.meineDabei.isEmpty)
+            Tooltip(
+              message: 'Noch keine Wohnung dabei: die Technik ändert die Einstellungen im eigenen Namen (steht im Protokoll)',
+              child: TextButton.icon(
+                key: ValueKey('vx-bearbeiten-technik-${v.id}'),
+                onPressed: () => _formular(alt: v, ohneWohnung: true),
+                icon: const Icon(Icons.edit_outlined),
+                label: const Text('Bearbeiten (Technik)'),
+              ),
+            ),
           if (v.istBesitzer) TextButton.icon(onPressed: () => _einladen(v), icon: const Icon(Icons.person_add_alt), label: const Text('Wohnung einladen')),
           for (final w in v.meineEingeladen)
             FilledButton.tonal(
@@ -486,10 +501,12 @@ class _GsZeile {
 }
 
 /// VXLAN anlegen oder bearbeiten, aus Sicht der Einheit [wohnung]. Ergebnis: Meldung fuer die Liste.
+/// Ohne [wohnung] nur die Technik fuer ein bestehendes VXLAN der Technik: Einstellungen ja, Netze nein.
 class VxlanFormularSeite extends StatefulWidget {
-  const VxlanFormularSeite({super.key, required this.api, required this.wohnung, this.alt, this.technik = false});
+  const VxlanFormularSeite({super.key, required this.api, required this.wohnung, this.alt, this.technik = false})
+      : assert(wohnung != null || (alt != null && technik), 'ohne Wohnung nur die Technik und nur zum Bearbeiten');
   final IspApi api;
-  final int wohnung;
+  final int? wohnung;
   final Vxlan? alt;
 
   /// Die Technik im ISP-Admin: handelt ausdruecklich als Technik, ohne Schleifen-Bestaetigung (Regel des Servers).
@@ -616,6 +633,7 @@ class _VxlanFormularSeiteState extends State<VxlanFormularSeite> {
     };
     setState(() => _arbeitet = true);
     final tk = widget.technik;
+    final wo = widget.wohnung;
     try {
       var meldung = 'Das VXLAN ist gespeichert.';
       String? router;
@@ -639,13 +657,14 @@ class _VxlanFormularSeiteState extends State<VxlanFormularSeite> {
           'schleife_bestaetigt': true,
         };
         if (_besitz || '$alt' != '$felder') {
-          final r = await widget.api.vxAendern(a.id, {if (!_besitz || tk) 'wohnung_id': widget.wohnung, ...felder}, technik: tk);
+          final r = await widget.api.vxAendern(a.id, {if ((!_besitz || tk) && wo != null) 'wohnung_id': wo, ...felder}, technik: tk);
           router = r.router;
           uebernommen = r.uebernommen;
           if (r.wartet) meldung = 'Dein Änderungsantrag ist bei der Besitzerin. Deine Netze sind gespeichert.';
         }
         // Meldet der Router schon beim ersten Schritt einen Fehler, bleibt er stehen (wie im Web)
-        router = await widget.api.vxNetze(a.id, widget.wohnung, netze, technik: tk) ?? router;
+        // ohne Wohnung (Technik im eigenen Namen) gibt es keine Netze zu setzen
+        if (wo != null) router = await widget.api.vxNetze(a.id, wo, netze, technik: tk) ?? router;
       }
       if (mounted) {
         Navigator.of(context).pop([
@@ -730,7 +749,7 @@ class _VxlanFormularSeiteState extends State<VxlanFormularSeite> {
                     ),
                     Text('Netze im VXLAN', style: t.titleSmall),
                     Text('Ein Netz im VXLAN verliert Gateway, DHCP und NAT des Routers und bekommt sie beim Herausnehmen zurück.', style: t.bodySmall),
-                    if (f.netze.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text('Diese Einheit hat noch kein eigenes Netz.', style: t.bodySmall)),
+                    if (f.netze.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(widget.wohnung == null ? 'Ohne Wohnung: Netze hängt jede eingeladene Wohnung nach der Annahme selbst an.' : 'Diese Einheit hat noch kein eigenes Netz.', style: t.bodySmall)),
                     for (final n in f.netze) _netzZeile(n, rahmen),
                     if (f.belegteInnen.isNotEmpty)
                       Text('Schon belegt durch andere Wohnungen: ${f.belegteInnen.map((b) => '${vxlanInnenText(b['innen'])} (${b['wohnung_bezeichnung'] ?? '?'})').join(', ')}', style: t.bodySmall),

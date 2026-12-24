@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rosenweg_basis/rosenweg_basis.dart';
 import 'package:rosenweg_internet/app.dart';
 import 'package:rosenweg_internet/attrappe.dart';
+import 'package:rosenweg_internet/daten.dart';
+import 'package:rosenweg_internet/daten_vxlan.dart';
 import 'package:rosenweg_internet/dienste.dart';
 import 'package:rosenweg_internet/seiten/haupt.dart';
 
@@ -161,6 +163,51 @@ void main() {
     expect(inKarteMit(9, '13.Hobbyraum (eingeladen)'), findsOneWidget);
   });
 
+  testWidgets('VXLAN der Technik ohne angenommene Wohnung: die Technik bearbeitet im eigenen Namen, ohne Netze', (t) async {
+    final a = await zeigen(t);
+    // Werkhof (8): eine Wohnung ist dabei – dort bleibt es beim Bearbeiten fuer die Wohnung
+    expect(find.byKey(const ValueKey('vx-bearbeiten-technik-8')), findsNothing);
+    // VXLAN der Technik anlegen: die Wohnung ist erst eingeladen
+    await tippen(t, find.text('VXLAN direkt anlegen'));
+    await t.enterText(find.byKey(const ValueKey('vx-wohnung-id')), '12');
+    await t.tap(find.text('Weiter'));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('vx-technik')));
+    await t.enterText(find.widgetWithText(TextField, 'Adresse 1'), '100.64.99.31');
+    await t.enterText(find.widgetWithText(TextField, 'Öffentlicher WireGuard-Schlüssel der Gegenstelle'), schluessel);
+    await tippen(t, find.widgetWithText(FilledButton, 'VXLAN anlegen'));
+    expect(inKarteMit(9, '13.Hobbyraum (eingeladen)'), findsOneWidget);
+    await tippen(t, find.byKey(const ValueKey('vx-bearbeiten-technik-9')));
+    // Formular ohne wohnung_id, ausdruecklich als Technik
+    expect(a.anfragen.last.pfad, '/api/isp/vxlans/formular?als_technik=1&vxlan_id=9');
+    expect(find.text('VXLAN bearbeiten'), findsOneWidget);
+    expect(find.text('Ohne Wohnung: Netze hängt jede eingeladene Wohnung nach der Annahme selbst an.'), findsOneWidget);
+    expect(find.textContaining('Ich habe das geprüft.'), findsNothing);
+    await t.enterText(find.widgetWithText(TextField, 'Name (freiwillig)'), 'Werkhof 2');
+    await tippen(t, find.widgetWithText(FilledButton, 'Speichern'));
+    final put = schreibend(a).last;
+    expect(put.methode, 'PUT');
+    expect(put.pfad, '/api/isp/vxlans/9');
+    final k = put.koerper! as Map;
+    expect(k.containsKey('wohnung_id'), isFalse, reason: 'die Technik handelt im eigenen Namen');
+    expect(k['als_technik'], isTrue);
+    expect(k['name'], 'Werkhof 2');
+    expect(schreibend(a).any((x) => x.pfad.endsWith('/netze')), isFalse, reason: 'ohne Wohnung keine Netze');
+    expect(inKarte(9, 'Werkhof 2'), findsOneWidget);
+  });
+
+  test('Formular ohne Wohnung: nur die Technik und nur fuer ein VXLAN der Technik, sonst 400', () async {
+    final technik = IspApi(RosenwegApi(Attrappe()..technik = true));
+    final f = await technik.vxFormular(null, vxlan: 8);
+    expect(f.netze, isEmpty);
+    expect(f.quellen.map((q) => q['ip']), ['100.64.139.60']);
+    // Juro (5) gehoert einer Wohnung; ein neues VXLAN braucht die Wohnung
+    await expectLater(technik.vxFormular(null, vxlan: 5), throwsA(anything));
+    await expectLater(technik.vxFormular(null), throwsA(anything));
+    // Bewohner: als_technik zaehlt nicht
+    await expectLater(IspApi(RosenwegApi(Attrappe())).vxFormular(null, vxlan: 8), throwsA(anything));
+  });
+
   testWidgets('VNI belegt: der Vorschlag des Servers wird eingetragen', (t) async {
     final a = await zeigen(t);
     await tippen(t, find.text('VXLAN direkt anlegen'));
@@ -200,6 +247,7 @@ void main() {
     expect(find.text('Juro'), findsOneWidget);
     expect(find.text('Werkhof'), findsNothing);
     expect(find.text('Technik übernimmt'), findsNothing);
+    expect(find.text('Bearbeiten (Technik)'), findsNothing);
     expect(find.text('Neu abgleichen'), findsNothing);
     expect(find.text('Wartet auf dich'), findsOneWidget);
     await tippen(t, find.text('Zustimmen'));

@@ -124,7 +124,8 @@ class Attrappe implements Transport {
       'gewuenschte_groesse': '/28', 'geraete_anzahl': 8, 'internet_zugriff': true, 'vrf_name': null, 'vrf_id': null, 'router_art': 'routeros',
       'einstellungen': {
         'dhcp_von': '192.168.99.50', 'dhcp_bis': '192.168.99.62', 'subnet': '192.168.99.48/28', 'maske': '255.255.255.240',
-        'gateway': '192.168.99.49', 'dns': ['192.168.99.49'], 'vlan': 907, 'ipv6_praefix': null, 'ipv6_gateway': null,
+        'gateway': '192.168.99.49', 'dns': ['192.168.99.49'], 'vlan': 907, 'ipv6_praefix': '2a02:16a:1400:f090::/64', 'ipv6_gateway': '2a02:16a:1400:f090::1',
+        'ipv6_dns': ['2a02:16a:1400:15::1'],
       },
     },
     {

@@ -98,6 +98,35 @@ void main() {
     expect(find.descendant(of: kopf, matching: find.text('Wartungen')), findsOneWidget);
   });
 
+  testWidgets('Seitenleiste: kurze Namen ohne Fachwort, der volle Titel steht über der Seite', (t) async {
+    await zeigen(t, const Size(1280, 3000));
+    final leiste = find.byKey(const Key('tk-navi-leiste'));
+    expect(find.descendant(of: leiste, matching: find.text('Von aussen erreichbar')), findsOneWidget);
+    expect(find.descendant(of: leiste, matching: find.textContaining('(Portweiterleitung)')), findsNothing);
+    expect(find.descendant(of: leiste, matching: find.text('Lagebild')), findsOneWidget);
+    await t.tap(eintrag('portfreigaben'));
+    await t.pumpAndSettle();
+    expect(t.widget<Text>(find.byKey(const Key('tk-navi-titel'))).data, 'Von aussen erreichbar (Portweiterleitung)');
+  });
+
+  testWidgets('Zähler kommen aus dem Abruf der Aufgaben: nichts wird doppelt geladen', (t) async {
+    final a = await zeigen(t, const Size(1280, 3000));
+    for (final pfad in ['/api/isp/portfreigaben', '/api/isp/vlan-requests', '/api/isp/erschliessung', '/api/isp/ipv6-client']) {
+      expect(a.anfragen.where((x) => x.methode == 'GET' && x.pfad == pfad).length, 1, reason: pfad);
+    }
+    // Summe der Seiten = Zahl bei «Aufgaben» (samt der Portweiterleitung, deren Einrichten scheiterte)
+    expect(find.descendant(of: eintrag('aufgaben'), matching: find.text('11')), findsOneWidget);
+    expect(find.descendant(of: eintrag('portfreigaben'), matching: find.text('2')), findsOneWidget);
+    expect(find.descendant(of: eintrag('mail'), matching: find.text('2')), findsOneWidget);
+  });
+
+  testWidgets('Ein Teil der Aufgaben lädt nicht: «?» bei der Seite und bei «Aufgaben»', (t) async {
+    await zeigen(t, const Size(1280, 3000), vorher: (a) => a.erzwungenImmer['GET /api/isp/portfreigaben'] = (status: 503, json: null));
+    expect(find.descendant(of: eintrag('portfreigaben'), matching: find.text('?')), findsOneWidget);
+    expect(find.descendant(of: eintrag('aufgaben'), matching: find.textContaining('+?')), findsOneWidget);
+    expect(find.descendant(of: eintrag('vlan'), matching: find.text('1')), findsOneWidget);
+  });
+
   testWidgets('Zähler lässt sich nicht laden: «?» statt nichts', (t) async {
     await zeigen(t, const Size(1280, 3000), vorher: (a) => a.erzwungen['GET /api/pve-messages'] = (status: 503, json: null));
     expect(find.descendant(of: eintrag('pvemsg'), matching: find.text('?')), findsOneWidget);

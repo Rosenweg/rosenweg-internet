@@ -35,6 +35,7 @@ const _erwartet = [
   'mailbox-61',
   'portweiterleitung-91',
   'allgemein-82',
+  'portweiterleitung-92', // Einrichten gescheitert: braucht die Technik auch
 ];
 
 void main() {
@@ -92,9 +93,11 @@ void main() {
     expect(pf.wer, 'nora.neu@example.org · 13.EG.2');
     expect(d.liste.firstWhere((x) => x.art == TkAufgabeArt.mailbox).was, 'anna@beispiel.example · Anna Beispiel');
 
-    // Nur was auf die Technik wartet: die halb eingerichtete Portweiterleitung 92 und die Weiterleitung,
-    // deren DNS noch geprueft wird, stehen auf ihren Seiten
-    expect(d.liste.any((x) => x.art == TkAufgabeArt.portweiterleitung && x.id == 92), isFalse);
+    // Die Portweiterleitung 92, deren Einrichten scheiterte, braucht die Technik («Erneut einrichten»).
+    // Die Weiterleitung, deren DNS noch geprueft wird, wartet nicht auf die Technik.
+    expect(d.liste.firstWhere((x) => x.art == TkAufgabeArt.portweiterleitung && x.id == 92).was, startsWith('Einrichten gescheitert: Webserver Büro'));
+    expect(d.jeSeite['portfreigaben'], 2);
+    expect(d.seitenUnbekannt, isEmpty);
     expect(d.liste.any((x) => x.art == TkAufgabeArt.weiterleitung), isFalse);
     a.tk.umleitungen.firstWhere((u) => u['id'] == 82)['approval_status'] = 'pending_admin';
     // Schickt der Server kein Datum, steht der Antrag am Schluss – erfunden wird nichts
@@ -166,7 +169,7 @@ void main() {
     }
     final hoehen = [for (final e in _erwartet) t.getTopLeft(karte(e)).dy];
     expect(hoehen, [...hoehen]..sort(), reason: 'aelteste zuoberst');
-    expect(gemeldet.last, 10);
+    expect(gemeldet.last, 11);
 
     expect(inKarte('portweiterleitung-91', 'Von aussen erreichbar (Portweiterleitung)'), findsOneWidget);
     expect(inKarte('portweiterleitung-91', 'Kamera Keller · 100.64.139.21:8080 TCP · nur für Nachbarn im Rosenweg'), findsOneWidget);
@@ -215,7 +218,7 @@ void main() {
     expect(schreibend(a).single.pfad, '/api/isp/mailbox-requests/61/reject');
     expect((schreibend(a).single.koerper as Map)['reason'], 'Adresse ist schon vergeben');
     expect(karte('mailbox-61'), findsNothing);
-    expect(gemeldet.last, 9);
+    expect(gemeldet.last, 10);
 
     // Erschliessung: derselbe Dialog wie auf der Seite, der Grund ist Pflicht
     a.anfragen.clear();
@@ -234,7 +237,7 @@ void main() {
     expect((schreibend(a).single.koerper as Map)['grund'], 'Leerrohr fehlt');
     expect(karte('erschliessung-71'), findsNothing);
     expect(karte('erschliessung-72'), findsOneWidget);
-    expect(gemeldet.last, 8);
+    expect(gemeldet.last, 9);
   });
 
   testWidgets('Ablehnen abgebrochen: nichts geht an den Server', (t) async {
@@ -266,7 +269,7 @@ void main() {
     });
     expect(find.text('Portweiterleitung #91 bewilligen'), findsNothing);
     expect(karte('portweiterleitung-91'), findsNothing, reason: 'nach dem Bewilligen neu geladen');
-    expect(gemeldet.last, 9);
+    expect(gemeldet.last, 10);
   });
 
   testWidgets('Bewilligen: eigenes Netz, allgemeiner Anschluss und IPv6 oeffnen ihre Dialoge', (t) async {
@@ -308,7 +311,7 @@ void main() {
     await zeigen(t, vorher: (a) => a.erzwungen['GET /api/isp/portfreigaben'] = (status: 500, json: {'error': 'kaputt'}));
     expect(find.textContaining('Von aussen erreichbar (Portweiterleitung) liess sich nicht laden.'), findsOneWidget);
     expect(karte('portweiterleitung-91'), findsNothing);
-    for (final e in _erwartet.where((e) => e != 'portweiterleitung-91')) {
+    for (final e in _erwartet.where((e) => !e.startsWith('portweiterleitung-'))) {
       expect(karte(e), findsOneWidget, reason: e);
     }
     expect(gemeldet.last, 9);
@@ -316,7 +319,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.textContaining('liess sich nicht laden.'), findsNothing);
     expect(karte('portweiterleitung-91'), findsOneWidget);
-    expect(gemeldet.last, 10);
+    expect(gemeldet.last, 11);
   });
 
   testWidgets('Nichts liess sich laden: keine Zahl, ruhiger Hinweis statt Liste', (t) async {
@@ -330,7 +333,7 @@ void main() {
     expect(find.textContaining('Keine Berechtigung'), findsOneWidget);
     await t.tap(find.text('Nochmals versuchen'));
     await t.pumpAndSettle();
-    expect(gemeldet.last, 10);
+    expect(gemeldet.last, 11);
     expect(karte('netz-13'), findsOneWidget);
   });
 

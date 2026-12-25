@@ -84,13 +84,23 @@ class TkAufgabenZusatz {
 }
 
 class TkAufgaben {
-  const TkAufgaben({this.liste = const [], this.nichtGeladen = const [], this.zusatz = const TkAufgabenZusatz(), this.nichtsGeladen = false, this.fehler});
+  const TkAufgaben({
+    this.liste = const [],
+    this.nichtGeladen = const [],
+    this.gescheitert = const {},
+    this.zusatz = const TkAufgabenZusatz(),
+    this.nichtsGeladen = false,
+    this.fehler,
+  });
 
   /// Aelteste zuerst; Antraege ohne Datum am Schluss.
   final List<TkAufgabe> liste;
 
   /// Titel der Arten, deren Abruf scheiterte ([TkAufgabeArt.titel]); ihre Antraege fehlen in [liste].
   final List<String> nichtGeladen;
+
+  /// Dieselben Arten wie [nichtGeladen], als Art.
+  final Set<TkAufgabeArt> gescheitert;
   final TkAufgabenZusatz zusatz;
 
   /// Kein einziger Abruf ging: es gibt keine Zahl offener Aufgaben.
@@ -98,6 +108,22 @@ class TkAufgaben {
 
   /// Der erste Fehler eines Abrufs (fuer die Anzeige, wenn gar nichts ging).
   final Object? fehler;
+
+  /// Offene Aufgaben je Seite der Technik ([TkAufgabeArt.seiteId]) – fuer die Zaehler der Navigation.
+  /// Seiten, von denen eine Art nicht geladen werden konnte, fehlen (siehe [seitenUnbekannt]).
+  Map<String, int> get jeSeite {
+    final m = <String, int>{
+      for (final a in TkAufgabeArt.values)
+        if (!seitenUnbekannt.contains(a.seiteId)) a.seiteId: 0,
+    };
+    for (final a in liste) {
+      if (m.containsKey(a.art.seiteId)) m[a.art.seiteId] = m[a.art.seiteId]! + 1;
+    }
+    return m;
+  }
+
+  /// Seiten, deren Zahl nicht stimmt, weil ein Abruf scheiterte.
+  Set<String> get seitenUnbekannt => {for (final a in gescheitert) a.seiteId};
 }
 
 DateTime? _zeit(String? iso) => DateTime.tryParse(iso ?? '')?.toLocal();
@@ -188,13 +214,12 @@ extension TechnikAufgabenApi on IspApi {
         final d = await tkPortfreigaben();
         haeuser = d.haeuser;
         for (final p in d.liste) {
-          // Wie der Zaehler der Seite: nur die beantragten. Eine nach einem Fehler halb eingerichtete
-          // steht auf der Seite («Erneut einrichten»).
-          if (p.status != 'beantragt') continue;
+          // Beantragte und solche, deren Einrichten scheiterte («Erneut einrichten») – beide brauchen die Technik.
+          if (!p.offen) continue;
           liste.add(TkAufgabe(
             art: TkAufgabeArt.portweiterleitung,
             id: p.id,
-            was: '${p.basis.bezeichnung} · ${p.basis.zielIp}:${p.basis.zielPort ?? '?'} ${p.basis.protokollText} · ${p.basis.umfangText}',
+            was: '${p.status == 'fehler' ? 'Einrichten gescheitert: ' : ''}${p.basis.bezeichnung} · ${p.basis.zielIp}:${p.basis.zielPort ?? '?'} ${p.basis.protokollText} · ${p.basis.umfangText}',
             wer: _wer([p.erstelltVon, p.wohnung]),
             seit: _zeit(p.erstellt),
             roh: p,
@@ -303,6 +328,7 @@ extension TechnikAufgabenApi on IspApi {
         for (final a in TkAufgabeArt.values)
           if (gescheitert.contains(a)) a.titel,
       ],
+      gescheitert: gescheitert,
       zusatz: TkAufgabenZusatz(haeuser: haeuser, router: router, allgemein: allgemein),
       nichtsGeladen: ausfaelle == quellen,
       fehler: fehler,

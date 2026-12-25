@@ -15,6 +15,7 @@ class TkNaviSeite {
   const TkNaviSeite({
     required this.id,
     required this.titel,
+    this.kurz,
     required this.symbol,
     required this.seite,
     this.zaehler,
@@ -23,6 +24,10 @@ class TkNaviSeite {
   });
   final String id;
   final String titel;
+
+  /// Kurzer Name fuer die Seitenleiste (ohne Fachwort in Klammern); ohne Angabe [titel].
+  /// Stefan 25.12.2026: «Ja, kurz in der Leiste» – der volle Titel steht als Ueberschrift der Seite.
+  final String? kurz;
   final IconData symbol;
   final WidgetBuilder seite;
 
@@ -124,10 +129,18 @@ class _TechnikNaviState extends State<TechnikNavi> {
         if (c.maxWidth >= tkNaviBreit) {
           return Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             SizedBox(
-                width: c.maxWidth >= 1100 ? 292 : 248,
-                child: _Menue(start: widget.start, gruppen: _gruppen, gewaehlt: seite.id, oeffnen: _oeffnen, key: const Key('tk-navi-leiste'))),
+                width: c.maxWidth >= 1100 ? 264 : 232,
+                child: _Menue(start: widget.start, gruppen: _gruppen, gewaehlt: seite.id, oeffnen: _oeffnen, kurz: true, key: const Key('tk-navi-leiste'))),
             const VerticalDivider(width: 1),
-            Expanded(child: inhalt),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                  child: Text(seite.titel, key: const Key('tk-navi-titel'), style: Theme.of(context).textTheme.titleLarge),
+                ),
+                Expanded(child: inhalt),
+              ]),
+            ),
           ]);
         }
         if (_menue) {
@@ -165,7 +178,10 @@ class _Marke extends StatelessWidget {
 /// Das ganze Menue: Eingang, darunter jede Gruppe als Ueberschrift mit ihren Seiten. Seitenleiste
 /// am Desktop und (bildschirmfuellend) Menue am Handy.
 class _Menue extends StatelessWidget {
-  const _Menue({super.key, required this.start, required this.gruppen, required this.gewaehlt, required this.oeffnen});
+  const _Menue({super.key, required this.start, required this.gruppen, required this.gewaehlt, required this.oeffnen, this.kurz = false});
+
+  /// Seitenleiste: kurze Namen, eine Zeile je Seite.
+  final bool kurz;
   final TkNaviSeite start;
   final List<TkNaviGruppe> gruppen;
   final String gewaehlt;
@@ -195,7 +211,9 @@ class _Menue extends StatelessWidget {
                   Icon(s.symbol, size: gross ? 22 : 18, color: an ? f.onSecondaryContainer : f.onSurfaceVariant),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Text(s.titel,
+                    child: Text(kurz ? (s.kurz ?? s.titel) : s.titel,
+                        maxLines: kurz ? 1 : null,
+                        overflow: kurz ? TextOverflow.ellipsis : null,
                         style: (gross ? t.titleSmall : t.bodyMedium)?.copyWith(color: an ? f.onSecondaryContainer : f.onSurface, fontWeight: an || gross ? FontWeight.w600 : null)),
                   ),
                   _Marke(zahl: s.zaehler ?? 0, unbekannt: s.zaehlerUnbekannt),

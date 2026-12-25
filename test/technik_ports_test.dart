@@ -214,7 +214,7 @@ void main() {
     await t.tap(find.widgetWithText(FilledButton, 'Ablehnen'));
     await t.pumpAndSettle();
     expect(schreibend(a), isEmpty, reason: 'ohne Grund geht nichts an den Server');
-    await t.enterText(find.byType(TextField), 'Kein Dienst für das Internet');
+    await t.enterText(find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField)), 'Kein Dienst für das Internet');
     await t.pump();
     await t.tap(find.widgetWithText(FilledButton, 'Ablehnen'));
     await t.pumpAndSettle();

@@ -94,7 +94,7 @@ class _AnschlussKarteState extends State<AnschlussKarte> {
           subtitle: a.grund == null ? null : Text(a.grund!),
         ),
         AngabeZeile('Wohnung', a.name),
-        if (a.stweg != null) AngabeZeile('Eigentümergemeinschaft (STWEG)', a.stweg!),
+        if (a.stweg != null) AngabeZeile('Gemeinschaft (STWEG)', a.stweg!),
         if (a.typ != null) AngabeZeile('Art', a.typ!),
         if (a.bandbreite != null) AngabeZeile('Geschwindigkeit', a.bandbreite!),
         if (a.netz != null || a.vlan != null) AngabeZeile('Netz', [?a.netz, if (a.vlan != null) 'VLAN ${a.vlan}'].join(' · ')),

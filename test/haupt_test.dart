@@ -592,7 +592,7 @@ void main() {
     expect(find.textContaining('Hallo'), findsOneWidget);
     expect(find.text('Webdienste'), findsOneWidget);
     expect(find.text('Alle Systeme laufen.'), findsOneWidget);
-    expect(find.text('Eigentümergemeinschaft (STWEG)'), findsOneWidget);
+    expect(find.text('Gemeinschaft (STWEG)'), findsOneWidget);
     expect(find.text('RW9'), findsOneWidget);
     expect(find.text('FTTH'), findsOneWidget);
     expect(find.text('RW9-Clients · VLAN 99'), findsOneWidget);

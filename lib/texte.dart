@@ -248,7 +248,9 @@ bool _technisch(String s) {
 void zeigeFehler(BuildContext context, Object e, {String? was}) {
   final f = fehlerSatz(e, was: was);
   final roh = f.einzelheiten;
-  if (roh != null) Protokoll.schreiben('Fehler', roh);
+  // Ins Protokoll nur Art und Status – der rohe Text des Servers bleibt im Dialog «Einzelheiten»
+  // (das Protokoll kann mit «Problem melden» verschickt werden).
+  if (roh != null) Protokoll.schreiben('Fehler', e is ApiFehler ? 'HTTP ${e.status}' : '${e.runtimeType}');
   final farben = Theme.of(context).colorScheme;
   final messenger = ScaffoldMessenger.of(context);
   final navigator = Navigator.of(context, rootNavigator: true);

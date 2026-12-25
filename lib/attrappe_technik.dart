@@ -38,7 +38,7 @@ class TechnikAttrappe {
     {
       'id': 92, 'art': 'usernetz', 'subscriber_id': null, 'vlan_request_id': 12, 'wohnung_bezeichnung': 'RW9-3.OG', 'usernetz_name': 'büro', 'haus': 9,
       'ziel_ip': '10.99.12.5', 'ziel_ip6': null, 'ziel_port': 443, 'protokoll': 'beide', 'umfang': 'internet', 'quell_haeuser': <int>[], 'quell_text': 'keine Häuser',
-      'oeffentlicher_port': 40001, 'ausgang': '203.0.113.7', 'bezeichnung': 'Webserver Büro', 'status': 'fehler', 'erstellt_von': 'erika.muster@example.org',
+      'oeffentlicher_port': 40001, 'ausgang': '203.0.113.7', 'bezeichnung': 'Webserver Büro', 'status': 'fehler', 'erstellt_von': 'erika.muster@example.org', 'created_at': '2026-12-24T20:00:00Z',
       'bewilligt_von': null, 'bewilligt_am': null, 'ablehnung_grund': null, 'fehler': 'Router nicht erreichbar', 'hinweis': null,
       'erreichbar': [
         {'wo': 'Internet', 'adresse': '203.0.113.7:40001'},

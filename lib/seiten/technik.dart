@@ -6,11 +6,9 @@ import '../daten.dart';
 import '../daten_technik.dart';
 import '../daten_technik_anschluss.dart';
 import '../daten_technik_appstand.dart';
+import '../daten_technik_aufgaben.dart';
 import '../daten_technik_berichte.dart';
 import '../daten_technik_meldungen.dart';
-import '../daten_technik_netze.dart';
-import '../daten_technik_ports.dart';
-import '../daten_technik_v6.dart';
 import '../dienste.dart';
 import 'technik_anschluss.dart';
 import 'technik_ap.dart';
@@ -49,12 +47,20 @@ class TechnikSeite extends StatefulWidget {
 class _TechnikSeiteState extends State<TechnikSeite> {
   /// Offene Seite; «Zur Seite» in den Aufgaben setzt sie.
   final _gewaehlt = ValueNotifier<String>('aufgaben');
+  String _vorher = 'aufgaben';
 
   /// Zaehler je Seite (ID der Seite).
   final _zahl = <String, int>{};
 
   /// Seiten, deren Zaehler sich nicht laden liess.
   final _unbekannt = <String>{};
+
+  /// Seiten mit Antraegen: ihre Zaehler kommen aus dem Abruf der Aufgaben (ein Abruf fuer alle,
+  /// nichts doppelt); zusammen ergeben sie die Zahl bei «Aufgaben».
+  static const _antragsSeiten = ['erschliessung', 'allgemein', 'vlan', 'clientrouter', 'portfreigaben', 'rp', 'mail'];
+
+  /// Davon die Seiten, die ihre Zahl nicht selbst melden: nach dem Verlassen neu zaehlen.
+  static const _ohneMeldung = {'mail', 'rp'};
 
   bool get _nurTechnik => tkNurTechnik(widget.api.gruppen?.call() ?? const []);
 
@@ -73,6 +79,7 @@ class _TechnikSeiteState extends State<TechnikSeite> {
   @override
   void initState() {
     super.initState();
+    _gewaehlt.addListener(_gewechselt);
     _zaehlerLaden();
   }
 
@@ -81,6 +88,34 @@ class _TechnikSeiteState extends State<TechnikSeite> {
     _gewaehlt.dispose();
     super.dispose();
   }
+
+  /// Die Aufgaben sind geladen: daraus die Zaehler aller Seiten mit Antraegen. Liess sich eine Art
+  /// nicht laden, bekommt ihre Seite «?» – und damit auch «Aufgaben».
+  void _ausAufgaben(TkAufgaben d) {
+    if (!mounted) return;
+    final je = d.jeSeite;
+    setState(() {
+      for (final id in _antragsSeiten) {
+        final n = je[id];
+        if (n == null) {
+          _unbekannt.add(id);
+        } else {
+          _zahl[id] = n;
+          _unbekannt.remove(id);
+        }
+      }
+    });
+  }
+
+  /// Seite gewechselt. Wurde auf «Mail» oder «Eigene Webadresse» entschieden, erfaehrt es die
+  /// Navigation nicht von der Seite: neu zaehlen (ausser es geht zu den Aufgaben – die laden selbst).
+  void _gewechselt() {
+    final von = _vorher;
+    _vorher = _gewaehlt.value;
+    if (_ohneMeldung.contains(von) && _gewaehlt.value != 'aufgaben') _aufgabenZaehlen();
+  }
+
+  Future<void> _aufgabenZaehlen() async => _ausAufgaben(await widget.api.tkAufgaben(nurTechnik: _nurTechnik));
 
   Future<void> _einer(String id, Future<int> Function() holen) async {
     try {
@@ -91,30 +126,21 @@ class _TechnikSeiteState extends State<TechnikSeite> {
     }
   }
 
-  /// Die Aufgaben haben neu geladen. Hat sich ihre Zahl geaendert (eben wurde dort entschieden),
-  /// stimmen die Zaehler der Seiten nicht mehr: neu holen.
-  void _aufgabenOffen(int? n) {
-    final alt = _zahl['aufgaben'];
-    _setze('aufgaben', n);
-    if (alt != null && n != null && alt != n) _zaehlerLaden();
-  }
-
-  /// Die Zaehler aller Seiten stehen sofort da, nicht erst nach dem Oeffnen.
+  /// Die Zaehler der Seiten ohne Antraege stehen sofort da, nicht erst nach dem Oeffnen. Die der
+  /// Seiten mit Antraegen liefert die Startseite «Aufgaben» ([_ausAufgaben]).
   Future<void> _zaehlerLaden() async {
     final api = widget.api;
-    await _einer('erschliessung', () async => (await api.tkErschliessung()).where((x) => x.offen).length);
-    await _einer('allgemein', () async => (await api.tkAllgemein()).offen);
-    await _einer('vlan', () async => (await api.tkNetzAntraege()).where((x) => x.offen).length);
-    await _einer('portfreigaben', () async => (await api.tkPortfreigaben()).offen);
-    await _einer('clientrouter', () async => (await api.tkV6Antraege()).offen);
     await _einer('maint', () async => (await api.tkWartungen()).where((m) => m.status == 'active').length);
     await _einer('pvemsg', () async => (await api.tkHostMeldungen()).ungelesen);
     await _einer('appstand', () async => (await api.tkAppsStand()).veraltet);
     if (_nurTechnik) await _einer('problem', () async => (await api.tkProblemmeldungen()).offen);
   }
 
-  TkNaviSeite _seite(String id, String titel, IconData symbol, WidgetBuilder seite, {bool sichtbar = true}) =>
-      TkNaviSeite(id: id, titel: titel, symbol: symbol, seite: seite, zaehler: _zahl[id], zaehlerUnbekannt: _unbekannt.contains(id), sichtbar: sichtbar);
+  /// «Aufgaben»: Summe der Seiten mit Antraegen; «?» sobald eine davon unbekannt ist.
+  int? get _aufgabenZahl => _antragsSeiten.any(_zahl.containsKey) ? _antragsSeiten.fold<int>(0, (n, id) => n + (_zahl[id] ?? 0)) : null;
+
+  TkNaviSeite _seite(String id, String titel, IconData symbol, WidgetBuilder seite, {bool sichtbar = true, String? kurz}) =>
+      TkNaviSeite(id: id, titel: titel, kurz: kurz, symbol: symbol, seite: seite, zaehler: _zahl[id], zaehlerUnbekannt: _unbekannt.contains(id), sichtbar: sichtbar);
 
   Widget _fehler(Object f, VoidCallback nochmals) => TkFehler(fehler: f, nochmals: nochmals);
 
@@ -124,29 +150,35 @@ class _TechnikSeiteState extends State<TechnikSeite> {
     final dienste = widget.dienste;
     return TechnikNavi(
       gewaehlt: _gewaehlt,
-      start: _seite('aufgaben', 'Aufgaben', Icons.inbox_outlined,
-          (_) => TkAufgabenSeite(api: api, dienste: dienste, zurSeite: (id) => _gewaehlt.value = id, offen: _aufgabenOffen)),
+      start: TkNaviSeite(
+        id: 'aufgaben',
+        titel: 'Aufgaben',
+        symbol: Icons.inbox_outlined,
+        zaehler: _aufgabenZahl,
+        zaehlerUnbekannt: _antragsSeiten.any(_unbekannt.contains),
+        seite: (_) => TkAufgabenSeite(api: api, dienste: dienste, zurSeite: (id) => _gewaehlt.value = id, geladen: _ausAufgaben),
+      ),
       gruppen: [
         TkNaviGruppe(id: 'anschluesse', titel: 'Anschlüsse', symbol: Icons.home_work_outlined, seiten: [
           _seite('anschluesse', 'Anschlüsse', Icons.cable_outlined, (_) => TkErschliessungSeite(api: api, teil: TkErschlTeil.anschluesse)),
-          _seite('erschliessung', mitFach('Erschliessung', 'Anträge'), Icons.assignment_outlined,
+          _seite('erschliessung', mitFach('Erschliessung', 'Anträge'), Icons.assignment_outlined, kurz: 'Anträge',
               (_) => TkErschliessungSeite(api: api, teil: TkErschlTeil.antraege, offen: (n) => _setze('erschliessung', n))),
-          _seite('allgemein', mitFach('Allgemeine Anschlüsse', 'Ports'), Icons.settings_ethernet, (_) => TkAllgemeinSeite(api: api, offen: (n) => _setze('allgemein', n))),
-          _seite('ips', mitFach('Feste Adressen', 'Fix-IP'), Icons.pin_drop_outlined, (_) => TkFixIpSeite(api: api, fehlerAnzeige: _fehler)),
+          _seite('allgemein', mitFach('Allgemeine Anschlüsse', 'Ports'), Icons.settings_ethernet, kurz: 'Allgemeine Anschlüsse', (_) => TkAllgemeinSeite(api: api, offen: (n) => _setze('allgemein', n))),
+          _seite('ips', mitFach('Feste Adressen', 'Fix-IP'), Icons.pin_drop_outlined, kurz: 'Feste Adressen', (_) => TkFixIpSeite(api: api, fehlerAnzeige: _fehler)),
         ]),
         TkNaviGruppe(id: 'netze', titel: 'Netze', symbol: Icons.lan_outlined, seiten: [
           // Die Verbindungen (VXLAN) stehen auf derselben Seite wie die eigenen Netze
           _seite('vlan', Wort.eigeneNetze, Icons.lan_outlined, (_) => TkNetzSeite(api: api, dienste: dienste, offen: (n) => _setze('vlan', n), fehlerAnzeige: _fehler)),
-          _seite('routers', mitFach('Router für eigene Netze', 'Usernetz-Router'), Icons.dns_outlined, (_) => TkRouterSeite(api: api, fehlerAnzeige: _fehler)),
-          _seite('clientrouter', mitFach('IPv6 für eigene Router', '/60'), Icons.router_outlined,
+          _seite('routers', mitFach('Router für eigene Netze', 'Usernetz-Router'), Icons.dns_outlined, kurz: 'Router für eigene Netze', (_) => TkRouterSeite(api: api, fehlerAnzeige: _fehler)),
+          _seite('clientrouter', mitFach('IPv6 für eigene Router', '/60'), Icons.router_outlined, kurz: 'IPv6 für eigene Router',
               (_) => TkV6Seite(api: api, offen: (n) => _setze('clientrouter', n), fehlerAnzeige: _fehler)),
-          _seite('portfreigaben', mitFach(Wort.vonAussenKurz, Wort.vonAussenFach), Icons.swap_horiz,
+          _seite('portfreigaben', mitFach(Wort.vonAussenKurz, Wort.vonAussenFach), Icons.swap_horiz, kurz: Wort.vonAussenKurz,
               (_) => TkPortSeite(api: api, offen: (n) => _setze('portfreigaben', n), fehlerAnzeige: _fehler)),
-          _seite('rp', mitFach(Wort.webadresse, Wort.webadresseFach), Icons.alt_route, (_) => TkWebSeite(api: api, fehlerAnzeige: _fehler)),
+          _seite('rp', mitFach(Wort.webadresse, Wort.webadresseFach), Icons.alt_route, kurz: Wort.webadresse, (_) => TkWebSeite(api: api, fehlerAnzeige: _fehler)),
         ]),
         TkNaviGruppe(id: 'dienste', titel: 'Dienste', symbol: Icons.widgets_outlined, seiten: [
           _seite('vpn', 'VPN-Konten', Icons.vpn_key_outlined, (_) => TkVpnSeite(api: api, dienste: dienste, fehlerAnzeige: _fehler)),
-          _seite('mail', 'Mail (Server und Domains)', Icons.mark_email_read_outlined, (_) => TkMailSeite(api: api, dienste: dienste, fehlerAnzeige: _fehler)),
+          _seite('mail', 'Mail (Server und Domains)', Icons.mark_email_read_outlined, kurz: 'Mail', (_) => TkMailSeite(api: api, dienste: dienste, fehlerAnzeige: _fehler)),
           // wlan.html, «Alle WLAN-Passwörter (Admin)»: Technik und Präsident, erst auf Tipp
           _seite('wlanalle', 'WLAN-Passwörter', Icons.wifi_password_outlined, (_) => TkWlanAlleSeite(api: api, dienste: dienste)),
           // accesspoints.html: der Server gibt die Access Points nur der Gruppe Technik
@@ -154,7 +186,7 @@ class _TechnikSeiteState extends State<TechnikSeite> {
         ]),
         TkNaviGruppe(id: 'betrieb', titel: 'Betrieb', symbol: Icons.monitor_heart_outlined, seiten: [
           // Das Lagebild aus isp-admin.html (js/noc-cockpit.js)
-          _seite('noc', mitFach('Lagebild', 'NOC'), Icons.monitor_heart_outlined, (_) => TkNocReiter(api: api, dienste: dienste)),
+          _seite('noc', mitFach('Lagebild', 'NOC'), Icons.monitor_heart_outlined, kurz: 'Lagebild', (_) => TkNocReiter(api: api, dienste: dienste)),
           _seite('maint', 'Wartungen', Icons.campaign_outlined, (_) => TkWartungSeite(api: api, laufend: (n) => _setze('maint', n), fehlerAnzeige: _fehler)),
           _seite('pvemsg', 'Host-Meldungen', Icons.dvr_outlined, (_) => TkHostMeldungenSeite(api: api, ungelesen: (n) => _setze('pvemsg', n), fehlerAnzeige: _fehler)),
           _seite('appstand', 'App-Versionen', Icons.system_update_outlined, (_) => TkAppStandSeite(api: api, veraltet: (n) => _setze('appstand', n), fehlerAnzeige: _fehler)),
@@ -166,7 +198,7 @@ class _TechnikSeiteState extends State<TechnikSeite> {
         TkNaviGruppe(id: 'nachweise', titel: 'Nachweise', symbol: Icons.fact_check_outlined, seiten: [
           _seite('zugriffe', 'Zugriffsprotokoll', Icons.manage_search, (_) => TkZugriffeSeite(api: api, dienste: dienste), sichtbar: _nurTechnik),
           _seite('verbindungen', 'Verbindungsnachweis', Icons.receipt_long_outlined, (_) => TkVerbindungenSeite(api: api, dienste: dienste)),
-          _seite('dmarc', mitFach('Mail-Berichte', 'DMARC'), Icons.verified_user_outlined, (_) => TkDmarcSeite(api: api)),
+          _seite('dmarc', mitFach('Mail-Berichte', 'DMARC'), Icons.verified_user_outlined, kurz: 'Mail-Berichte', (_) => TkDmarcSeite(api: api)),
         ]),
       ],
     );

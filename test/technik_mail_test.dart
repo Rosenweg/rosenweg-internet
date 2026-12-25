@@ -16,7 +16,8 @@ void main() {
   final geoeffnet = <Uri>[];
 
   Future<Attrappe> zeigen(WidgetTester t, {void Function(Attrappe a)? vorher, bool technik = true}) async {
-    t.view.physicalSize = const Size(800, 9000);
+    // schmaler als die Tabelle der Listen (tkTabelleAb): die Karten stehen untereinander
+    t.view.physicalSize = const Size(690, 9000);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     geoeffnet.clear();

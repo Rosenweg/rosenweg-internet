@@ -18,7 +18,8 @@ void main() {
 
   /// Die App nach der Anmeldung als Technik, Bereich «Technik», Reiter «Netzwerk-Anträge» offen.
   Future<Attrappe> zeigen(WidgetTester t, {void Function(Attrappe a)? vorher}) async {
-    t.view.physicalSize = const Size(800, 9000);
+    // schmaler als die Tabelle der Listen (tkTabelleAb): die Karten der Anträge stehen untereinander
+    t.view.physicalSize = const Size(690, 9000);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     final a = Attrappe()..technik = true;

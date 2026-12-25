@@ -41,7 +41,7 @@ extension on TkAufgabeArt {
 /// die aeltesten zuoberst. «Bewilligen» und «Ablehnen» oeffnen dieselben Dialoge wie auf der Seite des
 /// Bereichs; «Zur Seite» fuehrt dorthin. Die Seite haelt nichts fest und nutzt die ganze Breite.
 class TkAufgabenSeite extends StatefulWidget {
-  const TkAufgabenSeite({super.key, required this.api, required this.dienste, this.zurSeite, this.offen});
+  const TkAufgabenSeite({super.key, required this.api, required this.dienste, this.zurSeite, this.offen, this.geladen});
   final IspApi api;
   final Dienste dienste;
 
@@ -50,6 +50,9 @@ class TkAufgabenSeite extends StatefulWidget {
 
   /// Zahl der offenen Aufgaben; null, wenn sich gar nichts laden liess.
   final void Function(int? anzahl)? offen;
+
+  /// Nach jedem Laden: das Ergebnis (fuer die Zaehler der Navigation).
+  final void Function(TkAufgaben daten)? geladen;
 
   @override
   State<TkAufgabenSeite> createState() => _TkAufgabenSeiteState();
@@ -74,6 +77,7 @@ class _TkAufgabenSeiteState extends State<TkAufgabenSeite> {
       _laedt = false;
     });
     widget.offen?.call(d.nichtsGeladen ? null : d.liste.length);
+    widget.geladen?.call(d);
   }
 
   /// Geht «Bewilligen» gleich hier? Erschliessung nicht: dort heisst es «abschliessen», und zuerst muss
@@ -140,7 +144,8 @@ class _TkAufgabenSeiteState extends State<TkAufgabenSeite> {
   }
 
   List<Widget> _knoepfe(TkAufgabe a, ColorScheme f) => [
-        if (_kannBewilligen(a)) TextButton(onPressed: () => _bewilligen(a), child: const Text(Tun.bewilligen)),
+        if (_kannBewilligen(a))
+          TextButton(onPressed: () => _bewilligen(a), child: Text(a.roh is TkPortfreigabe && (a.roh as TkPortfreigabe).status == 'fehler' ? 'Erneut einrichten' : Tun.bewilligen)),
         if (_kannAblehnen(a)) TextButton(onPressed: () => _ablehnen(a), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text(Tun.ablehnen)),
         if (widget.zurSeite != null) TextButton(onPressed: () => widget.zurSeite!(a.art.seiteId), child: const Text('Zur Seite')),
       ];

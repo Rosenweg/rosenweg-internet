@@ -340,11 +340,30 @@ die ältesten zuerst. Darunter stehen fünf Gruppen:
 | **Betrieb** | Lagebild (NOC) · Wartungen · Host-Meldungen · App-Versionen · Problemmeldungen · Netzwerk |
 | **Nachweise** | Zugriffsprotokoll · Verbindungsnachweis · Mail-Berichte (DMARC) |
 
-- **Am Desktop und am Tablet quer** steht links eine Leiste mit allen Seiten. Der Inhalt nutzt
-  die ganze Breite des Fensters.
+- **Am Desktop und am Tablet quer** steht links eine Leiste mit allen Seiten. Dort stehen kurze
+  Namen («Von aussen erreichbar»); der volle Name mit dem Fachwort steht über der Seite. Der
+  Inhalt nutzt die ganze Breite des Fensters.
 - **Am Handy** steht oben, wo du bist. Tippe darauf («Menü»), dann erscheinen alle Seiten.
 - Neben einer Seite steht eine **Zahl**, wenn dort etwas offen ist. Ein **«?»** heisst: Die Zahl
   liess sich nicht laden. Öffne die Seite, dort steht der Fehler.
+
+## Listen: suchen, filtern, sortieren
+
+Über den langen Listen (Anschlüsse, feste Adressen, eigene Netze, von aussen erreichbar,
+VPN-Konten, Mailboxen) steht ein Suchfeld. Es sucht in allem, was die Karte zeigt: Nummer, Name,
+Person, Wohnung, Adresse. Mehrere Wörter müssen alle vorkommen. Daneben stehen Filter, zum
+Beispiel «Braucht die Technik» oder «Läuft», je mit der Zahl der Einträge.
+
+- **Am Desktop** steht die Liste als Tabelle. Ein Klick auf einen Spaltenkopf sortiert, ein
+  zweiter dreht die Reihenfolge. Ein Klick auf eine Zeile zeigt die Karte mit allen Angaben und
+  Knöpfen – bei einem breiten Fenster daneben, sonst an Stelle der Tabelle («Zurück zur Liste»).
+- **Am Handy** stehen die Karten untereinander wie bisher.
+
+## Formulare
+
+Die Pflichtfelder stehen oben. Was eine Vorgabe hat, die meistens stimmt, liegt unter **«Weitere
+Angaben»**. Beim Bearbeiten ist dieser Teil schon aufgeklappt, wenn dort etwas von der Vorgabe
+abweicht.
 
 Alles, was im Netz etwas schaltet oder etwas löscht, fragt vorher nach und sagt, was passiert.
 Verlangt der Server für eine Aktion eine frische Anmeldung, fragt die App danach und wiederholt
@@ -356,6 +375,7 @@ Offene Anträge stehen unter **Aufgaben** und zusätzlich auf der Seite ihres Be
 Aufgaben kannst du die meisten direkt bewilligen oder ablehnen; «Zur Seite» führt dorthin, wo
 alle Angaben stehen. Die Rückfragen sind dieselben wie auf der Seite. Einen Antrag auf
 Erschliessung schliesst du auf seiner Seite ab, weil dazu der Anschluss angelegt sein muss.
+Auch eine Portweiterleitung, deren Einrichten scheiterte, steht dort («Erneut einrichten»).
 Ein Antrag wartet, bis du ihn bewilligst oder ablehnst. Der Bewohner sieht danach «Bewilligt – wird eingerichtet», «Läuft» oder «Abgelehnt».
 
 ## Anschlüsse

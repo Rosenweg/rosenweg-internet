@@ -5,6 +5,8 @@ import 'package:rosenweg_basis/rosenweg_basis.dart';
 import '../daten.dart';
 import '../daten_technik_anschluss.dart';
 import 'anschluss.dart';
+import 'technik_formular.dart';
+import 'technik_liste.dart';
 import 'technik_senden.dart';
 import '../texte.dart';
 
@@ -18,49 +20,86 @@ class TkAnschlussListe extends StatelessWidget {
   final ValueChanged<TkAnschluss> bearbeiten;
   final ValueChanged<TkAnschluss> loeschen;
 
-  @override
-  Widget build(BuildContext context) {
+  /// Auffaellig: UniFi sieht am Port etwas anderes als das Soll (falsche MAC, keine IP, Switch oder Port fehlt).
+  static bool _auffaellig(TkAnschluss s) => s.live != null && s.live!.state != 'ok' && s.live!.state != 'no_device';
+
+  /// Ein Anschluss mit allen Angaben und Knoepfen – in der Liste (schmal) und neben der Tabelle.
+  Widget _karte(BuildContext context, TkAnschluss s) {
     final f = Theme.of(context).colorScheme;
     final t = Theme.of(context).textTheme;
-    if (anschluesse.isEmpty) return Text('Noch keine Anschlüsse erfasst.', style: TextStyle(color: f.onSurfaceVariant, fontStyle: FontStyle.italic));
-    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-      for (final s in anschluesse)
-        Card(
-          key: ValueKey('anschluss-${s.id}'),
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(child: Text(s.wohnung ?? '?', style: t.titleSmall)),
-                Tooltip(message: 'Soll-Status (von Hand)', child: StatusSchild(s.status, art: s.statusArt)),
+    return Card(
+      key: ValueKey('anschluss-${s.id}'),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: Text(s.wohnung ?? '?', style: t.titleSmall)),
+            Tooltip(message: 'Soll-Status (von Hand)', child: StatusSchild(s.status, art: s.statusArt)),
+          ]),
+          Text('#${s.id} · STWEG ${s.stweg ?? '?'}', style: t.bodySmall?.copyWith(color: f.onSurfaceVariant)),
+          if (s.live != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                StatusSchild(s.live!.text, art: s.live!.art),
+                if (s.live!.details.isNotEmpty) Text(s.live!.details, style: t.bodySmall?.copyWith(color: f.onSurfaceVariant)),
               ]),
-              Text('#${s.id} · STWEG ${s.stweg ?? '?'}', style: t.bodySmall?.copyWith(color: f.onSurfaceVariant)),
-              if (s.live != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                    StatusSchild(s.live!.text, art: s.live!.art),
-                    if (s.live!.details.isNotEmpty) Text(s.live!.details, style: t.bodySmall?.copyWith(color: f.onSurfaceVariant)),
-                  ]),
-                ),
-              const SizedBox(height: 4),
-              AngabeZeile('Typ', s.typ ?? '—'),
-              AngabeZeile('Switch/Port', s.ort),
-              AngabeZeile('VLAN', s.vlan?.toString() ?? '—'),
-              if (s.bandbreite.isNotEmpty) AngabeZeile('Bandbreite', s.bandbreite),
-              AngabeZeile('Eigenleistung', s.eigenleistung == null || s.eigenleistung == 0 ? '—' : 'CHF ${s.eigenleistung!.toStringAsFixed(2)}'),
-              Align(
-                alignment: Alignment.centerRight,
-                child: Wrap(spacing: 4, alignment: WrapAlignment.end, children: [
-                  TextButton(onPressed: () => bearbeiten(s), child: const Text('Bearbeiten')),
-                  TextButton(onPressed: () => loeschen(s), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text(Tun.loeschen)),
-                ]),
-              ),
+            ),
+          const SizedBox(height: 4),
+          AngabeZeile('Typ', s.typ ?? '—'),
+          AngabeZeile('Switch/Port', s.ort),
+          AngabeZeile('VLAN', s.vlan?.toString() ?? '—'),
+          if (s.bandbreite.isNotEmpty) AngabeZeile('Bandbreite', s.bandbreite),
+          AngabeZeile('Eigenleistung', s.eigenleistung == null || s.eigenleistung == 0 ? '—' : 'CHF ${s.eigenleistung!.toStringAsFixed(2)}'),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Wrap(spacing: 4, alignment: WrapAlignment.end, children: [
+              TextButton(onPressed: () => bearbeiten(s), child: const Text('Bearbeiten')),
+              TextButton(onPressed: () => loeschen(s), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text(Tun.loeschen)),
             ]),
           ),
-        ),
-    ]);
+        ]),
+      ),
+    );
   }
+
+  @override
+  Widget build(BuildContext context) => TkListe<TkAnschluss>(
+        name: 'anschluss',
+        eintraege: anschluesse,
+        schluessel: (s) => s.id ?? 0,
+        leerText: 'Noch keine Anschlüsse erfasst.',
+        suchText: (s) => '#${s.id} ${s.wohnung ?? ''} STWEG ${s.stweg ?? ''} ${s.typ ?? ''} ${s.ort} VLAN ${s.vlan ?? ''} ${s.mac ?? ''} ${s.fixeIp ?? ''} '
+            '${s.live?.text ?? ''} ${s.live?.mac ?? ''} ${s.live?.ip ?? ''} ${s.notizen ?? ''} ${s.status} ${Stand.von(s.status)}',
+        filter: [
+          TkListenFilter(id: 'geplant', titel: 'Geplant', passt: (s) => s.status == 'geplant'),
+          TkListenFilter(id: 'aktiv', titel: 'Aktiv', passt: (s) => s.status == 'aktiv'),
+          TkListenFilter(id: 'auffaellig', titel: 'Auffällig', passt: _auffaellig),
+        ],
+        spalten: [
+          ListenSpalte(id: 'nr', titel: 'Nr.', text: (s) => '${s.id ?? ''}', breite: 56, sortierbar: true),
+          ListenSpalte(id: 'wohnung', titel: Wort.wohnung, text: (s) => s.wohnung ?? '?', flex: 3, sortierbar: true),
+          ListenSpalte(id: 'stweg', titel: 'STWEG', text: (s) => s.stweg ?? '', flex: 2, sortierbar: true),
+          ListenSpalte(id: 'ort', titel: 'Switch/Port', text: (s) => s.switchName == null ? '' : s.ort, flex: 3, sortierbar: true),
+          ListenSpalte(id: 'vlan', titel: 'VLAN', text: (s) => s.vlan?.toString() ?? '', breite: 56, sortierbar: true),
+          ListenSpalte(
+              id: 'live',
+              titel: 'Am Port',
+              flex: 3,
+              sortierbar: true,
+              text: (s) => s.live?.text ?? '',
+              zelle: (_, s) => Align(alignment: Alignment.centerLeft, child: s.live == null ? const Text('—') : StatusSchild(s.live!.text, art: s.live!.art))),
+          ListenSpalte(
+              id: 'stand',
+              titel: 'Stand',
+              breite: 96,
+              sortierbar: true,
+              // dasselbe Wort wie in der Karte
+              text: (s) => s.status,
+              zelle: (_, s) => Align(alignment: Alignment.centerLeft, child: StatusSchild(s.status, art: s.statusArt))),
+        ],
+        karte: _karte,
+      );
 }
 
 /// Formular «Neuen Anschluss erfassen» / «Anschluss bearbeiten». [anschluss] ohne Nummer ist eine
@@ -374,6 +413,17 @@ class _AnschlussDialogState extends State<_AnschlussDialog> {
                     TextField(controller: _up, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Up (Mbps)', border: _rahmen)),
                   ]),
                   const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(color: f.surfaceContainerHigh, borderRadius: BorderRadius.circular(8)),
+                    child: _adressTeil(context),
+                  ),
+                  const SizedBox(height: 4),
+                  // Selten gebraucht: zugeklappt, ausser es steht schon etwas drin
+                  TkWeitereAngaben(
+                    offen: _eigen.text.isNotEmpty || _datum.text.isNotEmpty || _mac.text.isNotEmpty || _fixIp.text.isNotEmpty || _gastnetz || _notiz.text.isNotEmpty,
+                    hinweis: 'Eigenleistung, Datum, Gast-WLAN, Notizen',
+                    kinder: [
                   FormularRaster(spalten: 2, children: [
                     TextField(
                       controller: _eigen,
@@ -391,12 +441,6 @@ class _AnschlussDialogState extends State<_AnschlussDialog> {
                       ),
                     ),
                   ]),
-                  const SizedBox(height: 12),
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(color: f.surfaceContainerHigh, borderRadius: BorderRadius.circular(8)),
-                    child: _adressTeil(context),
-                  ),
                   if (_altFelder) ...[
                     const SizedBox(height: 12),
                     FormularRaster(spalten: 2, children: [
@@ -434,6 +478,8 @@ class _AnschlussDialogState extends State<_AnschlussDialog> {
                     onChanged: _arbeitet ? null : (v) => setState(() => _gastnetz = v),
                   ),
                   TextField(controller: _notiz, maxLines: 2, decoration: const InputDecoration(labelText: 'Notizen', border: _rahmen)),
+                    ],
+                  ),
                   if (_fehler != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_fehler!, style: TextStyle(color: f.error))),
                 ]),
               ),
@@ -493,6 +539,9 @@ class _AnschlussDialogState extends State<_AnschlussDialog> {
     ]);
   }
 }
+
+/// IPv4 nach Zahlen sortieren (100.64.2.9 vor 100.64.2.50), IPv6 danach.
+String _ipSortierWert(String ip) => ip.contains(':') ? 'z${ip.toLowerCase()}' : [for (final teil in ip.split('.')) teil.padLeft(3, '0')].join('.');
 
 /// Reiter «Fix-IPs»: fest vergebene Adressen (Wohnung oder Dienst) ansehen, erfassen, loeschen.
 class TkFixIpSeite extends StatefulWidget {
@@ -560,12 +609,36 @@ class _TkFixIpSeiteState extends State<TkFixIpSeite> {
     }
   }
 
+  /// Eine feste Adresse mit allen Angaben und dem Knopf – in der Liste (schmal) und neben der Tabelle.
+  Widget _karte(TkFixIp ip) {
+    final f = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
+    return Card(
+      key: ValueKey('fixip-${ip.id}'),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: SelectableText(ip.ip, style: _fest.merge(t.titleSmall))),
+            StatusSchild(ip.typ),
+          ]),
+          AngabeZeile('Zugeordnet', ip.zugeordnet),
+          AngabeZeile('Hostname', ip.hostname ?? '—'),
+          AngabeZeile('Zweck', ip.zweck ?? '—'),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(onPressed: () => _loeschen(ip), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text(Tun.loeschen)),
+          ),
+        ]),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_fehler != null) return widget.fehlerAnzeige(_fehler!, _laden);
     final liste = _liste;
     if (liste == null) return const LadeAnzeige();
-    final f = Theme.of(context).colorScheme;
     final t = Theme.of(context).textTheme;
     return RefreshIndicator(
       onRefresh: _laden,
@@ -575,27 +648,28 @@ class _TkFixIpSeiteState extends State<TkFixIpSeite> {
           FilledButton.icon(onPressed: _erfassen, icon: const Icon(Icons.add), label: const Text('Feste Adresse erfassen')),
         ]),
         const SizedBox(height: 8),
-        if (liste.isEmpty) Text('Noch keine festen Adressen erfasst.', style: TextStyle(color: f.onSurfaceVariant, fontStyle: FontStyle.italic)),
-        for (final ip in liste)
-          Card(
-            key: ValueKey('fixip-${ip.id}'),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Expanded(child: SelectableText(ip.ip, style: _fest.merge(t.titleSmall))),
-                  StatusSchild(ip.typ),
-                ]),
-                AngabeZeile('Zugeordnet', ip.zugeordnet),
-                AngabeZeile('Hostname', ip.hostname ?? '—'),
-                AngabeZeile('Zweck', ip.zweck ?? '—'),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(onPressed: () => _loeschen(ip), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text(Tun.loeschen)),
-                ),
-              ]),
-            ),
-          ),
+        TkListe<TkFixIp>(
+          name: 'fixip',
+          eintraege: liste,
+          schluessel: (ip) => ip.id,
+          leerText: 'Noch keine festen Adressen erfasst.',
+          suchText: (ip) => '#${ip.id} ${ip.ip} ${ip.typ} ${tkFixIpTypen[ip.typ] ?? ''} ${ip.zugeordnet} ${ip.hostname ?? ''} ${ip.zweck ?? ''}',
+          filter: [
+            TkListenFilter(id: 'wohnung', titel: 'Wohnungen', passt: (ip) => ip.wohnung != null),
+            TkListenFilter(id: 'dienst', titel: 'Dienste', passt: (ip) => ip.wohnung == null && ip.service != null),
+            TkListenFilter(id: 'oeffentlich', titel: 'Öffentliche Adressen', passt: (ip) => ip.typ.startsWith('public')),
+          ],
+          sortWert: {'ip': (ip) => _ipSortierWert(ip.ip)},
+          spalten: [
+            ListenSpalte(id: 'nr', titel: 'Nr.', text: (ip) => '${ip.id}', breite: 56, sortierbar: true),
+            ListenSpalte(id: 'ip', titel: 'Adresse', flex: 3, sortierbar: true, text: (ip) => ip.ip, zelle: (context, ip) => Text(ip.ip, style: _fest.merge(Theme.of(context).textTheme.bodyMedium), maxLines: 2, overflow: TextOverflow.ellipsis)),
+            ListenSpalte(id: 'typ', titel: 'Typ', flex: 2, sortierbar: true, text: (ip) => ip.typ, zelle: (_, ip) => Align(alignment: Alignment.centerLeft, child: StatusSchild(ip.typ))),
+            ListenSpalte(id: 'zugeordnet', titel: 'Zugeordnet', text: (ip) => ip.zugeordnet, flex: 3, sortierbar: true),
+            ListenSpalte(id: 'hostname', titel: 'Hostname', text: (ip) => ip.hostname ?? '', flex: 3, sortierbar: true),
+            ListenSpalte(id: 'zweck', titel: 'Zweck', text: (ip) => ip.zweck ?? '', flex: 3, sortierbar: true),
+          ],
+          karte: (context, ip) => _karte(ip),
+        ),
       ]),
     );
   }

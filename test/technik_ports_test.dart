@@ -17,7 +17,8 @@ void main() {
   /// Die App nach der Anmeldung als Technik, Bereich «Technik», Reiter «Portweiterleitungen» offen.
   Future<Attrappe> zeigen(WidgetTester t, {void Function(Attrappe a)? vorher}) async {
     // breit genug fuer alle Reiter der Technik (die Testschrift laeuft weit), aber noch die Handy-Anordnung
-    t.view.physicalSize = const Size(800, 4000);
+    // schmaler als die Tabelle der Listen (tkTabelleAb): die Karten stehen untereinander
+    t.view.physicalSize = const Size(690, 4000);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     final a = Attrappe()..technik = true;
@@ -214,7 +215,7 @@ void main() {
     await t.tap(find.widgetWithText(FilledButton, 'Ablehnen'));
     await t.pumpAndSettle();
     expect(schreibend(a), isEmpty, reason: 'ohne Grund geht nichts an den Server');
-    await t.enterText(find.byType(TextField), 'Kein Dienst für das Internet');
+    await t.enterText(find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField)), 'Kein Dienst für das Internet');
     await t.pump();
     await t.tap(find.widgetWithText(FilledButton, 'Ablehnen'));
     await t.pumpAndSettle();

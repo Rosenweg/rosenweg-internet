@@ -5,6 +5,7 @@ import 'package:rosenweg_basis/rosenweg_basis.dart';
 import '../daten.dart';
 import '../daten_technik_ports.dart';
 import '../texte.dart';
+import 'technik_liste.dart';
 import 'technik_senden.dart';
 
 const _rahmen = OutlineInputBorder();
@@ -97,7 +98,7 @@ class _TkPortSeiteState extends State<TkPortSeite> {
       final d = await widget.api.tkPortfreigaben();
       if (!mounted) return;
       setState(() => _daten = d);
-      widget.offen?.call(d.offen);
+      widget.offen?.call(d.liste.where((p) => p.offen).length); // samt «Erneut einrichten», wie in den Aufgaben
     } catch (e) {
       if (mounted) setState(() => _fehler = e);
     }
@@ -163,12 +164,50 @@ class _TkPortSeiteState extends State<TkPortSeite> {
     if (ok != null && mounted) await _laden();
   }
 
+  /// Eine Portweiterleitung mit allen Angaben und Knoepfen – in der Liste (schmal) und neben der Tabelle.
+  Widget _karte(TkPortfreigabe p) {
+    final f = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
+    return Card(
+      key: ValueKey('pf-${p.id}'),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: Text('#${p.id} ${p.basis.bezeichnung}', style: t.titleSmall)),
+            StatusSchild(Stand.von(p.status, kurz: true), art: p.statusArt),
+          ]),
+          Text('von ${p.erstelltVon ?? '?'}', style: t.bodySmall?.copyWith(color: f.onSurfaceVariant)),
+          const SizedBox(height: 4),
+          Text(p.zielText, style: t.bodySmall),
+          SelectableText(p.wegText, style: _fest.merge(t.bodySmall)),
+          Text(p.umfangText, style: t.bodySmall),
+          if (p.basis.erreichbar.isNotEmpty)
+            SelectableText([for (final e in p.basis.erreichbar) '${e.adresse} (${e.internet ? 'Internet' : 'Rosenweg-Netz'})'].join(' · '), style: _fest.merge(t.bodySmall)),
+          if (p.bewilligtVon != null) Text('bewilligt von ${p.bewilligtVon} · ${tkZeit(p.bewilligtAm)}', style: t.bodySmall?.copyWith(color: f.onSurfaceVariant)),
+          if (p.basis.ablehnungGrund != null) Text('Ablehnung: ${p.basis.ablehnungGrund}', style: t.bodySmall?.copyWith(color: f.error)),
+          if (p.basis.fehler != null) Text(p.basis.fehler!, style: t.bodySmall?.copyWith(color: f.error)),
+          if (p.basis.hinweis != null) Text(p.basis.hinweis!, style: t.bodySmall?.copyWith(color: RosenwegFarben.warnung)),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Wrap(spacing: 4, alignment: WrapAlignment.end, children: [
+              if (p.offen) ...[
+                TextButton(onPressed: () => _bewilligen(p), child: Text(p.status == 'fehler' ? 'Erneut einrichten' : Tun.bewilligen)),
+                TextButton(onPressed: () => _ablehnen(p), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text(Tun.ablehnen)),
+              ],
+              TextButton(onPressed: () => _loeschen(p), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text(Tun.loeschen)),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_fehler != null) return widget.fehlerAnzeige(_fehler!, _laden);
     final d = _daten;
     if (d == null) return const LadeAnzeige();
-    final f = Theme.of(context).colorScheme;
     final t = Theme.of(context).textTheme;
     return RefreshIndicator(
       onRefresh: _laden,
@@ -184,41 +223,28 @@ class _TkPortSeiteState extends State<TkPortSeite> {
           ]),
         ]),
         const SizedBox(height: 8),
-        if (d.liste.isEmpty) Text('Keine Portweiterleitungen.', style: TextStyle(color: f.onSurfaceVariant, fontStyle: FontStyle.italic)),
-        for (final p in d.liste)
-          Card(
-            key: ValueKey('pf-${p.id}'),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Expanded(child: Text('#${p.id} ${p.basis.bezeichnung}', style: t.titleSmall)),
-                  StatusSchild(Stand.von(p.status, kurz: true), art: p.statusArt),
-                ]),
-                Text('von ${p.erstelltVon ?? '?'}', style: t.bodySmall?.copyWith(color: f.onSurfaceVariant)),
-                const SizedBox(height: 4),
-                Text(p.zielText, style: t.bodySmall),
-                SelectableText(p.wegText, style: _fest.merge(t.bodySmall)),
-                Text(p.umfangText, style: t.bodySmall),
-                if (p.basis.erreichbar.isNotEmpty)
-                  SelectableText([for (final e in p.basis.erreichbar) '${e.adresse} (${e.internet ? 'Internet' : 'Rosenweg-Netz'})'].join(' · '), style: _fest.merge(t.bodySmall)),
-                if (p.bewilligtVon != null) Text('bewilligt von ${p.bewilligtVon} · ${tkZeit(p.bewilligtAm)}', style: t.bodySmall?.copyWith(color: f.onSurfaceVariant)),
-                if (p.basis.ablehnungGrund != null) Text('Ablehnung: ${p.basis.ablehnungGrund}', style: t.bodySmall?.copyWith(color: f.error)),
-                if (p.basis.fehler != null) Text(p.basis.fehler!, style: t.bodySmall?.copyWith(color: f.error)),
-                if (p.basis.hinweis != null) Text(p.basis.hinweis!, style: t.bodySmall?.copyWith(color: RosenwegFarben.warnung)),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Wrap(spacing: 4, alignment: WrapAlignment.end, children: [
-                    if (p.offen) ...[
-                      TextButton(onPressed: () => _bewilligen(p), child: Text(p.status == 'fehler' ? 'Erneut einrichten' : Tun.bewilligen)),
-                      TextButton(onPressed: () => _ablehnen(p), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text(Tun.ablehnen)),
-                    ],
-                    TextButton(onPressed: () => _loeschen(p), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text(Tun.loeschen)),
-                  ]),
-                ),
-              ]),
-            ),
-          ),
+        TkListe<TkPortfreigabe>(
+          name: 'pf',
+          eintraege: d.liste,
+          schluessel: (p) => p.id,
+          leerText: 'Keine Portweiterleitungen.',
+          suchText: (p) => '#${p.id} ${p.basis.bezeichnung} ${p.erstelltVon ?? ''} ${p.zielText} ${p.wegText} ${p.umfangText} ${Stand.von(p.status, kurz: true)}',
+          filter: [
+            TkListenFilter(id: 'offen', titel: 'Braucht die Technik', passt: (p) => p.offen),
+            TkListenFilter(id: 'aktiv', titel: Stand.laeuft, passt: (p) => p.status == 'aktiv'),
+            TkListenFilter(id: 'internet', titel: 'Aus dem Internet', passt: (p) => p.basis.erreichbar.any((e) => e.internet)),
+          ],
+          spalten: [
+            ListenSpalte(id: 'nr', titel: 'Nr.', text: (p) => '${p.id}', breite: 56, sortierbar: true),
+            ListenSpalte(id: 'name', titel: 'Bezeichnung', text: (p) => p.basis.bezeichnung, flex: 3, sortierbar: true),
+            ListenSpalte(id: 'wer', titel: 'Von', text: (p) => p.erstelltVon ?? '', flex: 3, sortierbar: true),
+            ListenSpalte(id: 'wohnung', titel: 'Wohnung', text: (p) => p.wohnung ?? '', flex: 2, sortierbar: true),
+            ListenSpalte(id: 'ziel', titel: 'Ziel', text: (p) => '${p.basis.zielIp}:${p.basis.zielPort ?? '?'} ${p.basis.protokollText}', flex: 3),
+            ListenSpalte(id: 'umfang', titel: 'Erreichbar', text: (p) => p.basis.umfangText, flex: 3, sortierbar: true),
+            ListenSpalte(id: 'stand', titel: 'Stand', breite: 96, sortierbar: true, text: (p) => Stand.von(p.status, kurz: true), zelle: (_, p) => Align(alignment: Alignment.centerLeft, child: StatusSchild(Stand.von(p.status, kurz: true), art: p.statusArt))),
+          ],
+          karte: (context, p) => _karte(p),
+        ),
       ]),
     );
   }

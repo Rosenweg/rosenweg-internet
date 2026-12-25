@@ -6,6 +6,7 @@ import 'package:rosenweg_internet/app.dart';
 import 'package:rosenweg_internet/attrappe.dart';
 import 'package:rosenweg_internet/dienste.dart';
 import 'package:rosenweg_internet/seiten/haupt.dart';
+import 'technik_hilfe.dart';
 
 /// Technik-Reiter «Wartungen» und «Host-Meldungen».
 void main() {
@@ -30,10 +31,7 @@ void main() {
     if (!technik) return a;
     await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Technik')));
     await t.pumpAndSettle();
-    await t.ensureVisible(find.text(reiter));
-    await t.pumpAndSettle();
-    await t.tap(find.text(reiter));
-    await t.pumpAndSettle();
+    await tkOeffnen(t, reiter);
     return a;
   }
 
@@ -66,12 +64,12 @@ void main() {
     expect(inWartung(11, 'läuft'), findsOneWidget);
     expect(inWartung(11, 'kritisch'), findsOneWidget);
     expect(inWartung(11, 'Der Anbieter sucht den Fehler.'), findsOneWidget);
-    expect(inWartung(11, 'Kanäle: E-Mail + WhatsApp · gesendet: Start ✓'), findsOneWidget);
+    expect(inWartung(11, 'Kanäle: E-Mail + WhatsApp · gesendet: Start'), findsOneWidget);
     expect(inWartung(12, 'geplant'), findsOneWidget);
     expect(inWartung(12, 'Kanäle: E-Mail · gesendet: noch nichts'), findsOneWidget);
     expect(find.descendant(of: find.byKey(const ValueKey('wartung-12')), matching: find.textContaining('Häuser: RW13 · VLANs: 139')), findsOneWidget);
     expect(inWartung(13, 'UniFi-Auto'), findsOneWidget);
-    expect(inWartung(13, 'Kanäle: — · gesendet: vorab ✓, Start ✓, Ende ✓'), findsOneWidget);
+    expect(inWartung(13, 'Kanäle: — · gesendet: vorab, Start, Ende'), findsOneWidget);
     expect(inWartung(12, 'UniFi-Auto'), findsNothing);
     for (final knopf in ['Bearbeiten', 'Vorab senden', 'Start senden', 'Ende senden', 'Löschen']) {
       expect(inWartung(12, knopf), findsOneWidget);
@@ -177,7 +175,7 @@ void main() {
       'houses': [13]
     });
     expect(inWartung(12, 'läuft'), findsOneWidget);
-    expect(inWartung(12, 'Kanäle: E-Mail · gesendet: Start ✓'), findsOneWidget);
+    expect(inWartung(12, 'Kanäle: E-Mail · gesendet: Start'), findsOneWidget);
   });
 
   testWidgets('Meldung von Hand senden und Wartung loeschen: je mit Rueckfrage, die sagt, was passiert', (t) async {
@@ -196,7 +194,7 @@ void main() {
     expect(schreibend(a).single.methode, 'POST');
     expect(schreibend(a).single.pfad, '/api/isp/maintenance/12/notify?kind=pre');
     expect(find.text('Gesendet – E-Mail: 12, WhatsApp: 0'), findsOneWidget);
-    expect(inWartung(12, 'Kanäle: E-Mail · gesendet: vorab ✓'), findsOneWidget);
+    expect(inWartung(12, 'Kanäle: E-Mail · gesendet: vorab'), findsOneWidget);
 
     await tippen(t, inWartung(13, 'Ende senden'));
     expect(find.textContaining('Für diese Wartung ist kein Kanal gewählt'), findsOneWidget);
@@ -272,10 +270,7 @@ void main() {
     expect(find.byKey(const ValueKey('wartung-11')), findsOneWidget);
 
     a.tk.meldungenVerboten = true;
-    await t.ensureVisible(find.text('Host-Meldungen'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Host-Meldungen'));
-    await t.pumpAndSettle();
+    await tkOeffnen(t, 'Host-Meldungen');
     expect(find.textContaining('Keine Berechtigung: Dieser Bereich ist nur für Technik und Präsident.'), findsOneWidget);
     expect(find.byKey(const ValueKey('hostmeldung-31')), findsNothing);
     expect(find.text('Alle gelesen'), findsNothing);

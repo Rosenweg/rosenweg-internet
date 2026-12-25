@@ -16,7 +16,7 @@ Map<String, dynamic> _objekt(Object? w) => w is Map<String, dynamic> ? w : const
 /// Gehoert die Person zur Gruppe Technik (wie `isTechnik` des Servers, ohne Praesident)?
 bool tkNurTechnik(Iterable<String> gruppen) => gruppen.any((g) => g.toLowerCase() == 'technik');
 
-/// Auswahl «Status» der Problemmeldungen (Wert → Anzeige), Reihenfolge wie im Web.
+/// Auswahl «Status» der Problemmeldungen (Wert › Anzeige), Reihenfolge wie im Web.
 const tkProblemStatus = {'offen': 'offen', 'erledigt': 'erledigt', 'alle': 'alle'};
 
 /// Bericht aus «Problem melden» einer App, Kurzform der Liste.
@@ -78,10 +78,10 @@ typedef TkProblemPaket = ({String paket, int anzahl, int offen});
 /// Auswahl «Quelle» des Zugriffsprotokolls.
 const tkZugriffQuellenWahl = {'samba': 'Fileserver (Samba)', 'nextcloud': 'Nextcloud'};
 
-/// Quelle → Anzeige (Liste und Zeitleiste).
+/// Quelle › Anzeige (Liste und Zeitleiste).
 const tkZugriffQuellen = {'samba': 'Fileserver', 'nextcloud': 'Nextcloud', 'audit': 'Änderung (API)', 'email-archiv': 'E-Mail-Archiv', 'ssh': 'SSH'};
 
-/// Aktionen zur Auswahl (Wert → Anzeige), Reihenfolge wie im Web.
+/// Aktionen zur Auswahl (Wert › Anzeige), Reihenfolge wie im Web.
 const tkZugriffAktionenWahl = {
   'angelegt': 'angelegt',
   'geaendert': 'geändert',
@@ -201,7 +201,7 @@ class TkZugriff {
   bool get zeitleisteMoeglich => userId != null || konto != null;
 
   /// Pfad, bei Umbenennung mit dem neuen Namen.
-  String get ziel => '${pfad ?? ''}${aktion == 'umbenannt' && pfadNeu != null ? ' → $pfadNeu' : ''}';
+  String get ziel => '${pfad ?? ''}${aktion == 'umbenannt' && pfadNeu != null ? ' › $pfadNeu' : ''}';
 }
 
 /// Seite des Zugriffsprotokolls.

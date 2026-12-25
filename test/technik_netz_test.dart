@@ -7,6 +7,7 @@ import 'package:rosenweg_internet/attrappe.dart';
 import 'package:rosenweg_internet/daten_technik_netz.dart';
 import 'package:rosenweg_internet/dienste.dart';
 import 'package:rosenweg_internet/seiten/haupt.dart';
+import 'technik_hilfe.dart';
 
 /// Technik-Reiter «Verbindungsnachweis», «DMARC» und «Netzwerk» (der Server verlangt Admin-Rechte).
 void main() {
@@ -38,10 +39,7 @@ void main() {
     await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Technik')));
     await t.pumpAndSettle();
     if (reiter == null) return a;
-    await t.ensureVisible(find.text(reiter));
-    await t.pumpAndSettle();
-    await t.tap(find.text(reiter));
-    await t.pumpAndSettle();
+    await tkOeffnen(t, reiter);
     return a;
   }
 
@@ -141,7 +139,7 @@ void main() {
     await zeigen(t);
     await zeitraum(t, '01.12.2026', '31.12.2026');
     expect(find.text('aa:bb:cc:00:00:02'), findsOneWidget);
-    await tippen(t, find.text('Mail-Berichte (DMARC)'));
+    await tkOeffnen(t, 'Mail-Berichte (DMARC)');
     expect(find.text('aa:bb:cc:00:00:02'), findsNothing);
     expect(find.byKey(const ValueKey('vb-0')), findsNothing);
     expect(dienste.schutz.offen, 0);
@@ -179,13 +177,13 @@ void main() {
     expect(inBericht(0, 'DKIM pass'), findsOneWidget);
     expect(inBericht(0, 'SPF pass'), findsOneWidget);
     expect(inBericht(0, 'Behandlung (Disposition): none'), findsOneWidget);
-    expect(inBericht(0, 'DKIM: rosenweg4303.ch (s1) → pass'), findsOneWidget);
-    expect(inBericht(0, 'SPF: rosenweg4303.ch → pass'), findsOneWidget);
+    expect(inBericht(0, 'DKIM: rosenweg4303.ch (s1) › pass'), findsOneWidget);
+    expect(inBericht(0, 'SPF: rosenweg4303.ch › pass'), findsOneWidget);
     expect(inBericht(1, 'Beispiel Mail AG'), findsOneWidget);
     expect(inBericht(1, 'Probleme'), findsOneWidget);
     expect(inBericht(1, 'DKIM fail'), findsOneWidget);
     expect(inBericht(1, 'Behandlung (Disposition): quarantine'), findsOneWidget);
-    expect(inBericht(1, 'SPF: fremd.example → fail'), findsOneWidget);
+    expect(inBericht(1, 'SPF: fremd.example › fail'), findsOneWidget);
     expect(find.textContaining('Domain: rosenweg4303.ch'), findsNWidgets(2));
   });
 
@@ -233,9 +231,10 @@ void main() {
 
   testWidgets('Praesident: sieht die drei Reiter wie die Technik', (t) async {
     await zeigen(t, reiter: 'Mail-Berichte (DMARC)', technik: false, praesident: true);
+    expect(inKachel('dmarc-berichte', '2'), findsOneWidget);
+    await tkMenue(t);
     expect(find.text('Verbindungsnachweis'), findsOneWidget);
     expect(find.text('Netzwerk'), findsOneWidget);
-    expect(inKachel('dmarc-berichte', '2'), findsOneWidget);
   });
 
   testWidgets('Bewohner: kein Technik-Bereich, keine Abfrage von Verbindungen oder DMARC', (t) async {

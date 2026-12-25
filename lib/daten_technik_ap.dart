@@ -14,7 +14,7 @@ String? _t(Object? w) {
 List<Map<String, dynamic>> _liste(Object? w) => [for (final x in (w as List? ?? const [])) if (x is Map<String, dynamic>) x];
 Map<String, dynamic> _objekt(Object? w) => w is Map<String, dynamic> ? w : const {};
 
-/// Betriebsart zur Auswahl beim Anlegen (Wert → Anzeige).
+/// Betriebsart zur Auswahl beim Anlegen (Wert › Anzeige).
 const tkApModusWahl = {'tunnel': 'Ausserhalb der Siedlung (Tunnel)', 'siedlung': 'In der Siedlung (VLANs am Anschluss)'};
 const _modusKurz = {'tunnel': 'Ausserhalb (Tunnel)', 'siedlung': 'In der Siedlung'};
 const _stand = {'wartet': 'wartet auf Anmeldung', 'aktiv': 'angemeldet', 'gesperrt': 'gesperrt'};
@@ -24,7 +24,7 @@ const tkApUpdateWahl = {'auto': 'Automatisch', 'halten': 'Halten'};
 bool tkApNameOk(String s) => s.trim().length >= 3 && s.trim().length <= 60;
 bool tkApAnschlussOk(String s) => RegExp(r'^[a-zA-Z0-9]{2,15}$').hasMatch(s.trim());
 
-/// «testrouter-20261220-abc1234…» → «20.12.2026 · abc1234»; sonst die Kennung selbst.
+/// «testrouter-20261220-abc1234…» › «20.12.2026 · abc1234»; sonst die Kennung selbst.
 String tkAbbildKurz(String? kennung) {
   final m = RegExp(r'^testrouter-(\d{4})(\d{2})(\d{2})-([0-9a-f]{7})').firstMatch(kennung ?? '');
   return m != null ? '${m.group(3)}.${m.group(2)}.${m.group(1)} · ${m.group(4)}' : (_t(kennung) ?? '–');

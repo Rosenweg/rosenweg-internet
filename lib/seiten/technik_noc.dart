@@ -519,10 +519,10 @@ class _TkNocSeiteState extends State<TkNocSeite> {
       (
         breit: false,
         kind: const NocKachel(titel: 'Wege der Mail', kinder: [
-          Text(':25 → PMG (Eingang)', style: _klein),
-          Text(':587/465 → Einliefern (Submission)', style: _klein),
-          Text(':993 → IMAPS, durchgereicht', style: _klein),
-          Text('→ SMTP2GO (Versand)', style: _klein),
+          Text(':25 › PMG (Eingang)', style: _klein),
+          Text(':587/465 › Einliefern (Submission)', style: _klein),
+          Text(':993 › IMAPS, durchgereicht', style: _klein),
+          Text('› SMTP2GO (Versand)', style: _klein),
         ]),
       ),
       (
@@ -570,13 +570,13 @@ class _TkNocSeiteState extends State<TkNocSeite> {
           Row(children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('↓ EMPFANG', style: _label),
+                const Text('EMPFANG', style: _label),
                 Text(u?.wanRx == null ? '—' : nocRate(u!.wanRx), style: _mittel.copyWith(color: _cyan)),
               ]),
             ),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('↑ VERSAND', style: _label),
+                const Text('VERSAND', style: _label),
                 Text(u?.wanTx == null ? '—' : nocRate(u!.wanTx), style: _mittel.copyWith(color: _gruen)),
               ]),
             ),
@@ -641,7 +641,7 @@ class _TkNocSeiteState extends State<TkNocSeite> {
                 OutlinedButton(
                   onPressed: _jetztAlles,
                   style: OutlinedButton.styleFrom(foregroundColor: _hell, side: const BorderSide(color: _grau), visualDensity: VisualDensity.compact),
-                  child: const Text('↻ JETZT', style: _fest),
+                  child: const Text('JETZT LADEN', style: _fest),
                 ),
               ]),
             ]),

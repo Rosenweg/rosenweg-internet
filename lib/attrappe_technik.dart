@@ -29,7 +29,7 @@ class TechnikAttrappe {
     {
       'id': 91, 'art': 'geraet', 'subscriber_id': 5, 'vlan_request_id': null, 'wohnung_bezeichnung': '13.EG.2', 'usernetz_name': null, 'haus': 13,
       'ziel_ip': '100.64.139.21', 'ziel_ip6': null, 'ziel_port': 8080, 'protokoll': 'tcp', 'umfang': 'gbt', 'quell_haeuser': [13], 'quell_text': 'Haus 13',
-      'oeffentlicher_port': null, 'ausgang': null, 'bezeichnung': 'Kamera Keller', 'status': 'beantragt', 'erstellt_von': 'nora.neu@example.org',
+      'oeffentlicher_port': null, 'ausgang': null, 'bezeichnung': 'Kamera Keller', 'status': 'beantragt', 'erstellt_von': 'nora.neu@example.org', 'created_at': '2026-12-23T07:45:00Z',
       'bewilligt_von': null, 'bewilligt_am': null, 'ablehnung_grund': null, 'fehler': null, 'hinweis': null,
       'erreichbar': [
         {'wo': 'GBT', 'adresse': '100.64.139.21:8080'},
@@ -80,7 +80,7 @@ class TechnikAttrappe {
     },
   ];
 
-  /// Router-CTs, die es im Cluster gibt (LXC-ID → Knoten); was fehlt, laesst sich anlegen.
+  /// Router-CTs, die es im Cluster gibt (LXC-ID › Knoten); was fehlt, laesst sich anlegen.
   final routerCts = <int, String>{213: 'pve2'};
 
   /// Tests: der Cluster laesst sich nicht abfragen bzw. das Anlegen scheitert.
@@ -201,7 +201,7 @@ class TechnikAttrappe {
     {
       'id': 13, 'kind': 'subnet', 'art': 'vlan', 'status': 'pending', 'gewuenschter_name': 'labor', 'zweck': 'Messgeräte getrennt vom Hausnetz',
       'antragsteller_email': 'nora.neu@example.org', 'mitnutzer_emails': <String>[], 'with_wlan': true, 'wohnung_bezeichnung': '13.EG.2', 'stweg': 'RW13',
-      'gewuenschte_groesse': '/28', 'geraete_anzahl': 6, 'internet_zugriff': true, 'vlan_id': null, 'subnet_v4': null, 'assigned_router_id': null,
+      'created_at': '2026-12-19T11:20:00Z', 'gewuenschte_groesse': '/28', 'geraete_anzahl': 6, 'internet_zugriff': true, 'vlan_id': null, 'subnet_v4': null, 'assigned_router_id': null,
       'dhcp_gateway': null, 'dhcp_range_from': null, 'dhcp_range_to': null, 'unifi_network_id': null, 'ablehnung_grund': null, 'notizen_technik': null,
     },
     {
@@ -405,12 +405,12 @@ class TechnikAttrappe {
     {
       'id': 81, 'subscriber_id': 5, 'wohnung_bezeichnung': '13.EG.2', 'erstellt_von': 'nora.neu@example.org', 'port_id': 2,
       'port_bezeichnung': 'Zivilschutz Nord, Dose 3', 'ort': null, 'mac': '02:aa:00:00:00:81', 'bezeichnung': 'Kühltruhe Keller', 'ip': '100.64.139.21',
-      'status': 'beantragt', 'ablehnung_grund': null,
+      'status': 'beantragt', 'ablehnung_grund': null, 'created_at': '2026-12-18T16:05:00Z',
     },
     {
       'id': 82, 'subscriber_id': 1, 'wohnung_bezeichnung': 'RW9-3.OG', 'erstellt_von': 'erika.muster@example.org', 'port_id': null,
       'port_bezeichnung': null, 'ort': 'Waschküche Haus 9, neben dem Fenster', 'mac': '02:aa:00:00:00:82', 'bezeichnung': 'Sensor Waschküche', 'ip': '100.64.99.62',
-      'status': 'beantragt', 'ablehnung_grund': null,
+      'status': 'beantragt', 'ablehnung_grund': null, 'created_at': '2026-12-24T10:30:00Z',
     },
     {
       'id': 80, 'subscriber_id': 6, 'wohnung_bezeichnung': '13.1.1', 'erstellt_von': 'otto.ordner@example.org', 'port_id': 2,
@@ -908,7 +908,7 @@ class TechnikAttrappe {
       'id': 72, 'hostname': 'nas.haus9.example', 'backend_url': 'http://192.168.99.21:5000', 'owner_email': 'erika.muster@example.org', 'wohnung_bezeichnung': 'RW9-3.OG',
       'protocol': 'http', 'entry_point': null, 'ssl': true, 'auth_required': false, 'active': false, 'preserve_host': true, 'cert_resolver': 'cf',
       'read_timeout_s': 0, 'strip_prefix': null, 'rate_limit_per_min': null, 'notizen': null, 'approval_status': 'pending_admin',
-      'approval_reason': 'DNS ok — Backend wartet auf Admin-Freigabe',
+      'approval_reason': 'DNS ok — Backend wartet auf Admin-Freigabe', 'created_at': '2026-12-17T09:00:00Z',
     },
     {
       'id': 73, 'hostname': 'mail.verein.example', 'backend_url': '10.0.9.30:993', 'owner_email': null, 'wohnung_bezeichnung': null,
@@ -963,7 +963,7 @@ class TechnikAttrappe {
     {'zeit': '2026-12-20T16:00:00Z', 'name': null, 'email': 'technik@example.org', 'art': 'technik', 'aktion': 'wlan-passwort-angesehen', 'ziel': 'Netz 12', 'detail': 'Werkstatt'},
   ];
 
-  /// Personen, die laut Objektverwaltung in einer Wohnung wohnen (E-Mail → Heim-VLAN).
+  /// Personen, die laut Objektverwaltung in einer Wohnung wohnen (E-Mail › Heim-VLAN).
   static const _vpnHeim = {'technik@example.org': 99, 'anna@example.org': 99, 'bruno@example.org': 139, 'dora@example.org': 20};
 
   static String vpnKonfig(int id) => '[Interface]\nPrivateKey = TECHNIK-PRIVAT-NUR-ATTRAPPE-$id=\nAddress = 100.64.99.$id/32\nDNS = 100.64.99.1\n\n[Peer]\nPublicKey = SERVER-OEFFENTLICH-NUR-ATTRAPPE=\nEndpoint = vpn.example.org:51820\nAllowedIPs = 0.0.0.0/0, ::/0\n';
@@ -1040,7 +1040,7 @@ class TechnikAttrappe {
     },
     {
       'id': 3, 'domain': 'verein.example', 'target_host': 'mail.verein.example', 'target_port': 2525, 'target_use_mx': false, 'dkim_selector': null, 'approval_status': 'pending_admin',
-      'approval_reason': 'DNS ok — Ziel wartet auf Admin-Freigabe', 'active': false, 'notizen': 'Vereinsserver im Keller', 'owner_email': 'anna@example.org', 'mailcow_managed': false,
+      'approval_reason': 'DNS ok — Ziel wartet auf Admin-Freigabe', 'created_at': '2026-12-16T14:10:00Z', 'active': false, 'notizen': 'Vereinsserver im Keller', 'owner_email': 'anna@example.org', 'mailcow_managed': false,
       'allowed_groups': null, 'outbound_via_smarthost': false, 'outbound_this_month': 0, 'smtp2go_dkim_verified': false, 'smtp2go_rpath_verified': false, 'smtp2go_dns_records': null,
       'smtp2go_last_verify_at': null, 'imap_sni_hostname': 'imap.verein.example', 'imap_host': '100.64.99.40', 'imap_port': 993, 'smtps_sni_hostname': null, 'smtps_host': null, 'smtps_port': 465,
     },
@@ -1067,7 +1067,7 @@ class TechnikAttrappe {
     {
       'id': 61, 'relay_id': 1, 'local_part': 'anna', 'domain': 'beispiel.example', 'status': 'pending', 'auto_approved': false, 'antragsteller_email': 'anna@example.org',
       'assigned_user_email': 'anna@example.org', 'full_name': 'Anna Beispiel', 'quota_mb': 2048, 'approved_by': null, 'notizen': 'für die Arbeit', 'approval_reason': null,
-      'initial_password': null, 'has_initial_password': false,
+      'initial_password': null, 'has_initial_password': false, 'created_at': '2026-12-22T19:00:00Z',
     },
     {
       'id': 62, 'relay_id': 2, 'local_part': 'waschkueche', 'domain': 'haus9.example', 'status': 'approved', 'auto_approved': false, 'antragsteller_email': 'technik@example.org',

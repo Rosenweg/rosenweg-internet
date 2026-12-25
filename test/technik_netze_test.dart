@@ -9,6 +9,7 @@ import 'package:rosenweg_internet/daten.dart';
 import 'package:rosenweg_internet/daten_technik_netze.dart';
 import 'package:rosenweg_internet/dienste.dart';
 import 'package:rosenweg_internet/seiten/haupt.dart';
+import 'technik_hilfe.dart';
 
 void main() {
   setUpAll(() => Protokoll.nurKonsole = true);
@@ -27,10 +28,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Technik')));
     await t.pumpAndSettle();
-    await t.ensureVisible(find.text('Eigene Netze'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Eigene Netze'));
-    await t.pumpAndSettle();
+    await tkOeffnen(t, 'Eigene Netze');
     return (a, d);
   }
 
@@ -114,8 +112,8 @@ void main() {
 
     final p = await api.tkProvPlan(14);
     expect(p.hindernisse, isEmpty);
-    expect(p.unifiText, '→ wird angelegt');
-    expect(p.ppskText, '→ wird hinzugefügt');
+    expect(p.unifiText, '› wird angelegt');
+    expect(p.ppskText, '› wird hinzugefügt');
     expect(p.router, 'CT 213 (Client-VLAN 139)');
     expect(p.script, contains('CT 213'));
     final p13 = await api.tkProvPlan(13);
@@ -139,8 +137,8 @@ void main() {
       'router_lxc_script': 'pct exec 213',
     });
     expect(e.ok, isFalse);
-    expect(e.schritte, ['✓ unifi_network (already_exists) — net=dd44ee12', '✗ router_lxc — von Hand ausführen (Script unten)']);
-    expect(e.fehler, ['✗ ppsk: UniFi antwortet nicht']);
+    expect(e.schritte, ['ok: unifi_network (already_exists) — net=dd44ee12', 'Fehler: router_lxc — von Hand ausführen (Script unten)']);
+    expect(e.fehler, ['Fehler: ppsk: UniFi antwortet nicht']);
     expect(e.hatWlanPasswort, isTrue);
     expect(e.script, 'pct exec 213');
     expect(tkRouterGeraet('lxc', null, null), 'CT ?');
@@ -191,10 +189,7 @@ void main() {
     final (a, _) = await zeigen(t);
     a.erzwungen['GET /api/isp/vlan-requests'] = (status: 403, json: {'error': 'Nur Technik/Präsident'});
     for (final reiter in ['Erschliessung', 'Eigene Netze']) {
-      await t.ensureVisible(find.text(reiter));
-      await t.pumpAndSettle();
-      await t.tap(find.text(reiter));
-      await t.pumpAndSettle();
+      await tkOeffnen(t, reiter);
     }
     expect(find.textContaining('Keine Berechtigung: Dieser Bereich ist nur für Technik und Präsident.'), findsOneWidget);
     expect(find.byKey(const ValueKey('netz-13')), findsNothing);
@@ -257,8 +252,8 @@ void main() {
     });
     expect(find.text('Antrag #13 bewilligen'), findsNothing);
     expect(find.text('Bewilligt und eingerichtet'), findsOneWidget);
-    expect(find.text('✓ ppsk'), findsOneWidget);
-    expect(find.text('✓ router_lxc'), findsOneWidget);
+    expect(find.text('ok: ppsk'), findsOneWidget);
+    expect(find.text('ok: router_lxc'), findsOneWidget);
     expect(find.textContaining('WLAN-Passwort ist gesetzt'), findsOneWidget);
     await t.tap(find.text('Schliessen'));
     await t.pumpAndSettle();
@@ -280,7 +275,7 @@ void main() {
     a.tk.provFehler = true;
     await t.tap(inKarte(13, 'Bewilligen'));
     await t.pumpAndSettle();
-    expect(find.text('⚠ Subnet-Zuteilung: Pool des Routers ist erschöpft'), findsOneWidget);
+    expect(find.text('Subnet-Zuteilung: Pool des Routers ist erschöpft'), findsOneWidget);
     expect(feld(t, 'ap-subnet'), '');
     await t.enterText(find.byKey(const ValueKey('ap-subnet')), '192.168.113.48/28');
     await t.enterText(find.byKey(const ValueKey('ap-gw')), '192.168.113.49');
@@ -294,7 +289,7 @@ void main() {
     await t.pumpAndSettle();
     expect((schreibend(a).single.koerper as Map)['notizen_technik'], 'Pool von Hand gewählt');
     expect(find.text('Bewilligt, Einrichten nur teilweise gelungen'), findsOneWidget);
-    expect(find.text('✗ router_lxc: Router nicht erreichbar'), findsOneWidget);
+    expect(find.text('Fehler: router_lxc: Router nicht erreichbar'), findsOneWidget);
     // Das Script steht zugeklappt da
     expect(find.textContaining('Router-CT: Script'), findsOneWidget);
     expect(find.textContaining('pct exec 213'), findsNothing);
@@ -355,12 +350,12 @@ void main() {
     await t.tap(find.text('Zuweisen'));
     await t.pumpAndSettle();
     expect(schreibend(a).single.koerper, {'assigned_router_id': null});
-    expect(inKarte(14, '⚠ kein Router'), findsOneWidget);
+    expect(inKarte(14, 'kein Router'), findsOneWidget);
 
     // Ohne Router fehlt eine Voraussetzung: der Plan sagt es, einrichten geht nicht
     await t.tap(inKarte(14, 'Einrichten'));
     await t.pumpAndSettle();
-    expect(find.text('⚠ Voraussetzungen fehlen:'), findsOneWidget);
+    expect(find.text('Voraussetzungen fehlen:'), findsOneWidget);
     expect(find.text('• assigned_router_id fehlt (Tab "Router zuweisen")'), findsOneWidget);
     expect(find.text('Router: — kein Router zugewiesen'), findsOneWidget);
     expect(find.text('Jetzt einrichten'), findsNothing);
@@ -413,8 +408,8 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Antrag #14 einrichten'), findsOneWidget);
     expect(find.text('Alle Voraussetzungen erfüllt.'), findsOneWidget);
-    expect(find.text('UniFi-Netz: → wird angelegt'), findsOneWidget);
-    expect(find.text('WLAN-Passwort (PPSK): → wird hinzugefügt'), findsOneWidget);
+    expect(find.text('UniFi-Netz: › wird angelegt'), findsOneWidget);
+    expect(find.text('WLAN-Passwort (PPSK): › wird hinzugefügt'), findsOneWidget);
     expect(find.text('Router: CT 213 (Client-VLAN 139)'), findsOneWidget);
     expect(schreibend(a), isEmpty, reason: 'der Plan allein richtet nichts ein');
     await t.tap(find.text('Schliessen'));
@@ -428,13 +423,13 @@ void main() {
     await t.tap(find.text('Jetzt einrichten'));
     await t.pumpAndSettle();
     expect(schreibend(a).single.pfad, '/api/isp/vlan-requests/14/provision');
-    expect(find.text('⚠ Nur teilweise eingerichtet'), findsOneWidget);
-    expect(find.text('✗ router_lxc: Router nicht erreichbar'), findsOneWidget);
+    expect(find.text('Nur teilweise eingerichtet'), findsOneWidget);
+    expect(find.text('Fehler: router_lxc: Router nicht erreichbar'), findsOneWidget);
     await t.tap(find.text('Erneut laufen lassen'));
     await t.pumpAndSettle();
-    expect(find.text('✓ Eingerichtet'), findsOneWidget);
-    expect(find.text('✓ unifi_network (already_exists) — net=dd44ee14'), findsOneWidget);
-    expect(find.text('✓ ppsk (already_set)'), findsOneWidget);
+    expect(find.text('Eingerichtet'), findsOneWidget);
+    expect(find.text('ok: unifi_network (already_exists) — net=dd44ee14'), findsOneWidget);
+    expect(find.text('ok: ppsk (already_set)'), findsOneWidget);
     await t.tap(find.text('Schliessen'));
     await t.pumpAndSettle();
     expect(inKarte(14, 'läuft'), findsOneWidget);
@@ -461,15 +456,9 @@ void main() {
     await t.tap(inKarte(12, 'Anzeigen (wird protokolliert)'));
     await t.pumpAndSettle();
     expect(d.schutz.offen, 1);
-    await t.ensureVisible(find.text('Erschliessung'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Erschliessung'));
-    await t.pumpAndSettle();
+    await tkOeffnen(t, 'Erschliessung');
     expect(d.schutz.offen, 0);
-    await t.ensureVisible(find.text('Eigene Netze'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Eigene Netze'));
-    await t.pumpAndSettle();
+    await tkOeffnen(t, 'Eigene Netze');
     expect(find.byKey(const ValueKey('netz-pw-12')), findsNothing);
     expect(inKarte(12, 'WLAN-Passwort: hinterlegt'), findsOneWidget);
   });

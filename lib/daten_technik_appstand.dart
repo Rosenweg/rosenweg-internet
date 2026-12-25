@@ -37,7 +37,7 @@ class TkAppGeraet {
   String get artTitel => tkGeraeteArtTitel[art] ?? art;
 
   /// «1.2.0 (20)», dahinter ⚠ für veraltet und ? für unbekannt – wie im Web.
-  String get fassung => '$version${versionCode != null ? ' ($versionCode)' : ''}${veraltet == true ? ' ⚠' : (veraltet == null ? ' ?' : '')}'.trim();
+  String get fassung => '$version${versionCode != null ? ' ($versionCode)' : ''}${veraltet == true ? ' (veraltet)' : (veraltet == null ? ' ?' : '')}'.trim();
 
   String? get zuletztIso => zuletzt == null || zuletzt == 0 ? null : DateTime.fromMillisecondsSinceEpoch(zuletzt! * 1000, isUtc: true).toIso8601String();
 }

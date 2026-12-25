@@ -23,7 +23,7 @@ String? tkFreigabeText(String? status) => switch (status) {
       final s => s,
     };
 
-/// Auswahl im Formular der Route (Wert → Beschriftung), wie im Web.
+/// Auswahl im Formular der Route (Wert › Beschriftung), wie im Web.
 const tkRouteProtokolle = <String, String>{
   'http': 'HTTP (Layer 7, TLS-Termination am Edge)',
   'tcp_sni': 'TCP SNI-Passthrough (Mail/IMAPS)',
@@ -61,6 +61,7 @@ class TkRoute {
     this.wohnung,
     this.status,
     this.grund,
+    this.erstellt,
   });
   final int id;
   final String hostname;
@@ -95,6 +96,9 @@ class TkRoute {
   final String? status;
   final String? grund;
 
+  /// Zeitpunkt, zu dem die Webadresse erfasst wurde (`created_at`, ISO).
+  final String? erstellt;
+
   factory TkRoute.aus(Map<String, dynamic> j) => TkRoute(
         id: _z(j['id']) ?? 0,
         hostname: _t(j['hostname']) ?? '',
@@ -115,6 +119,7 @@ class TkRoute {
         wohnung: _t(j['wohnung_bezeichnung']),
         status: _t(j['approval_status']),
         grund: _t(j['approval_reason']),
+        erstellt: _t(j['created_at']),
       );
 
   bool get wartet => tkFreigabeText(status) != null;
@@ -135,6 +140,7 @@ class TkUmleitung {
     this.grund,
     this.besitzer,
     this.wohnung,
+    this.erstellt,
   });
   final int id;
   final String host;
@@ -148,6 +154,9 @@ class TkUmleitung {
   final String? besitzer;
   final String? wohnung;
 
+  /// Zeitpunkt, zu dem die Weiterleitung erfasst wurde (`created_at`, ISO).
+  final String? erstellt;
+
   factory TkUmleitung.aus(Map<String, dynamic> j) => TkUmleitung(
         id: _z(j['id']) ?? 0,
         host: _t(j['source_host']) ?? '',
@@ -160,6 +169,7 @@ class TkUmleitung {
         grund: _t(j['approval_reason']),
         besitzer: _t(j['owner_email']),
         wohnung: _t(j['wohnung_bezeichnung']),
+        erstellt: _t(j['created_at']),
       );
 
   bool get wartet => tkFreigabeText(status) != null;

@@ -21,7 +21,7 @@ const tkWartungHaeuser = [1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18];
 const tkWartungSchwere = {'info': 'Hinweis', 'warning': 'Warnung', 'critical': 'kritisch'};
 const tkWartungStatus = {'planned': 'geplant', 'active': 'läuft', 'completed': 'abgeschlossen', 'cancelled': 'abgesagt'};
 
-/// Schwere einer Host-Meldung (Wert der API → Wort).
+/// Schwere einer Host-Meldung (Wert der API › Wort).
 const tkHostSchwere = {'info': 'Hinweis', 'warning': 'Warnung', 'error': 'Fehler'};
 
 /// «TT.MM.JJJJ HH:MM» (Ortszeit) fuer die Eingabe; unlesbar = leer.
@@ -116,7 +116,7 @@ class TkWartung {
   }
 
   String get kanaele => [if (email) 'E-Mail', if (whatsapp) 'WhatsApp'].join(' + ');
-  String get gesendet => [if (vorabGesendet) 'vorab ✓', if (startGesendet) 'Start ✓', if (endeGesendet) 'Ende ✓'].join(', ');
+  String get gesendet => [if (vorabGesendet) 'vorab', if (startGesendet) 'Start', if (endeGesendet) 'Ende'].join(', ');
   bool get benachrichtigt => email || whatsapp;
 }
 

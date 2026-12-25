@@ -7,6 +7,7 @@ import 'package:rosenweg_internet/app.dart';
 import 'package:rosenweg_internet/attrappe.dart';
 import 'package:rosenweg_internet/dienste.dart';
 import 'package:rosenweg_internet/seiten/haupt.dart';
+import 'technik_hilfe.dart';
 
 /// Technik-Reiter «Access Points» (nur Gruppe Technik) und «WLAN-Passwörter» (Technik und Präsident).
 void main() {
@@ -34,10 +35,7 @@ void main() {
     await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Technik')));
     await t.pumpAndSettle();
     if (reiter == null) return a;
-    await t.ensureVisible(find.text(reiter));
-    await t.pumpAndSettle();
-    await t.tap(find.text(reiter));
-    await t.pumpAndSettle();
+    await tkOeffnen(t, reiter);
     return a;
   }
 
@@ -275,8 +273,8 @@ void main() {
     await tippen(t, find.text('Alle Passwörter anzeigen'));
     expect(a.tk.wlanAlleAbrufe, 2);
     expect(find.text('Beispiel-Haus13-Passwort'), findsOneWidget);
-    await tippen(t, find.text('Access Points'));
-    await tippen(t, find.text('WLAN-Passwörter'));
+    await tkOeffnen(t, 'Access Points');
+    await tkOeffnen(t, 'WLAN-Passwörter');
     expect(find.text('Beispiel-Haus13-Passwort'), findsNothing);
     expect(find.text('Alle Passwörter anzeigen'), findsOneWidget);
     expect(a.tk.wlanAlleAbrufe, 2);
@@ -296,6 +294,7 @@ void main() {
 
   testWidgets('Praesident: keine Access Points, aber die WLAN-Passwoerter (wie im Web)', (t) async {
     final a = await zeigen(t, reiter: null, technik: false, praesident: true);
+    await tkMenue(t);
     expect(find.text('Access Points'), findsNothing);
     expect(a.anfragen.where((x) => x.pfad.startsWith('/api/accesspoints')), isEmpty);
     await tippen(t, find.text('WLAN-Passwörter'));

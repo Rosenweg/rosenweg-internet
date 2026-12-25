@@ -26,7 +26,7 @@ void main() {
   }
 
   /// App in den Hintergrund und zurück – in der Reihenfolge, die Flutter zulässt
-  /// (resumed → inactive → hidden → paused und denselben Weg zurück).
+  /// (resumed › inactive › hidden › paused und denselben Weg zurück).
   Future<void> wegUndZurueck(WidgetTester t) async {
     for (final z in const [
       AppLifecycleState.inactive,

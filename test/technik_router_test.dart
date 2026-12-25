@@ -6,6 +6,7 @@ import 'package:rosenweg_internet/app.dart';
 import 'package:rosenweg_internet/attrappe.dart';
 import 'package:rosenweg_internet/dienste.dart';
 import 'package:rosenweg_internet/seiten/haupt.dart';
+import 'technik_hilfe.dart';
 
 /// Technik-Reiter «Router-LXCs»: Usernetz-Router je Client-VLAN und das IPv6-Verzeichnis.
 void main() {
@@ -23,10 +24,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Technik')));
     await t.pumpAndSettle();
-    await t.ensureVisible(find.text('Router für eigene Netze (Usernetz-Router)'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Router für eigene Netze (Usernetz-Router)'));
-    await t.pumpAndSettle();
+    await tkOeffnen(t, 'Router für eigene Netze (Usernetz-Router)');
     return a;
   }
 
@@ -95,7 +93,7 @@ void main() {
     expect(schreibend(a).single.pfad, '/api/isp/client-vlan-routers/3/bootstrap');
     expect(find.text('Ergebnis: Router-CTs anlegen'), findsOneWidget);
     expect(find.text('1 neu angelegt · 0 existierten schon · 0 fehlgeschlagen'), findsOneWidget);
-    expect(find.text('✓ CT 218 auf pve3 (router-vlan118)'), findsOneWidget);
+    expect(find.text('ok: CT 218 auf pve3 (router-vlan118)'), findsOneWidget);
     expect(find.textContaining('apt-get install -y -q dnsmasq nftables iproute2'), findsOneWidget);
     await t.tap(find.text('Schliessen'));
     await t.pumpAndSettle();
@@ -119,8 +117,8 @@ void main() {
     await t.pumpAndSettle();
     expect(schreibend(a).last.pfad, '/api/isp/client-vlan-routers/bootstrap-all');
     expect(find.text('1 neu angelegt · 1 existierten schon · 0 fehlgeschlagen'), findsOneWidget);
-    expect(find.text('⚪ CT 213 auf pve2 (router-vlan139) — existiert schon'), findsOneWidget);
-    expect(find.text('✓ CT 219 auf pve1 (router-vlan119)'), findsOneWidget);
+    expect(find.text('übersprungen: CT 213 auf pve2 (router-vlan139) — existiert schon'), findsOneWidget);
+    expect(find.text('ok: CT 219 auf pve1 (router-vlan119)'), findsOneWidget);
     await t.tap(find.text('Schliessen'));
     await t.pumpAndSettle();
     expect(inRouter(9, 'läuft'), findsOneWidget);
@@ -216,10 +214,11 @@ void main() {
   });
 
   testWidgets('403 vom Server: ruhiger Hinweis; Verzeichnis nicht ladbar: die Router bleiben', (t) async {
-    final a = await zeigen(t, vorher: (a) => a.erzwungen['GET /api/isp/client-vlan-routers'] = (status: 403, json: {'error': 'Nur Admin'}));
+    final a = await zeigen(t, vorher: (a) => a.erzwungenImmer['GET /api/isp/client-vlan-routers'] = (status: 403, json: {'error': 'Nur Admin'}));
     expect(find.textContaining('Keine Berechtigung: Dieser Bereich ist nur für Technik und Präsident.'), findsOneWidget);
     expect(find.byKey(const ValueKey('router-1')), findsNothing);
     expect(find.text('Fehlende anlegen'), findsNothing);
+    a.erzwungenImmer.clear();
     a.erzwungen['GET /api/isp/ipv6-praefixe'] = (status: 500, json: {'error': 'Datenbank nicht erreichbar'});
     await t.tap(find.text('Nochmals versuchen'));
     await t.pumpAndSettle();

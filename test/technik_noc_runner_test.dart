@@ -9,6 +9,7 @@ import 'package:rosenweg_internet/daten_technik_noc_runner.dart';
 import 'package:rosenweg_internet/dienste.dart';
 import 'package:rosenweg_internet/seiten/haupt.dart';
 import 'package:rosenweg_internet/seiten/technik_noc.dart';
+import 'technik_hilfe.dart';
 
 /// NOC-Lagebild, Teil 3b: Runner (GitHub Actions) und die Unterseite «Actions-Läufe».
 void main() {
@@ -36,15 +37,12 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Technik')));
     await t.pumpAndSettle();
-    await t.ensureVisible(find.text('Lagebild (NOC)'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Lagebild (NOC)'));
-    await t.pumpAndSettle();
+    await tkOeffnen(t, 'Lagebild (NOC)');
     return a;
   }
 
   Future<void> alleLaeufe(WidgetTester t) async {
-    await t.tap(find.text('alle Läufe →'));
+    await t.tap(find.text('alle Läufe ›'));
     await t.pumpAndSettle();
   }
 
@@ -169,7 +167,7 @@ void main() {
     expect(lampe(t, 'noc-runner'), NocLampe.rot);
     expect(inKeyMit('noc-runner', 'Runner: '), findsOneWidget);
     expect(find.byKey(const ValueKey('noc-runner-0')), findsNothing);
-    expect(find.text('alle Läufe →'), findsNothing);
+    expect(find.text('alle Läufe ›'), findsNothing);
   });
 
   testWidgets('Runner-Block: der Server lehnt ab (403) – nichts wird gezeigt', (t) async {
@@ -215,7 +213,7 @@ void main() {
     expect(inKey('noc-actions-release', 'läuft / wartend · 1 übersprungen'), findsOneWidget);
     expect(find.text('2 Repos nicht lesbar'), findsOneWidget);
 
-    expect(inKey('noc-lauf-0', 'isp · app ↗'), findsOneWidget);
+    expect(inKey('noc-lauf-0', 'isp · app ›'), findsOneWidget);
     expect(inKey('noc-lauf-0', '5 min'), findsOneWidget);
     expect(inKey('noc-lauf-0', 'PR #45 · claude/isp-welle8d-mail · PR · Versuch 2'), findsOneWidget);
     expect(inKey('noc-lauf-0', 'läuft'), findsOneWidget);
@@ -236,7 +234,7 @@ void main() {
     expect(inKey('noc-wartet-1', 'MACOS'), findsOneWidget);
 
     expect(find.text('aktiv · höchstens 1 gleichzeitig'), findsOneWidget);
-    expect(inKey('noc-release-laeuft', 'isp v0.20.0 (2. Versuch) ↗'), findsOneWidget);
+    expect(inKey('noc-release-laeuft', 'isp v0.20.0 (2. Versuch) ›'), findsOneWidget);
     expect(inKey('noc-release-laeuft', 'seit —'), findsOneWidget);
     expect(inKey('noc-release-laeuft', '1. phone v1.2.0'), findsOneWidget);
     expect(inKey('noc-release-laeuft', 'fällig seit —'), findsOneWidget);
@@ -251,7 +249,7 @@ void main() {
     await t.pumpAndSettle();
     expect(geoeffnet, [Uri.parse('https://github.com/Rosenweg/rosenweg-isp/actions/runs/101')]);
 
-    await t.tap(find.text('← Lagebild'));
+    await t.tap(find.text('‹ Lagebild'));
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('noc-actions')), findsNothing);
     expect(find.byKey(const ValueKey('noc-runner')), findsOneWidget);
@@ -271,7 +269,7 @@ void main() {
 
     await t.enterText(find.byKey(const ValueKey('noc-actions-filter')), '#45');
     await t.pumpAndSettle();
-    expect(inKey('noc-lauf-0', 'isp · app ↗'), findsOneWidget);
+    expect(inKey('noc-lauf-0', 'isp · app ›'), findsOneWidget);
     expect(find.text('nichts wartet'), findsOneWidget);
   });
 
@@ -334,6 +332,6 @@ void main() {
     await t.tap(find.text('Aktualisieren'));
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('noc-actions-fehler')), findsNothing);
-    expect(inKey('noc-lauf-0', 'isp · app ↗'), findsOneWidget);
+    expect(inKey('noc-lauf-0', 'isp · app ›'), findsOneWidget);
   });
 }

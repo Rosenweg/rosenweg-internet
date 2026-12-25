@@ -9,6 +9,7 @@ import 'package:rosenweg_internet/daten.dart';
 import 'package:rosenweg_internet/daten_technik_v6.dart';
 import 'package:rosenweg_internet/dienste.dart';
 import 'package:rosenweg_internet/seiten/haupt.dart';
+import 'technik_hilfe.dart';
 
 void main() {
   setUpAll(() => Protokoll.nurKonsole = true);
@@ -28,10 +29,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Technik')));
     await t.pumpAndSettle();
-    await t.ensureVisible(find.text('IPv6 für eigene Router (/60)'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('IPv6 für eigene Router (/60)'));
-    await t.pumpAndSettle();
+    await tkOeffnen(t, 'IPv6 für eigene Router (/60)');
     return a;
   }
 
@@ -112,10 +110,10 @@ void main() {
       'Fritzbox Büro · 100.64.99.52 · d8:3a:dd:10:20:31',
       'd8:3a:dd:10:20:32 · 100.64.99.53 · d8:3a:dd:10:20:32',
     ]);
-    expect(g.geraete.last.vorschlag.zeile, '⚠ NICHT gesehen — aus MAC berechnet (EUI-64) — Gerät einschalten und Adresse prüfen');
+    expect(g.geraete.last.vorschlag.zeile, 'NICHT gesehen — aus MAC berechnet (EUI-64) — Gerät einschalten und Adresse prüfen');
     expect((await api.tkV6Geraete(9)).geraete, isEmpty);
 
-    expect(const TkV6Vorschlag().zeile, '⚠ kein Vorschlag');
+    expect(const TkV6Vorschlag().zeile, 'kein Vorschlag');
     expect(TkV6Vorschlag.aus({'quelle': 'gesehen'}).quelleArt, StatusArt.warn);
     expect(TkV6Vorschlag.aus({'quelle': 'gesehen-mehrdeutig'}).quelleArt, StatusArt.schlecht);
     expect(
@@ -160,10 +158,7 @@ void main() {
     final a = await zeigen(t);
     a.erzwungen['GET /api/isp/ipv6-client'] = (status: 403, json: {'error': 'Nur Technik/Präsident'});
     for (final reiter in ['Erschliessung', 'IPv6 für eigene Router (/60)']) {
-      await t.ensureVisible(find.text(reiter));
-      await t.pumpAndSettle();
-      await t.tap(find.text(reiter));
-      await t.pumpAndSettle();
+      await tkOeffnen(t, reiter);
     }
     expect(find.textContaining('Keine Berechtigung: Dieser Bereich ist nur für Technik und Präsident.'), findsOneWidget);
     expect(find.byKey(const ValueKey('v6c-61')), findsNothing);
@@ -325,7 +320,7 @@ void main() {
     await t.tap(find.text('d8:3a:dd:10:20:32 · 100.64.99.53 · d8:3a:dd:10:20:32').last);
     await t.pumpAndSettle();
     expect(t.widget<TextField>(find.byKey(const ValueKey('v6cd-nh'))).controller!.text, '2a02:16a:1400:9:da3a:ddff:fe10:2032');
-    expect(find.textContaining('⚠ NICHT gesehen — aus MAC berechnet (EUI-64)'), findsOneWidget);
+    expect(find.textContaining('NICHT gesehen — aus MAC berechnet (EUI-64)'), findsOneWidget);
     await t.tap(find.text('Vergeben und routen'));
     await t.pumpAndSettle();
     await t.tap(find.widgetWithText(FilledButton, 'Vergeben'));

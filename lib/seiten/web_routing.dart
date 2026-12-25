@@ -301,7 +301,7 @@ class _RouteKarte extends StatelessWidget {
           child: Text('Fremd: gehört einer anderen Person. Nur zur Übersicht, welche Namen schon vergeben sind.', style: t.bodySmall?.copyWith(color: f.onSurfaceVariant)),
         )
       else
-        SelectableText('→ ${r.backendUrl}', style: _fest.merge(t.bodySmall)),
+        SelectableText('› ${r.backendUrl}', style: _fest.merge(t.bodySmall)),
       if (r.grund != null) Text(r.grund!, style: t.bodySmall?.copyWith(color: f.onSurfaceVariant, fontStyle: FontStyle.italic)),
     ], knoepfe: r.fremd ? const [] : [
       if (r.dnsPruefbar) TextButton(onPressed: prueft ? null : pruefen, child: Text(prueft ? 'Prüfe …' : 'DNS prüfen')),
@@ -325,7 +325,7 @@ class _UmleitungKarte extends StatelessWidget {
     return _Karte(kinder: [
       SelectableText(u.quelle, style: _fest.merge(t.titleSmall)),
       Text(u.statusText, style: TextStyle(color: freigabeFarbe(context, u.status), fontWeight: FontWeight.w600)),
-      SelectableText('→ ${u.ziel}', style: _fest.merge(t.bodySmall)),
+      SelectableText('› ${u.ziel}', style: _fest.merge(t.bodySmall)),
       Text([u.codeText, if (u.pfadErhalten) 'Pfad bleibt erhalten'].join(' · '), style: t.bodySmall),
       if (u.grund != null) Text(u.grund!, style: t.bodySmall?.copyWith(color: f.onSurfaceVariant, fontStyle: FontStyle.italic)),
     ], knoepfe: [

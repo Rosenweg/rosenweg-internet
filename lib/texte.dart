@@ -78,7 +78,7 @@ abstract final class Stand {
   static const laeuftKurz = 'läuft';
   static const abgelehntKurz = 'abgelehnt';
 
-  /// Rohwert der API (`pending`, `approved`, `deployed`/`active`/`aktiv`, `rejected`) → Text.
+  /// Rohwert der API (`pending`, `approved`, `deployed`/`active`/`aktiv`, `rejected`) › Text.
   /// Unbekanntes bleibt stehen, damit nichts verschwindet.
   static String von(String? roh, {bool kurz = false}) => switch (roh) {
         'pending' || 'beantragt' || 'offen' => kurz ? wartetKurz : wartet,
@@ -210,7 +210,7 @@ class FehlerSatz {
   final String? einzelheiten;
 }
 
-/// Ausnahme → Satz. Antworten des Servers mit einem eigenen Satz (400, 409 …: «Dieses Passwort
+/// Ausnahme › Satz. Antworten des Servers mit einem eigenen Satz (400, 409 …: «Dieses Passwort
 /// ist schon vergeben – bitte ein anderes wählen») bleiben wie sie sind: sie SIND die Erklaerung.
 /// Alles andere bekommt einen Satz mit Rat, der Rohtext wandert unter «Einzelheiten».
 /// [was]: was die Person tun wollte, als Satzanfang («Das Netz liess sich nicht beantragen»).

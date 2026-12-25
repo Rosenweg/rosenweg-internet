@@ -220,8 +220,8 @@ class _MailKarteState extends State<_MailKarte> {
               AngabeZeile('Postausgang', '${b.smtpHost ?? '–'} · Port ${b.smtpPort} · SSL/TLS'),
               const AngabeZeile('Anmeldung', 'Passwort – für Eingang und Ausgang dasselbe'),
               const SizedBox(height: 8),
-              const Text('Am Telefon: iPhone unter Einstellungen → Apps → Mail → Accounts → Hinzufügen → Andere, '
-                  'Android in der Mail-App unter Konto hinzufügen → Sonstige. Beide fragen dieselben vier Angaben.'),
+              const Text('Am Telefon: iPhone unter Einstellungen › Apps › Mail › Accounts › Hinzufügen › Andere, '
+                  'Android in der Mail-App unter Konto hinzufügen › Sonstige. Beide fragen dieselben vier Angaben.'),
               const SizedBox(height: 8),
               Text('Von unterwegs geht nur die verschlüsselte Variante (Port ${b.imapPort} und ${b.smtpPort}). '
                   'Die unverschlüsselten Ports sind von aussen bewusst gesperrt.'),

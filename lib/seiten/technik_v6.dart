@@ -12,6 +12,70 @@ import 'technik_senden.dart';
 const _rahmen = OutlineInputBorder();
 const _fest = TextStyle(fontFamily: 'monospace');
 
+/// Rueckfrage mit den Folgen, dann ausfuehren. `gefragt` = der Server wurde gefragt (auch bei einem
+/// Fehler; der Aufrufer laedt neu), `wert` = das Ergebnis, wenn es ging.
+Future<({bool gefragt, T? wert})> _v6Aktion<T>(
+  BuildContext context, {
+  required String titel,
+  required String zusammenfassung,
+  required List<String> folgen,
+  required Future<T> Function(String? grund) aktion,
+  String? grundLabel,
+  required String ja,
+  bool gefaehrlich = true,
+}) async {
+  T? wert;
+  try {
+    final r = await heikleAktion<T>(context,
+        titel: titel, zusammenfassung: zusammenfassung, folgen: folgen, grundLabel: grundLabel, grundPflicht: grundLabel != null, ja: ja, gefaehrlich: gefaehrlich, aktion: aktion);
+    if (r.abgebrochen) return (gefragt: false, wert: null);
+    wert = r.wert;
+  } catch (e) {
+    if (context.mounted) tkZeigeFehler(context, e);
+  }
+  return (gefragt: true, wert: wert);
+}
+
+/// «Bewilligen» eines IPv6-/60: Rueckfrage der Seite, dann vergibt der Server das naechste freie /60
+/// und legt die Route an [nextHop] an. Die Seite nimmt [nextHop] aus ihrem Feld; wer keines hat, gibt
+/// den Vorschlag des Servers mit. true = der Server wurde gefragt, der Aufrufer laedt neu. Mit
+/// [neuLaden] laedt die Funktion selbst, bevor sie die Vergabe meldet – der Aufrufer laedt dann nicht nochmals.
+Future<bool> tkV6Bewilligen(BuildContext context, IspApi api, TkV6Antrag a, {required String nextHop, Future<void> Function()? neuLaden}) async {
+  final nh = nextHop.trim();
+  if (nh.isEmpty) {
+    zeigeMeldung(context, 'Next Hop fehlt.', fehler: true);
+    return false;
+  }
+  final r = await _v6Aktion<TkV6Vergabe>(context,
+      titel: 'Antrag #${a.id} bewilligen?',
+      zusammenfassung: '${a.titel} · ${a.ortText}',
+      folgen: [
+        'Das nächste freie /60 im Block des Hauses wird vergeben${a.naechstesPraefix != null ? ' (voraussichtlich ${a.naechstesPraefix})' : ''}.',
+        'Auf der UDM wird die Route dafür an $nh angelegt.',
+      ],
+      ja: Tun.bewilligen,
+      gefaehrlich: false,
+      aktion: (_) => api.tkV6Bestaetigen(a.id, nh));
+  if (!r.gefragt) return false;
+  if (context.mounted) await neuLaden?.call();
+  final v = r.wert;
+  if (v != null && context.mounted) zeigeMeldung(context, v.text);
+  return true;
+}
+
+/// «Ablehnen» eines IPv6-Antrags, mit Grund. true = der Server wurde gefragt, der Aufrufer laedt neu.
+Future<bool> tkV6Ablehnen(BuildContext context, IspApi api, TkV6Antrag a) async => (await _v6Aktion<bool>(context,
+        titel: 'Antrag #${a.id} ablehnen?',
+        zusammenfassung: '${a.titel} · ${a.ortText}',
+        folgen: const ['Der Bewohner sieht die Ablehnung und den Grund.', 'Es wird kein Präfix vergeben.'],
+        grundLabel: 'Grund der Ablehnung (sieht der Bewohner)',
+        ja: Tun.ablehnen,
+        aktion: (grund) async {
+          await api.tkV6Ablehnen(a.id, grund ?? '');
+          return true;
+        }))
+    .gefragt;
+
 /// Reiter «IPv6 Client-Router» der Technik: Antraege auf ein /60 bestaetigen (vergibt das naechste
 /// freie im Block des Hauses und legt die Route auf der UDM an) oder ablehnen, bei aktiven den
 /// Next Hop aendern oder das Praefix entziehen, ohne Antrag direkt vergeben.
@@ -75,48 +139,17 @@ class _TkV6SeiteState extends State<TkV6Seite> {
     required String ja,
     bool gefaehrlich = true,
   }) async {
-    T? wert;
-    try {
-      final r = await heikleAktion<T>(context,
-          titel: titel, zusammenfassung: zusammenfassung, folgen: folgen, grundLabel: grundLabel, grundPflicht: grundLabel != null, ja: ja, gefaehrlich: gefaehrlich, aktion: aktion);
-      if (r.abgebrochen) return null;
-      wert = r.wert;
-    } catch (e) {
-      if (mounted) tkZeigeFehler(context, e);
-    }
+    final r = await _v6Aktion<T>(context, titel: titel, zusammenfassung: zusammenfassung, folgen: folgen, aktion: aktion, grundLabel: grundLabel, ja: ja, gefaehrlich: gefaehrlich);
+    if (!r.gefragt) return null;
     if (mounted) await _laden();
-    return wert;
+    return r.wert;
   }
 
-  Future<void> _bestaetigen(TkV6Antrag a) async {
-    final nh = _nextHop[a.id]?.text.trim() ?? '';
-    if (nh.isEmpty) {
-      zeigeMeldung(context, 'Next Hop fehlt.', fehler: true);
-      return;
-    }
-    final v = await _aktion<TkV6Vergabe>(
-        titel: 'Antrag #${a.id} bewilligen?',
-        zusammenfassung: '${a.titel} · ${a.ortText}',
-        folgen: [
-          'Das nächste freie /60 im Block des Hauses wird vergeben${a.naechstesPraefix != null ? ' (voraussichtlich ${a.naechstesPraefix})' : ''}.',
-          'Auf der UDM wird die Route dafür an $nh angelegt.',
-        ],
-        ja: Tun.bewilligen,
-        gefaehrlich: false,
-        aktion: (_) => widget.api.tkV6Bestaetigen(a.id, nh));
-    if (v != null && mounted) zeigeMeldung(context, v.text);
-  }
+  Future<void> _bestaetigen(TkV6Antrag a) => tkV6Bewilligen(context, widget.api, a, nextHop: _nextHop[a.id]?.text ?? '', neuLaden: _laden);
 
-  Future<void> _ablehnen(TkV6Antrag a) => _aktion<bool>(
-      titel: 'Antrag #${a.id} ablehnen?',
-      zusammenfassung: '${a.titel} · ${a.ortText}',
-      folgen: const ['Der Bewohner sieht die Ablehnung und den Grund.', 'Es wird kein Präfix vergeben.'],
-      grundLabel: 'Grund der Ablehnung (sieht der Bewohner)',
-      ja: Tun.ablehnen,
-      aktion: (grund) async {
-        await widget.api.tkV6Ablehnen(a.id, grund ?? '');
-        return true;
-      });
+  Future<void> _ablehnen(TkV6Antrag a) async {
+    if (await tkV6Ablehnen(context, widget.api, a) && mounted) await _laden();
+  }
 
   Future<void> _entziehen(TkV6Antrag a) => _aktion<bool>(
       titel: 'Präfix von Antrag #${a.id} entziehen?',
@@ -153,7 +186,7 @@ class _TkV6SeiteState extends State<TkV6Seite> {
       child: ListView(padding: const EdgeInsets.all(16), children: [
         Text(
             'Wenn du bewilligst, bekommt der Router das nächste freie /60 aus dem Bereich des Hauses. '
-            'Auf der UDM Rosenweg entsteht dazu die Route /60 → Next Hop. '
+            'Auf der UDM Rosenweg entsteht dazu die Route /60 › Next Hop. '
             'Der Next Hop ist die globale WAN-Adresse des Routers. Prüfe sie vor dem Bewilligen. '
             'Entziehen löscht die Route und gibt das /60 frei. '
             '«Direkt anlegen» vergibt ohne Antrag (eingetragenes Gerät oder Router am Anschluss).',
@@ -315,7 +348,7 @@ class _NextHopDialogState extends State<_NextHopDialog> {
   }
 }
 
-/// «Direkt anlegen» (gleich bestaetigt): Anschluss → Geraet (Reservierung oder Router am Anschluss) → Next Hop.
+/// «Direkt anlegen» (gleich bestaetigt): Anschluss › Geraet (Reservierung oder Router am Anschluss) › Next Hop.
 /// Ergebnis: [TkV6Vergabe] = vergeben; false = der Server hat geantwortet, aber nichts vergeben.
 class _DirektDialog extends StatefulWidget {
   const _DirektDialog({required this.api});

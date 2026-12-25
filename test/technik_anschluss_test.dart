@@ -9,12 +9,13 @@ import 'package:rosenweg_internet/daten.dart';
 import 'package:rosenweg_internet/daten_technik_anschluss.dart';
 import 'package:rosenweg_internet/dienste.dart';
 import 'package:rosenweg_internet/seiten/haupt.dart';
+import 'technik_hilfe.dart';
 
 void main() {
   setUpAll(() => Protokoll.nurKonsole = true);
 
-  /// Die App nach der Anmeldung als Technik, Bereich «Technik» offen (Reiter «Erschliessung»).
-  Future<Attrappe> zeigen(WidgetTester t, {String? reiter, void Function(Attrappe a)? vorher}) async {
+  /// Die App nach der Anmeldung als Technik, Bereich «Technik», Seite «Anschlüsse» offen.
+  Future<Attrappe> zeigen(WidgetTester t, {String? reiter = 'Anschlüsse', void Function(Attrappe a)? vorher}) async {
     // breit genug fuer alle Reiter der Technik (die Testschrift laeuft weit), aber noch die Handy-Anordnung
     t.view.physicalSize = const Size(800, 4000);
     t.view.devicePixelRatio = 1;
@@ -28,10 +29,7 @@ void main() {
     await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Technik')));
     await t.pumpAndSettle();
     if (reiter != null) {
-      await t.ensureVisible(find.text(reiter));
-      await t.pumpAndSettle();
-      await t.tap(find.text(reiter));
-      await t.pumpAndSettle();
+      await tkOeffnen(t, reiter);
     }
     return a;
   }
@@ -92,11 +90,11 @@ void main() {
     expect(s.map((x) => x.id), [6, 9, 1]);
     expect(s.last.wohnung, 'RW9-3.OG');
     expect(s.last.ort, 'sw-haus9 :12');
-    expect(s.last.bandbreite, '1000↓ 1000↑');
+    expect(s.last.bandbreite, 'Down 1000 Up 1000');
     expect(s.last.eigenleistung, 450.0);
     expect(s.last.eigenleistungDatum, '2026-03-01');
     expect(s.last.live!.text, 'aktiv');
-    expect(s.last.live!.details, 'Port verbunden · MAC 94:2a:6f:1c:3b:af ✓ · IP 100.64.99.50 ✓ · MAC-Filter aktiv');
+    expect(s.last.live!.details, 'Port verbunden · MAC 94:2a:6f:1c:3b:af (stimmt) · IP 100.64.99.50 (stimmt) · MAC-Filter aktiv');
     expect(s.first.live!.text, 'falsche MAC');
     expect(s.first.live!.details, 'Port verbunden · MAC 02:bb:00:00:00:01 (≠Soll) · MAC-Filter aktiv');
     expect(s.first.mac, '02:aa:00:00:00:06');
@@ -109,7 +107,7 @@ void main() {
     expect(u.switches.map((x) => x.titel), ['r9-wohnungen (CRS309) (MikroTik)', 'sw-haus13 (USW-48)', 'sw-haus9 (USW-24)']);
     expect(u.switches.first.ports.first.titel, 'sfp1-uplink (Uplink) [aktiv 10G]');
     expect(u.switches.first.ports.first.uplink, isTrue);
-    expect(u.switches.first.ports.last.titel, 'sfp6-9.EG.3 · Whg 9.EG.3 [aktiv 1G] — 99→br-haus9');
+    expect(u.switches.first.ports.last.titel, 'sfp6-9.EG.3 · Whg 9.EG.3 [aktiv 1G] — 99›br-haus9');
     expect(u.switches.last.ports.first.idx, '12');
     expect(u.switches.last.ports.first.titel, '12: Port 12 [GE]');
     expect(u.vlans.map((v) => v.wert), ['vlan:8', 'vlan:99', 'vlan:139', 'profile:pp-haus9']);
@@ -131,13 +129,14 @@ void main() {
 
   testWidgets('Liste der Anschluesse: Soll-Status, Live-Zustand, Angaben', (t) async {
     await zeigen(t);
-    expect(find.text('Anschlüsse'), findsOneWidget);
+    expect(find.text('Anschluss erfassen'), findsOneWidget);
+    expect(find.byKey(const ValueKey('erschl-71')), findsNothing, reason: 'die Anträge stehen auf ihrer eigenen Seite');
     expect(inKarte('anschluss-1', 'RW9-3.OG'), findsOneWidget);
     expect(inKarte('anschluss-1', '#1 · STWEG RW9'), findsOneWidget);
     expect(inKarte('anschluss-1', 'aktiv'), findsNWidgets(2)); // Soll und Live
-    expect(inKarte('anschluss-1', 'Port verbunden · MAC 94:2a:6f:1c:3b:af ✓ · IP 100.64.99.50 ✓ · MAC-Filter aktiv'), findsOneWidget);
+    expect(inKarte('anschluss-1', 'Port verbunden · MAC 94:2a:6f:1c:3b:af (stimmt) · IP 100.64.99.50 (stimmt) · MAC-Filter aktiv'), findsOneWidget);
     expect(inKarte('anschluss-1', 'sw-haus9 :12'), findsOneWidget);
-    expect(inKarte('anschluss-1', '1000↓ 1000↑'), findsOneWidget);
+    expect(inKarte('anschluss-1', 'Down 1000 Up 1000'), findsOneWidget);
     expect(inKarte('anschluss-1', 'CHF 450.00'), findsOneWidget);
     expect(inKarte('anschluss-6', 'falsche MAC'), findsOneWidget);
     expect(inKarte('anschluss-9', 'geplant'), findsOneWidget);
@@ -145,13 +144,15 @@ void main() {
   });
 
   testWidgets('Anschluesse nicht ladbar: die Antraege bleiben stehen', (t) async {
-    final a = await zeigen(t, vorher: (a) => a.erzwungen['GET /api/isp/subscribers'] = (status: 502, json: {'error': 'UniFi antwortet nicht'}));
+    final a = await zeigen(t, reiter: 'Erschliessung', vorher: (a) => a.erzwungenImmer['GET /api/isp/subscribers'] = (status: 502, json: {'error': 'UniFi antwortet nicht'}));
     expect(find.byKey(const ValueKey('erschl-71')), findsOneWidget);
+    await tkOeffnen(t, 'Anschlüsse');
     expect(find.text('Die Anschlüsse liessen sich nicht laden (UniFi antwortet nicht).'), findsOneWidget);
+    a.erzwungenImmer.clear();
     await t.tap(find.text('Nochmals versuchen'));
     await t.pumpAndSettle();
+    expect(find.text('Die Anschlüsse liessen sich nicht laden (UniFi antwortet nicht).'), findsNothing);
     expect(find.byKey(const ValueKey('anschluss-1')), findsOneWidget);
-    expect(a.anfragen.where((x) => x.pfad == '/api/isp/subscribers').length, 2);
   });
 
   testWidgets('Anschluss erfassen: Wohnung Pflicht, Switch/Port/VLAN aus UniFi, Rueckfrage nennt den Port', (t) async {
@@ -200,11 +201,12 @@ void main() {
     expect(find.text('Neuen Anschluss erfassen'), findsNothing);
     expect(inKarte('anschluss-10', '13.2.1'), findsOneWidget);
     // Der Antrag auf Erschliessung zeigt jetzt auf den neuen Anschluss
+    await tkOeffnen(t, 'Erschliessung');
     expect(inKarte('erschl-71', 'Anschluss #10 besteht schon (geplant). Bitte öffnen und aktiv setzen.'), findsOneWidget);
   });
 
   testWidgets('Aus dem Antrag: Formular vorbelegt; geht der Abgleich mit UniFi nicht, sagt die App es', (t) async {
-    final a = await zeigen(t);
+    final a = await zeigen(t, reiter: 'Erschliessung');
     await t.tap(inKarte('erschl-71', 'Anschluss anlegen …'));
     await t.pumpAndSettle();
     expect(find.text('STWEG RW13 · 13.2.1'), findsOneWidget);
@@ -224,8 +226,10 @@ void main() {
     expect(k['wohnung_id'], 40);
     expect(k['anschluss_typ'], 'glasfaser');
     expect(k['status'], 'aktiv');
+    await tkOeffnen(t, 'Anschlüsse');
     expect(inKarte('anschluss-10', 'geplant'), findsOneWidget);
     // «Öffnen und aktiv setzen» fuehrt in denselben Anschluss
+    await tkOeffnen(t, 'Erschliessung');
     await t.tap(inKarte('erschl-71', 'Öffnen und aktiv setzen …'));
     await t.pumpAndSettle();
     expect(find.text('Anschluss bearbeiten'), findsOneWidget);
@@ -355,7 +359,7 @@ void main() {
   });
 
   testWidgets('Fix-IPs: 403 vom Server als ruhiger Hinweis', (t) async {
-    await zeigen(t, vorher: (a) => a.erzwungen['GET /api/isp/fixed-ips'] = (status: 403, json: {'error': 'Nur Technik/Präsident'}), reiter: 'Feste Adressen (Fix-IP)');
+    await zeigen(t, vorher: (a) => a.erzwungenImmer['GET /api/isp/fixed-ips'] = (status: 403, json: {'error': 'Nur Technik/Präsident'}), reiter: 'Feste Adressen (Fix-IP)');
     expect(find.textContaining('Keine Berechtigung'), findsOneWidget);
     expect(find.text('Feste Adresse erfassen'), findsNothing);
   });

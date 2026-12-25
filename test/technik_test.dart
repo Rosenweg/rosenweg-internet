@@ -9,6 +9,7 @@ import 'package:rosenweg_internet/daten.dart';
 import 'package:rosenweg_internet/daten_technik.dart';
 import 'package:rosenweg_internet/dienste.dart';
 import 'package:rosenweg_internet/seiten/haupt.dart';
+import 'technik_hilfe.dart';
 
 void main() {
   setUpAll(() => Protokoll.nurKonsole = true);
@@ -41,15 +42,11 @@ void main() {
 
   final reiterTechnik = find.descendant(of: find.byType(NavigationBar), matching: find.text('Technik'));
 
-  Future<void> oeffnen(WidgetTester t, {String? reiter}) async {
+  /// Bereich «Technik» und darin eine Seite (ohne Angabe die Anträge der Erschliessung; Start wäre «Aufgaben»).
+  Future<void> oeffnen(WidgetTester t, {String reiter = 'Erschliessung'}) async {
     await t.tap(reiterTechnik);
     await t.pumpAndSettle();
-    if (reiter != null) {
-      await t.ensureVisible(find.text(reiter));
-      await t.pumpAndSettle();
-      await t.tap(find.text(reiter));
-      await t.pumpAndSettle();
-    }
+    await tkOeffnen(t, reiter);
   }
 
   Finder inKarte(String schluessel, String text) => find.descendant(of: find.byKey(ValueKey(schluessel)), matching: find.text(text));
@@ -148,9 +145,17 @@ void main() {
       expect(reiterTechnik, findsOneWidget, reason: 'geteilt: $geteilt');
       expect(technikAnfragen(a), isEmpty, reason: 'erst beim Oeffnen laden');
       await oeffnen(t);
-      expect(find.text('Erschliessung'), findsOneWidget);
+      // Das Menue (am Handy hinter der Kopfzeile) nennt die Seiten mit ihren Zaehlern
+      await t.tap(find.byKey(const Key('tk-navi-kopf')));
+      await t.pumpAndSettle();
+      expect(find.text('Erschliessung (Anträge)'), findsOneWidget);
       expect(find.text('Allgemeine Anschlüsse (Ports)'), findsOneWidget);
-      expect(find.text('2'), findsNWidgets(4)); // je zwei offene Antraege, zwei ungelesene Host-Meldungen, zwei offene Problemmeldungen
+      for (final id in ['erschliessung', 'allgemein', 'pvemsg', 'problem']) {
+        // je zwei offene Antraege, zwei ungelesene Host-Meldungen, zwei offene Problemmeldungen
+        expect(find.descendant(of: tkEintrag(id), matching: find.text('2')), findsOneWidget, reason: id);
+      }
+      await t.tap(tkEintrag('erschliessung'));
+      await t.pumpAndSettle();
       expect(inKarte('erschl-71', '13.2.1'), findsOneWidget);
       expect(inKarte('erschl-71', 'Gewünscht: Glasfaser'), findsOneWidget);
       expect(inKarte('erschl-71', 'Dose im Wohnzimmer gewünscht'), findsOneWidget);
@@ -173,19 +178,17 @@ void main() {
     // Die Rolle wurde eben entzogen: /auth/me nennt die Gruppe noch, die Endpunkte antworten schon 403.
     final a = await zeigen(t);
     const nein = (status: 403, json: {'error': 'Nur Technik/Präsident'});
-    a.erzwungen['GET /api/isp/erschliessung'] = nein;
+    a.erzwungenImmer['GET /api/isp/erschliessung'] = nein; // auch der Zaehler und die Aufgaben fragen dort
     await oeffnen(t);
     expect(find.textContaining('Keine Berechtigung: Dieser Bereich ist nur für Technik und Präsident.'), findsOneWidget);
     expect(find.byKey(const ValueKey('erschl-71')), findsNothing);
+    a.erzwungenImmer.clear();
     await t.tap(find.text('Nochmals versuchen'));
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('erschl-71')), findsOneWidget);
     // Auch der zweite Reiter
     a.erzwungen['GET /api/isp/allgemeine-ports'] = nein;
-    await t.ensureVisible(find.text('Allgemeine Anschlüsse (Ports)'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Allgemeine Anschlüsse (Ports)'));
-    await t.pumpAndSettle();
+    await tkOeffnen(t, 'Allgemeine Anschlüsse (Ports)');
     expect(find.textContaining('Keine Berechtigung'), findsOneWidget);
     expect(find.text('Allgemeinen Anschluss erfassen'), findsNothing);
   });

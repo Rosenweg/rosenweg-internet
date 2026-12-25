@@ -10,6 +10,66 @@ import 'technik_senden.dart';
 const _rahmen = OutlineInputBorder();
 const _fest = TextStyle(fontFamily: 'monospace');
 
+/// Rueckfrage mit den Folgen, dann ausfuehren. `gefragt` = der Server wurde gefragt (auch bei einem
+/// Fehler; der Aufrufer laedt neu), `erledigt` = ohne Fehler ausgefuehrt.
+Future<({bool gefragt, bool erledigt})> _webAktion(
+  BuildContext context, {
+  required String titel,
+  required String zusammenfassung,
+  required List<String> folgen,
+  required Future<void> Function() aktion,
+  required String ja,
+  bool gefaehrlich = true,
+}) async {
+  var erledigt = false;
+  try {
+    final r = await heikleAktion<bool>(context, titel: titel, zusammenfassung: zusammenfassung, folgen: folgen, ja: ja, gefaehrlich: gefaehrlich, aktion: (_) async {
+      await aktion();
+      return true;
+    });
+    if (r.abgebrochen) return (gefragt: false, erledigt: false);
+    erledigt = r.erledigt;
+  } catch (e) {
+    if (context.mounted) tkZeigeFehler(context, e);
+  }
+  return (gefragt: true, erledigt: erledigt);
+}
+
+/// «Bewilligen» einer eigenen Webadresse (Reverse-Proxy): Rueckfrage der Seite, dann schaltet der Edge sie ein.
+/// true = der Server wurde gefragt, der Aufrufer laedt neu.
+Future<bool> tkWebadresseBewilligen(BuildContext context, IspApi api, TkRoute r) async => (await _webAktion(context,
+        titel: 'Webadresse bewilligen?',
+        zusammenfassung: '${r.hostname} › ${r.backendUrl}',
+        folgen: [
+          'Die Webadresse wird bewilligt und eingeschaltet: Der Edge leitet ${r.hostname} ab sofort an dieses Ziel (Backend).',
+          if (!r.anmeldung && r.protokoll == 'http') 'Ohne Anmeldung am Edge ist das Ziel für alle erreichbar, die die Webadresse aufrufen.',
+        ],
+        ja: Tun.bewilligen,
+        gefaehrlich: false,
+        aktion: () => api.tkRouteGenehmigen(r.id)))
+    .gefragt;
+
+/// «Bewilligen» einer Weiterleitung (Umleitung): Rueckfrage der Seite; hat der Server die Bewilligung
+/// nicht uebernommen, sagt die Funktion das. true = der Server wurde gefragt, der Aufrufer laedt neu.
+/// Mit [neuLaden] laedt die Funktion selbst, bevor sie das meldet – der Aufrufer laedt dann nicht nochmals.
+Future<bool> tkWeiterleitungBewilligen(BuildContext context, IspApi api, TkUmleitung u, {Future<void> Function()? neuLaden}) async {
+  String? stand;
+  final r = await _webAktion(context,
+      titel: 'Weiterleitung bewilligen?',
+      zusammenfassung: '${u.quelle} › ${u.ziel}',
+      folgen: ['Die Weiterleitung wird bewilligt und eingeschaltet: Aufrufe von ${u.quelle} landen ab sofort beim Ziel.'],
+      ja: Tun.bewilligen,
+      gefaehrlich: false,
+      aktion: () async => stand = await api.tkUmleitungGenehmigen(u.id));
+  if (!r.gefragt) return false;
+  if (context.mounted) await neuLaden?.call();
+  // Traefik nimmt nur 'approved' – sagen, wenn der Server die Freigabe nicht uebernommen hat (wie im Web)
+  if (r.erledigt && context.mounted && stand != null && stand != 'approved') {
+    zeigeMeldung(context, 'Der Server hat die Bewilligung noch nicht übernommen (Stand: ${tkFreigabeText(stand) ?? stand}).', fehler: true);
+  }
+  return true;
+}
+
 /// Reiter «Routing» der Technik: Reverse-Proxy-Routen und Umleitungen aller – genehmigen (schaltet
 /// sie am Edge aktiv), bearbeiten, loeschen, direkt anlegen. Eine Route stellt ihr Backend ins Netz;
 /// darum fragt alles, was aktiv schaltet oder entfernt, vorher nach.
@@ -56,19 +116,10 @@ class _TkWebSeiteState extends State<TkWebSeite> {
     required String ja,
     bool gefaehrlich = true,
   }) async {
-    var erledigt = false;
-    try {
-      final r = await heikleAktion<bool>(context, titel: titel, zusammenfassung: zusammenfassung, folgen: folgen, ja: ja, gefaehrlich: gefaehrlich, aktion: (_) async {
-        await aktion();
-        return true;
-      });
-      if (r.abgebrochen) return false;
-      erledigt = r.erledigt;
-    } catch (e) {
-      if (mounted) tkZeigeFehler(context, e);
-    }
+    final r = await _webAktion(context, titel: titel, zusammenfassung: zusammenfassung, folgen: folgen, aktion: aktion, ja: ja, gefaehrlich: gefaehrlich);
+    if (!r.gefragt) return false;
     if (mounted) await _laden();
-    return erledigt;
+    return r.erledigt;
   }
 
   Future<void> _routeDialog([TkRoute? r]) async {
@@ -111,44 +162,24 @@ class _TkWebSeiteState extends State<TkWebSeite> {
     if (ok == true) await _laden();
   }
 
-  Future<void> _routeGenehmigen(TkRoute r) => _aktion(
-      titel: 'Webadresse bewilligen?',
-      zusammenfassung: '${r.hostname} → ${r.backendUrl}',
-      folgen: [
-        'Die Webadresse wird bewilligt und eingeschaltet: Der Edge leitet ${r.hostname} ab sofort an dieses Ziel (Backend).',
-        if (!r.anmeldung && r.protokoll == 'http') 'Ohne Anmeldung am Edge ist das Ziel für alle erreichbar, die die Webadresse aufrufen.',
-      ],
-      ja: Tun.bewilligen,
-      gefaehrlich: false,
-      aktion: () => widget.api.tkRouteGenehmigen(r.id));
+  Future<void> _routeGenehmigen(TkRoute r) async {
+    if (await tkWebadresseBewilligen(context, widget.api, r) && mounted) await _laden();
+  }
 
   Future<void> _routeLoeschen(TkRoute r) => _aktion(
       titel: 'Webadresse löschen?',
-      zusammenfassung: '${r.hostname} → ${r.backendUrl}',
+      zusammenfassung: '${r.hostname} › ${r.backendUrl}',
       folgen: [
         if (r.aktiv && !r.wartet) 'Sie ist aktiv: ${r.hostname} ist danach über den Edge nicht mehr erreichbar.' else 'Der Eintrag verschwindet auch bei ${r.besitzer ?? 'der Person'}.',
       ],
       ja: Tun.loeschen,
       aktion: () => widget.api.tkRouteLoeschen(r.id));
 
-  Future<void> _umleitungGenehmigen(TkUmleitung u) async {
-    String? stand;
-    final ok = await _aktion(
-        titel: 'Weiterleitung bewilligen?',
-        zusammenfassung: '${u.quelle} → ${u.ziel}',
-        folgen: ['Die Weiterleitung wird bewilligt und eingeschaltet: Aufrufe von ${u.quelle} landen ab sofort beim Ziel.'],
-        ja: Tun.bewilligen,
-        gefaehrlich: false,
-        aktion: () async => stand = await widget.api.tkUmleitungGenehmigen(u.id));
-    // Traefik nimmt nur 'approved' – sagen, wenn der Server die Freigabe nicht uebernommen hat (wie im Web)
-    if (ok && mounted && stand != null && stand != 'approved') {
-      zeigeMeldung(context, 'Der Server hat die Bewilligung noch nicht übernommen (Stand: ${tkFreigabeText(stand) ?? stand}).', fehler: true);
-    }
-  }
+  Future<void> _umleitungGenehmigen(TkUmleitung u) => tkWeiterleitungBewilligen(context, widget.api, u, neuLaden: _laden);
 
   Future<void> _umleitungLoeschen(TkUmleitung u) => _aktion(
       titel: 'Weiterleitung löschen?',
-      zusammenfassung: '${u.quelle} → ${u.ziel}',
+      zusammenfassung: '${u.quelle} › ${u.ziel}',
       folgen: [if (u.aktiv && !u.wartet) 'Sie ist aktiv: Aufrufe von ${u.quelle} werden danach nicht mehr weitergeleitet.' else 'Der Eintrag verschwindet auch bei ${u.besitzer ?? 'der Person'}.'],
       ja: Tun.loeschen,
       aktion: () => widget.api.tkUmleitungLoeschen(u.id));
@@ -190,7 +221,7 @@ class _TkWebSeiteState extends State<TkWebSeite> {
                   if (r.wartet) StatusSchild(tkFreigabeText(r.status)!, art: StatusArt.warn),
                 ]),
                 const SizedBox(height: 4),
-                SelectableText('→ ${r.backendUrl}', style: _fest.merge(t.bodySmall)),
+                SelectableText('› ${r.backendUrl}', style: _fest.merge(t.bodySmall)),
                 Text([r.besitzer ?? 'System', ?r.wohnung, if (r.rate != null) '${r.rate}/min'].join(' · '), style: grau),
                 if (r.grund != null && r.wartet) Text(r.grund!, style: grau?.copyWith(fontStyle: FontStyle.italic)),
                 Align(
@@ -210,7 +241,7 @@ class _TkWebSeiteState extends State<TkWebSeite> {
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                SelectableText('${u.quelle} → ${u.ziel}', style: _fest.merge(t.bodyMedium)),
+                SelectableText('${u.quelle} › ${u.ziel}', style: _fest.merge(t.bodyMedium)),
                 const SizedBox(height: 4),
                 Wrap(spacing: 6, runSpacing: 4, children: [
                   StatusSchild(mitFach('Weiterleitung', Wort.umleitungFach), art: StatusArt.info),

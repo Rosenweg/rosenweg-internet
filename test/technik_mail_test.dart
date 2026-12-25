@@ -7,6 +7,7 @@ import 'package:rosenweg_internet/attrappe.dart';
 import 'package:rosenweg_internet/daten_technik_ports.dart' show tkZeit;
 import 'package:rosenweg_internet/dienste.dart';
 import 'package:rosenweg_internet/seiten/haupt.dart';
+import 'technik_hilfe.dart';
 
 /// Technik-Reiter «Mailserver/PMG»: Mail-Relays aller und Mailbox-Anträge samt Mailboxen.
 void main() {
@@ -37,10 +38,7 @@ void main() {
     if (!technik) return a;
     await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Technik')));
     await t.pumpAndSettle();
-    await t.ensureVisible(find.text('Mail (Server und Domains)'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Mail (Server und Domains)'));
-    await t.pumpAndSettle();
+    await tkOeffnen(t, 'Mail (Server und Domains)');
     return a;
   }
 
@@ -71,27 +69,27 @@ void main() {
     expect(inRelay(1, 'Smarthost'), findsOneWidget);
     expect(inRelay(1, '42 versendet'), findsOneWidget);
     expect(inRelay(1, 'Besitzer: technik@example.org'), findsOneWidget);
-    expect(inRelay(1, '→ 100.64.2.33:25'), findsOneWidget);
+    expect(inRelay(1, '› 100.64.2.33:25'), findsOneWidget);
     expect(inRelay(1, 'DKIM-Selector: dkim'), findsOneWidget);
-    expect(inRelay(1, 'IMAPS imap.beispiel.example → 100.64.2.33:993'), findsOneWidget);
-    expect(inRelay(1, 'SMTPS smtp.beispiel.example → 100.64.2.33:465'), findsOneWidget);
+    expect(inRelay(1, 'IMAPS imap.beispiel.example › 100.64.2.33:993'), findsOneWidget);
+    expect(inRelay(1, 'SMTPS smtp.beispiel.example › 100.64.2.33:465'), findsOneWidget);
     expect(inRelay(1, 'Erlaubte Gruppen: r9-eigentuemer'), findsOneWidget);
-    expect(inRelay(1, 'Ausgang über SMTP2GO · DKIM: ✓ · Return-Path: ✓'), findsOneWidget);
+    expect(inRelay(1, 'Ausgang über SMTP2GO · DKIM: geprüft · Return-Path: geprüft'), findsOneWidget);
     expect(inRelay(1, 'Zuletzt geprüft: ${tkZeit('2026-12-20T08:00:00Z')}'), findsOneWidget);
     expect(inRelay(1, 'Bewilligen'), findsNothing);
     expect(inRelay(1, 'MX prüfen'), findsNothing);
     // wartet auf die Freigabe
     expect(inRelay(3, 'wartet'), findsOneWidget);
     expect(inRelay(3, 'inaktiv'), findsOneWidget);
-    expect(inRelay(3, '→ mail.verein.example:2525'), findsOneWidget);
+    expect(inRelay(3, '› mail.verein.example:2525'), findsOneWidget);
     expect(inRelay(3, 'DNS ok — Ziel wartet auf Admin-Freigabe'), findsOneWidget);
     expect(inRelay(3, 'Bewilligen'), findsOneWidget);
     expect(inRelay(3, 'MX prüfen'), findsNothing);
     // MX noch offen, Smarthost noch nicht bestaetigt: die Eintraege stehen da
     expect(inRelay(4, 'MX wird geprüft'), findsOneWidget);
-    expect(inRelay(4, '→ neu.example:25 · MX-Lookup'), findsOneWidget);
+    expect(inRelay(4, '› neu.example:25 · MX-Lookup'), findsOneWidget);
     expect(inRelay(4, 'Ausgang über SMTP2GO · DKIM: offen · Return-Path: offen'), findsOneWidget);
-    expect(inRelay(4, 'DKIM · CNAME · s1._domainkey.neu.example → dkim.smtp2go.example'), findsOneWidget);
+    expect(inRelay(4, 'DKIM · CNAME · s1._domainkey.neu.example › dkim.smtp2go.example'), findsOneWidget);
     expect(inRelay(4, 'MX prüfen'), findsOneWidget);
 
     expect(find.text('Mailbox-Anträge & Mailboxen (1 offen)'), findsOneWidget);
@@ -149,7 +147,7 @@ void main() {
     a.tk.smarthostFehler = null;
     await tippen(t, inRelay(4, 'Neu prüfen'));
     expect(schreibend(a).last.pfad, '/api/isp/mail-relays/4/smarthost/recheck');
-    expect(inRelay(4, 'Ausgang über SMTP2GO · DKIM: ✓ · Return-Path: ✓'), findsOneWidget);
+    expect(inRelay(4, 'Ausgang über SMTP2GO · DKIM: geprüft · Return-Path: geprüft'), findsOneWidget);
 
     await tippen(t, inRelay(2, 'Löschen'));
     expect(find.text('Eigene Mail-Domain löschen?'), findsOneWidget);
@@ -163,7 +161,7 @@ void main() {
   testWidgets('Relay erfassen und bearbeiten: Felder wie im Web, Smarthost als eigener Schritt', (t) async {
     final a = await zeigen(t);
     await tippen(t, find.text('Mail-Domain erfassen'));
-    expect(find.textContaining('Im DNS der Domain muss stehen: MX 10 → pmg.rosenweg4303.ch.'), findsOneWidget);
+    expect(find.textContaining('Im DNS der Domain muss stehen: MX 10 › pmg.rosenweg4303.ch.'), findsOneWidget);
     await tippen(t, find.text('Speichern'));
     expect(find.text('Domain und Ziel-Host sind Pflicht.'), findsOneWidget);
     expect(schreibend(a), isEmpty);
@@ -207,7 +205,7 @@ void main() {
     expect((danach[0].koerper as Map)['target_port'], 2525);
     expect((danach[0].koerper as Map)['allowed_groups'], ['r9-eigentuemer']);
     expect(danach[1].koerper, {'enable': false});
-    expect(inRelay(1, '→ 100.64.2.33:2525'), findsOneWidget);
+    expect(inRelay(1, '› 100.64.2.33:2525'), findsOneWidget);
     expect(inRelay(1, 'Smarthost'), findsNothing);
   });
 
@@ -334,11 +332,12 @@ void main() {
   });
 
   testWidgets('403 vom Server oder nur die eigenen Eintraege: ruhiger Hinweis statt Listen', (t) async {
-    final a = await zeigen(t, vorher: (a) => a.erzwungen['GET /api/isp/mailbox-requests'] = (status: 403, json: {'error': 'Nur Technik/Präsident'}));
+    final a = await zeigen(t, vorher: (a) => a.erzwungenImmer['GET /api/isp/mailbox-requests'] = (status: 403, json: {'error': 'Nur Technik/Präsident'}));
     expect(find.textContaining('Keine Berechtigung: Dieser Bereich ist nur für Technik und Präsident.'), findsOneWidget);
     expect(find.byKey(const ValueKey('relay-1')), findsNothing);
     expect(find.text('Mailbox direkt erstellen'), findsNothing);
     // die Rolle wurde entzogen: der Server gibt dann nur noch die eigenen Relays (kein 403)
+    a.erzwungenImmer.clear();
     a.erzwungen['GET /api/isp/mail-relays'] = (status: 200, json: {'mail_relays': <Object>[], 'is_admin': false});
     await t.tap(find.text('Nochmals versuchen'));
     await t.pumpAndSettle();

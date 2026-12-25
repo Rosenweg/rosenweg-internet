@@ -9,6 +9,7 @@ import 'package:rosenweg_internet/daten_technik_noc_server.dart';
 import 'package:rosenweg_internet/dienste.dart';
 import 'package:rosenweg_internet/seiten/haupt.dart';
 import 'package:rosenweg_internet/seiten/technik_noc.dart';
+import 'technik_hilfe.dart';
 
 /// NOC-Lagebild, Teil 3a: Server – Proxmox-Cluster und Backup-Server (PBS).
 void main() {
@@ -26,10 +27,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Technik')));
     await t.pumpAndSettle();
-    await t.ensureVisible(find.text('Lagebild (NOC)'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Lagebild (NOC)'));
-    await t.pumpAndSettle();
+    await tkOeffnen(t, 'Lagebild (NOC)');
     return a;
   }
 
@@ -153,9 +151,9 @@ void main() {
     expect(lampe(t, 'noc-pve'), NocLampe.rot);
     expect(find.descendant(of: find.byKey(const ValueKey('noc-pve')), matching: find.textContaining('Server: ')), findsOneWidget);
     expect(find.byKey(const ValueKey('noc-pve-0')), findsNothing);
-    await t.ensureVisible(find.text('↻ JETZT'));
+    await t.ensureVisible(find.text('JETZT LADEN'));
     await t.pumpAndSettle();
-    await t.tap(find.text('↻ JETZT'));
+    await t.tap(find.text('JETZT LADEN'));
     await t.pumpAndSettle();
     expect(inKey('noc-pve-0', 'PVE1'), findsOneWidget);
   });

@@ -33,6 +33,7 @@ class TkErschlAntrag {
     this.email,
     this.rolle,
     this.erstellt,
+    this.erstelltZeit,
     this.ausgeblendet = false,
     this.kontaktUngueltig = false,
     this.art,
@@ -56,6 +57,9 @@ class TkErschlAntrag {
 
   /// Datum des Antrags (JJJJ-MM-TT).
   final String? erstellt;
+
+  /// Zeitpunkt des Antrags, wie der Server ihn schickt (`created_at`, ISO) – fuer «seit» in den Aufgaben.
+  final String? erstelltZeit;
 
   /// Der Antragsteller hat den erledigten/abgelehnten Antrag bei sich ausgeblendet.
   final bool ausgeblendet;
@@ -84,6 +88,7 @@ class TkErschlAntrag {
       email: _t(j['antragsteller_email']),
       rolle: _t(j['rolle_text']),
       erstellt: am == null ? null : (am.length > 10 ? am.substring(0, 10) : am),
+      erstelltZeit: am,
       ausgeblendet: j['ausgeblendet_am'] != null,
       kontaktUngueltig: j['kontakt_ungueltig'] == true,
       art: _t(j['art']),
@@ -180,6 +185,7 @@ class TkAllgAntrag {
     this.wohnung,
     this.anschluss,
     this.erstelltVon,
+    this.erstellt,
     this.grund,
   });
   final int id;
@@ -197,6 +203,9 @@ class TkAllgAntrag {
   final String? wohnung;
   final int? anschluss;
   final String? erstelltVon;
+
+  /// Zeitpunkt des Antrags (`created_at`, ISO).
+  final String? erstellt;
   final String? grund;
 
   factory TkAllgAntrag.aus(Map<String, dynamic> j) => TkAllgAntrag(
@@ -211,6 +220,7 @@ class TkAllgAntrag {
         wohnung: _t(j['wohnung_bezeichnung']),
         anschluss: _z(j['subscriber_id']),
         erstelltVon: _t(j['erstellt_von']),
+        erstellt: _t(j['created_at']),
         grund: _t(j['ablehnung_grund']),
       );
 

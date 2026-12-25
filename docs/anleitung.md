@@ -325,8 +325,26 @@ Bereich nur ein oder aus. Einige Teile gibt der Server nur der Gruppe Technik, n
 Präsidenten. Das steht unten jeweils dabei.
 
 Die Wörter sind dieselben wie bei den Bewohnern: Anträge **bewilligen** oder **ablehnen**,
-Bestehendes **löschen**, Zugänge **sperren**, Bewilligtes **entziehen**. Die Reiter zeigen einen
-Zähler mit dem, was offen ist.
+Bestehendes **löschen**, Zugänge **sperren**, Bewilligtes **entziehen**.
+
+## Sich zurechtfinden
+
+Die Technik beginnt mit **Aufgaben**: alle offenen Anträge aus allen Bereichen in einer Liste,
+die ältesten zuerst. Darunter stehen fünf Gruppen:
+
+| Gruppe | Seiten |
+|---|---|
+| **Anschlüsse** | Anschlüsse · Erschliessung (Anträge) · Allgemeine Anschlüsse (Ports) · Feste Adressen (Fix-IP) |
+| **Netze** | Eigene Netze (mit den Verbindungen, VXLAN) · Router für eigene Netze · IPv6 für eigene Router · Von aussen erreichbar (Portweiterleitung) · Eigene Webadresse (Reverse-Proxy) |
+| **Dienste** | VPN-Konten · Mail (Server und Domains) · WLAN-Passwörter · Access Points |
+| **Betrieb** | Lagebild (NOC) · Wartungen · Host-Meldungen · App-Versionen · Problemmeldungen · Netzwerk |
+| **Nachweise** | Zugriffsprotokoll · Verbindungsnachweis · Mail-Berichte (DMARC) |
+
+- **Am Desktop und am Tablet quer** steht links eine Leiste mit allen Seiten. Der Inhalt nutzt
+  die ganze Breite des Fensters.
+- **Am Handy** steht oben, wo du bist. Tippe darauf («Menü»), dann erscheinen alle Seiten.
+- Neben einer Seite steht eine **Zahl**, wenn dort etwas offen ist. Ein **«?»** heisst: Die Zahl
+  liess sich nicht laden. Öffne die Seite, dort steht der Fehler.
 
 Alles, was im Netz etwas schaltet oder etwas löscht, fragt vorher nach und sagt, was passiert.
 Verlangt der Server für eine Aktion eine frische Anmeldung, fragt die App danach und wiederholt
@@ -334,8 +352,11 @@ die Aktion.
 
 ## Anträge entscheiden
 
-Anträge der Bewohner stehen im jeweiligen Bereich. Ein Antrag wartet, bis du ihn bewilligst oder
-ablehnst. Der Bewohner sieht danach «Bewilligt – wird eingerichtet», «Läuft» oder «Abgelehnt».
+Offene Anträge stehen unter **Aufgaben** und zusätzlich auf der Seite ihres Bereichs. In den
+Aufgaben kannst du die meisten direkt bewilligen oder ablehnen; «Zur Seite» führt dorthin, wo
+alle Angaben stehen. Die Rückfragen sind dieselben wie auf der Seite. Einen Antrag auf
+Erschliessung schliesst du auf seiner Seite ab, weil dazu der Anschluss angelegt sein muss.
+Ein Antrag wartet, bis du ihn bewilligst oder ablehnst. Der Bewohner sieht danach «Bewilligt – wird eingerichtet», «Läuft» oder «Abgelehnt».
 
 ## Anschlüsse
 

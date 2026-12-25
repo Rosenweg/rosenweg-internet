@@ -279,7 +279,7 @@ class _BootstrapDialog extends StatelessWidget {
             for (final z in e.zeilen)
               Text(
                   [
-                    '${z.ok ? (z.uebersprungen != null ? '⚪' : '✓') : '✗'} CT ${z.lxc}${z.node != null ? ' auf ${z.node}' : ''}${z.hostname != null ? ' (${z.hostname})' : ''}',
+                    '${z.ok ? (z.uebersprungen != null ? 'übersprungen' : 'ok') : 'Fehler'}: CT ${z.lxc}${z.node != null ? ' auf ${z.node}' : ''}${z.hostname != null ? ' (${z.hostname})' : ''}',
                     ?z.uebersprungen,
                     ?z.fehler,
                   ].join(' — '),

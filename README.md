@@ -27,7 +27,9 @@ den Bereichen der Bewohner sind „nur meine“ (`?nur=meine`), auch für Techni
 Präsident. Technik und Präsident sehen zusätzlich den Bereich „Technik“
 (`lib/seiten/technik.dart`: Anträge bewilligen oder ablehnen, Anschlüsse, eigene Netze,
 VPN-Konten, Mail, Access Points, NOC, Berichte); was jemand darf, entscheidet allein der
-Server. Beschrieben in der [Anleitung](docs/anleitung.md#für-die-technik).
+Server. Der Bereich beginnt mit „Aufgaben“ (alle offenen Anträge, direkt entscheidbar) und
+ordnet die Seiten in fünf Gruppen – am Desktop als Seitenleiste über die ganze Fensterbreite,
+am Handy als Menü (`lib/seiten/technik_navi.dart`, `technik_aufgaben.dart`). Beschrieben in der [Anleitung](docs/anleitung.md#für-die-technik).
 
 | Reiter | Inhalt | API |
 |---|---|---|

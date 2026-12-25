@@ -9,6 +9,7 @@ import 'package:rosenweg_internet/daten_technik_ports.dart' show tkZeit;
 import 'package:rosenweg_internet/dienste.dart';
 import 'package:rosenweg_internet/qr_bild.dart';
 import 'package:rosenweg_internet/seiten/haupt.dart';
+import 'technik_hilfe.dart';
 
 /// Technik-Reiter «VPN-Konten»: Konten aller, Konfiguration nur auf Tipp, sperren, löschen,
 /// Wohnsitz-Prüfung und ISP-Protokoll.
@@ -45,10 +46,7 @@ void main() {
     if (!oeffnen) return a;
     await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Technik')));
     await t.pumpAndSettle();
-    await t.ensureVisible(find.text('VPN-Konten'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('VPN-Konten'));
-    await t.pumpAndSettle();
+    await tkOeffnen(t, 'VPN-Konten');
     return a;
   }
 

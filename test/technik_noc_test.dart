@@ -8,6 +8,7 @@ import 'package:rosenweg_internet/daten_technik_noc.dart';
 import 'package:rosenweg_internet/dienste.dart';
 import 'package:rosenweg_internet/seiten/haupt.dart';
 import 'package:rosenweg_internet/seiten/technik_noc.dart';
+import 'technik_hilfe.dart';
 
 /// Technik-Reiter «NOC»: das Lagebild aus isp-admin.html (Kopf, Dienst-Lampen, Dienstwacht, Mail, UniFi).
 void main() {
@@ -29,10 +30,7 @@ void main() {
     await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Technik')));
     await t.pumpAndSettle();
     if (reiter == null) return a;
-    await t.ensureVisible(find.text(reiter));
-    await t.pumpAndSettle();
-    await t.tap(find.text(reiter));
-    await t.pumpAndSettle();
+    await tkOeffnen(t, reiter);
     return a;
   }
 
@@ -127,7 +125,7 @@ void main() {
 
     a.tk.nocDashboard['dienst_wacht'] = <Map<String, dynamic>>[];
     (a.tk.nocDashboard['counts'] as Map)['dienst_befunde'] = 0;
-    await t.tap(find.text('↻ JETZT'));
+    await t.tap(find.text('JETZT LADEN'));
     await t.pumpAndSettle();
     expect(wacht, findsNothing);
     expect(lampe(t, 'noc-svc-wacht'), NocLampe.gruen);
@@ -157,7 +155,7 @@ void main() {
     expect(inKachel('noc-pending', '3'), findsOneWidget);
     expect(inKachel('noc-pending', '2 Mailbox-Anträge'), findsOneWidget);
     expect(inKachel('noc-pending', '1 Anträge für eigene Netze'), findsOneWidget);
-    expect(find.text(':25 → PMG (Eingang)'), findsOneWidget);
+    expect(find.text(':25 › PMG (Eingang)'), findsOneWidget);
     for (final s in ['WAN', 'WLAN', 'LAN', 'RTR-MUSTER', 'FE-ISP', 'MAILCOW']) {
       expect(inKachel('noc-subsysteme', s), findsOneWidget, reason: s);
     }
@@ -206,10 +204,7 @@ void main() {
     expect(abrufe(a, '/api/isp/noc/dashboard'), 2);
     expect(abrufe(a, '/api/isp/noc/unifi'), 2);
     // nach dem Wechsel des Reiters laufen keine Abrufe mehr
-    await t.ensureVisible(find.text('Erschliessung'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Erschliessung'));
-    await t.pumpAndSettle();
+    await tkOeffnen(t, 'Erschliessung');
     await t.pump(const Duration(seconds: 65));
     await t.pumpAndSettle();
     expect(abrufe(a, '/api/isp/noc/dashboard'), 2);
@@ -222,7 +217,7 @@ void main() {
     expect(inKachel('noc-outbound', '812'), findsNothing);
     expect(lampe(t, 'noc-svc-wetter'), NocLampe.rot);
     a.tk.nocVerboten = false;
-    await t.tap(find.text('↻ JETZT'));
+    await t.tap(find.text('JETZT LADEN'));
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('noc-fehler')), findsNothing);
     expect(inKachel('noc-outbound', '812'), findsOneWidget);

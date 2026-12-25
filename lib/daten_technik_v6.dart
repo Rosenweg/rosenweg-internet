@@ -50,8 +50,8 @@ class TkV6Vorschlag {
         'gesehen-eui64' => 'von UniFi gesehen (EUI-64)',
         'gesehen' => 'von UniFi gesehen, nicht EUI-64',
         'gesehen-mehrdeutig' => 'mehrdeutig — mehrere Adressen gesehen',
-        'berechnet-eui64' => '⚠ NICHT gesehen — aus MAC berechnet (EUI-64)',
-        _ => '⚠ kein Vorschlag',
+        'berechnet-eui64' => 'NICHT gesehen — aus MAC berechnet (EUI-64)',
+        _ => 'kein Vorschlag',
       };
 
   StatusArt get quelleArt => switch (quelle) {

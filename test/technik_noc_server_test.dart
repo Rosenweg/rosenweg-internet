@@ -26,9 +26,9 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Technik')));
     await t.pumpAndSettle();
-    await t.ensureVisible(find.text('NOC'));
+    await t.ensureVisible(find.text('Lagebild (NOC)'));
     await t.pumpAndSettle();
-    await t.tap(find.text('NOC'));
+    await t.tap(find.text('Lagebild (NOC)'));
     await t.pumpAndSettle();
     return a;
   }
@@ -55,21 +55,21 @@ void main() {
     expect(p.kacheln.map((k) => k.titel), ['pve1', 'pve2', 'pve3', 'Ceph', 'SSD-Abnutzung (SMART „Percentage Used“)', 'HA', 'Gäste']);
 
     final pve1 = p.kacheln[0];
-    expect(pve1.rechts, 'online');
+    expect(pve1.rechts, 'in Betrieb');
     expect(pve1.balken.map((b) => '${b.name} ${b.wert} ${b.lampe.name}'), ['CPU 12 % gruen', 'RAM 64 % von 128 GB gruen']);
-    expect(pve1.leise, ['Last 1.4 / 16 · up 3d 05:12', 'HA active · 21/24 Gäste']);
+    expect(pve1.leise, ['Last 1.4 / 16 · läuft seit 3d 05:12', 'HA active · 21/24 Gäste']);
     final pve2 = p.kacheln[1];
     expect(pve2.rechts, 'RAM 93 %');
     expect(pve2.balken[1].lampe, NocLampe.gelb);
-    expect(pve2.leise.first, 'Last 6.2 / 8 · up 00:07');
+    expect(pve2.leise.first, 'Last 6.2 / 8 · läuft seit 00:07');
     final pve3 = p.kacheln[2];
-    expect(pve3.rechts, 'OFFLINE');
-    expect(pve3.gross, 'DOWN');
+    expect(pve3.rechts, 'NICHT ERREICHBAR');
+    expect(pve3.gross, 'AUSFALL');
     expect(pve3.balken, isEmpty);
 
     final ceph = p.kacheln[3];
     expect(ceph.gross, 'WARN');
-    expect(ceph.leise, ['OSD 5/6 up · 41 % belegt (4.1 TB / 10.0 TB)']);
+    expect(ceph.leise, ['OSD 5/6 in Betrieb · 41 % belegt (4.1 TB / 10.0 TB)']);
     expect(ceph.etiketten, [(text: '1 osds down', stufe: 'gelb'), (text: 'POOL_NO_REDUNDANCY · stumm', stufe: 'stumm')]);
 
     final ssd = p.kacheln[4];
@@ -91,7 +91,7 @@ void main() {
 
   test('PBS: Datastore, Sicherungen je Gast mit der Schwelle des Servers, Jobs, Fehlschlaege', () {
     final b = nocPbs(teil('pbs'), sicherungStunden: 30);
-    expect(b.kacheln.map((k) => k.titel), ['Datastore haupt', 'Sicherungen je Gast', 'Jobs · GC · Prüfung · Aufräumen', 'Fehlgeschlagen · 24 h']);
+    expect(b.kacheln.map((k) => k.titel), ['Datenspeicher haupt', 'Sicherungen je Gast', 'Jobs · GC · Prüfung · Aufräumen', 'Fehlgeschlagen · 24 h']);
     final ds = b.kacheln[0];
     expect(ds.gross, '82%');
     expect(ds.balken.single.name, '3.3 TB von 4.0 TB');
@@ -133,8 +133,8 @@ void main() {
     expect(inKey('noc-pve', '· Quorum OK · 2/3 Knoten · HA-Master pve1'), findsOneWidget);
     expect(inKey('noc-pve-0', 'PVE1'), findsOneWidget);
     expect(inKey('noc-pve-0', '64 % von 128 GB'), findsOneWidget);
-    expect(inKey('noc-pve-2', 'OFFLINE'), findsOneWidget);
-    expect(inKey('noc-pve-2', 'DOWN'), findsOneWidget);
+    expect(inKey('noc-pve-2', 'NICHT ERREICHBAR'), findsOneWidget);
+    expect(inKey('noc-pve-2', 'AUSFALL'), findsOneWidget);
     expect(inKey('noc-pve-3', 'WARN'), findsOneWidget);
     expect(inKey('noc-pve-3', 'POOL_NO_REDUNDANCY · STUMM'), findsOneWidget);
     expect(inKey('noc-pve-4', 'SMART!'), findsOneWidget);
@@ -153,9 +153,9 @@ void main() {
     expect(lampe(t, 'noc-pve'), NocLampe.rot);
     expect(find.descendant(of: find.byKey(const ValueKey('noc-pve')), matching: find.textContaining('Server: ')), findsOneWidget);
     expect(find.byKey(const ValueKey('noc-pve-0')), findsNothing);
-    await t.ensureVisible(find.text('↻ NOW'));
+    await t.ensureVisible(find.text('↻ JETZT'));
     await t.pumpAndSettle();
-    await t.tap(find.text('↻ NOW'));
+    await t.tap(find.text('↻ JETZT'));
     await t.pumpAndSettle();
     expect(inKey('noc-pve-0', 'PVE1'), findsOneWidget);
   });

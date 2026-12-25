@@ -103,9 +103,9 @@ void main() {
     // festhalten: nur ein laufendes Geraet ohne Reservierung, mit sauberer MAC, die noch keine Reservierung hat
     expect(b.adressen.map(b.festhaltbar), [null, null, '3c:22:fb:10:20:32', null, null, null]);
 
-    final ohne = Anschluss.aus({'id': 2, 'adressblock': null, 'adressblock_hinweis': 'Adressblock noch nicht zugeteilt'});
+    final ohne = Anschluss.aus({'id': 2, 'adressblock': null, 'adressblock_hinweis': 'Deine Wohnung hat noch keine festen Adressen'});
     expect(ohne.adressblock, isNull);
-    expect(ohne.adressblockHinweis, 'Adressblock noch nicht zugeteilt');
+    expect(ohne.adressblockHinweis, 'Deine Wohnung hat noch keine festen Adressen');
     expect(ohne.hatPort, isFalse);
     expect(bezeichnungFehler(''), isNotNull);
     expect(bezeichnungFehler('<b>'), isNotNull);

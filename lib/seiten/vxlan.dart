@@ -4,6 +4,7 @@ import 'package:rosenweg_basis/rosenweg_basis.dart';
 
 import '../daten.dart';
 import '../daten_vxlan.dart';
+import '../texte.dart';
 
 /// VXLAN (Expertenfunktion): eigene Netze ueber den Usernetz-Router mit Gegenstellen verbinden.
 /// Eine Wohnung besitzt das VXLAN, andere koennen eingeladen werden. Alle Regeln prueft der
@@ -72,7 +73,7 @@ class _VxlanSeiteState extends State<VxlanSeite> {
 
   bool get _t => widget.technik;
 
-  String _einheit(int id, [Vxlan? v]) => _einheiten.where((e) => e.wohnungId == id).firstOrNull?.name ?? v?.wohnungName(id) ?? 'Einheit $id';
+  String _einheit(int id, [Vxlan? v]) => _einheiten.where((e) => e.wohnungId == id).firstOrNull?.name ?? v?.wohnungName(id) ?? 'Wohnung $id';
 
   /// Fuehrt [tun] aus, zeigt Fehler des Servers und laedt neu. Meldet der Router nach dem Speichern
   /// einen Fehler, steht das da (wie im Web) statt der Erfolgsmeldung.
@@ -81,7 +82,7 @@ class _VxlanSeiteState extends State<VxlanSeite> {
       final router = await tun();
       if (mounted && (router ?? danach) != null) zeigeMeldung(context, router ?? danach!, fehler: router != null);
     } catch (e) {
-      if (mounted) zeigeMeldung(context, fehlerText(e), fehler: true);
+      if (mounted) zeigeFehler(context, e);
     }
     await _laden();
   }
@@ -102,7 +103,7 @@ class _VxlanSeiteState extends State<VxlanSeite> {
     final w = await showDialog<int>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('VXLAN direkt anlegen'),
+        title: const Text('Verbindung direkt anlegen'),
         content: TextField(
           key: const ValueKey('vx-wohnung-id'),
           controller: c,
@@ -139,14 +140,14 @@ class _VxlanSeiteState extends State<VxlanSeite> {
       builder: (ctx) => AlertDialog(
         title: const Text('Quelle wählen'),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Als neue Besitzerin gibst du die Quelle des VXLANs an: eine freie Adresse aus dem Adressblock deiner Einheit. '
+          const Text('Als neue Besitzerin gibst du die Quelle der Verbindung an: eine freie Adresse aus dem Adressbereich deiner Wohnung. '
               'Der Router wird danach umgestellt.'),
           const SizedBox(height: 12),
           TextField(
             controller: c,
             autocorrect: false,
             keyboardType: TextInputType.url,
-            decoration: const InputDecoration(labelText: 'Quelle (IP-Adresse)', helperText: 'Leer = die erste Adresse deines Blocks', border: OutlineInputBorder()),
+            decoration: const InputDecoration(labelText: 'Quelle (IP-Adresse)', helperText: 'Leer = die erste Adresse deiner Wohnung', border: OutlineInputBorder()),
           ),
         ]),
         actions: [
@@ -175,7 +176,7 @@ class _VxlanSeiteState extends State<VxlanSeite> {
     } else {
       final wahl = alt == null ? [for (final e in _einheiten) e.wohnungId!] : alt.meineDabei;
       if (wahl.isEmpty) return;
-      w = await _einheitWaehlen(alt == null ? 'Besitzer-Einheit des VXLANs' : (_t ? 'Für welche Wohnung?' : 'Für welche Einheit?'), wahl, alt);
+      w = await _einheitWaehlen(alt == null ? 'Welche Wohnung besitzt die Verbindung?' : 'Für welche Wohnung?', wahl, alt);
     }
     if ((w == null && !ohneWohnung) || !mounted) return;
     final wohnung = w;
@@ -186,18 +187,18 @@ class _VxlanSeiteState extends State<VxlanSeite> {
   }
 
   Future<void> _loeschen(Vxlan v) async {
-    if (!await frage(context, 'VXLAN löschen?', '„${v.titel}“ wird beim Router abgebaut. Die Netze darin verlieren die Verbindung zu den Gegenstellen.', ja: 'Löschen', gefaehrlich: true)) return;
-    await _tun(() => widget.api.vxLoeschen(v.id, technik: _t), danach: 'Das VXLAN ist gelöscht.');
+    if (!await frage(context, 'Verbindung löschen?', '„${v.titel}“ wird beim Router abgebaut. Die Netze darin verlieren die Verbindung zu den Gegenstellen.', ja: Tun.loeschen, gefaehrlich: true)) return;
+    await _tun(() => widget.api.vxLoeschen(v.id, technik: _t), danach: 'Die Verbindung ist gelöscht.');
   }
 
   Future<void> _austreten(Vxlan v, VxWohnung w) async {
-    if (!await frage(context, 'Aus dem VXLAN austreten?', '${w.bezeichnung} verlässt „${v.titel}“. Ihre Netze fallen aus dem VXLAN, ihre Zustimmungen gelten nicht mehr.', ja: 'Austreten', gefaehrlich: true)) return;
+    if (!await frage(context, 'Verbindung verlassen?', '${w.bezeichnung} verlässt „${v.titel}“. Ihre Netze fallen aus dem VXLAN, ihre Zustimmungen gelten nicht mehr.', ja: 'Verlassen', gefaehrlich: true)) return;
     await _tun(() => widget.api.vxWohnungEntfernen(v.id, w.id, technik: _t));
   }
 
   Future<void> _entfernen(Vxlan v, VxWohnung w) async {
-    final t = w.angenommen ? '${w.bezeichnung} wird aus „${v.titel}“ entfernt. Ihre Netze fallen aus dem VXLAN.' : 'Die Einladung an ${w.bezeichnung} wird zurückgezogen.';
-    if (!await frage(context, w.angenommen ? 'Wohnung entfernen?' : 'Einladung zurückziehen?', t, ja: w.angenommen ? 'Entfernen' : 'Zurückziehen', gefaehrlich: true)) return;
+    final t = w.angenommen ? '${w.bezeichnung} wird aus „${v.titel}“ herausgenommen. Ihre Netze sind danach nicht mehr verbunden.' : 'Die Einladung an ${w.bezeichnung} wird zurückgezogen.';
+    if (!await frage(context, w.angenommen ? 'Wohnung herausnehmen?' : 'Einladung zurückziehen?', t, ja: w.angenommen ? 'Herausnehmen' : Tun.zurueckziehen, gefaehrlich: true)) return;
     await _tun(() => widget.api.vxWohnungEntfernen(v.id, w.id, technik: _t));
   }
 
@@ -209,17 +210,17 @@ class _VxlanSeiteState extends State<VxlanSeite> {
 
   Future<void> _technikUebernimmt(Vxlan v) async {
     if (!await frage(context, 'Technik übernimmt?', 'Die Technik übernimmt den Besitz von „${v.titel}“. Die Wohnung bleibt Teilnehmerin und sieht einen Vermerk.', ja: 'Übernehmen')) return;
-    await _tun(() => widget.api.vxTechnikUebernimmt(v.id), danach: 'Das VXLAN gehört jetzt der Technik.');
+    await _tun(() => widget.api.vxTechnikUebernimmt(v.id), danach: 'Die Verbindung gehört jetzt der Technik.');
   }
 
   Future<void> _abgleich(Vxlan v) async {
-    if (!await frage(context, 'Neu abgleichen?', '„${v.titel}“ (VNI ${v.vni}) wird neu auf den Router gebracht: Brücke, Tunnel und Freigaben werden nach dem Stand im Portal gesetzt.', ja: 'Abgleichen')) return;
+    if (!await frage(context, 'Neu abgleichen?', '„${v.titel}“ (VNI ${v.vni}) wird neu auf den Router gebracht: Brücke, Tunnel und Zustimmungen werden nach dem Stand im Portal gesetzt.', ja: 'Abgleichen')) return;
     await _tun(() => widget.api.vxAbgleich(v.id), danach: 'Der Router ist abgeglichen.');
   }
 
   /// Entscheid ueber eine Gegenstelle; «nein» fragt nach (wie im Web), weil sie dann aus dem VXLAN faellt.
   Future<void> _gegenstelle(int vxlan, String adresse, String entscheid) async {
-    if (entscheid == 'nein' && !await frage(context, 'Nicht freigeben?', 'Die Gegenstelle $adresse wird nicht (mehr) freigegeben. Sie fällt aus dem VXLAN.', ja: 'Nicht freigeben', gefaehrlich: true)) return;
+    if (entscheid == 'nein' && !await frage(context, 'Nicht zustimmen?', 'Die Gegenstelle $adresse bekommt keine Zustimmung (mehr). Sie fällt aus der Verbindung.', ja: 'Nicht zustimmen', gefaehrlich: true)) return;
     await _tun(() => widget.api.vxGegenstelleEntscheid(vxlan, adresse, entscheid, technik: _t));
   }
 
@@ -255,8 +256,8 @@ class _VxlanSeiteState extends State<VxlanSeite> {
         if (widget.eingebettet) {
           final rolle = e is KeineBerechtigung;
           return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Hinweis(rolle ? 'Keine Berechtigung: Dieser Bereich ist nur für Technik und Präsident. (${fehlerText(e)})' : 'VXLANs nicht ladbar: ${fehlerText(e)}',
-                art: rolle ? HinweisArt.info : HinweisArt.fehler),
+            Hinweis(rolle ? 'Dieser Bereich ist nur für Technik und Präsident. Wenn das nicht stimmt, melde dich bei der Technik.' : 'Die Verbindungen liessen sich nicht laden. ${fehlerSatz(e).satz}',
+                art: rolle ? HinweisArt.warnung : HinweisArt.fehler),
             TextButton(onPressed: _laden, child: const Text('Nochmals versuchen')),
           ]);
         }
@@ -266,7 +267,7 @@ class _VxlanSeiteState extends State<VxlanSeite> {
       return Column(crossAxisAlignment: CrossAxisAlignment.start, children: _inhalt(context, v));
     }
     return Scaffold(
-      appBar: AppBar(title: const Text('VXLAN')),
+      appBar: AppBar(title: Text(mitFach(Wort.netzeVerbindenKurz, Wort.netzeVerbindenFach))),
       body: _fehler != null
           ? FehlerAnzeige(text: fehlerText(_fehler!), nochmals: _laden)
           : v == null
@@ -285,32 +286,32 @@ class _VxlanSeiteState extends State<VxlanSeite> {
     return [
       if (_t) ...[
         Row(children: [
-          Expanded(child: Text('VXLANs', style: t.titleMedium)),
-          IconButton(tooltip: 'VXLANs neu laden', onPressed: _laden, icon: const Icon(Icons.refresh)),
-          FilledButton.icon(onPressed: _formular, icon: const Icon(Icons.add), label: const Text('VXLAN direkt anlegen')),
+          Expanded(child: Text(mitFach('Verbindungen', Wort.netzeVerbindenFach), style: t.titleMedium)),
+          IconButton(tooltip: 'Neu laden', onPressed: _laden, icon: const Icon(Icons.refresh)),
+          FilledButton.icon(onPressed: _formular, icon: const Icon(Icons.add), label: const Text('Verbindung direkt anlegen')),
         ]),
         const SizedBox(height: 4),
         Text(
-            'Brücke zwischen Netzen einer oder mehrerer Wohnungen und einem VXLAN auf dem Usernetz-Router. Direkt angelegt oder geändert wirkt sofort, '
+            'Eine Verbindung ist eine Brücke zwischen eigenen Netzen einer oder mehrerer Wohnungen (VXLAN auf dem Usernetz-Router). Direkt angelegt oder geändert wirkt sofort, '
             'ohne Antrag. Bearbeiten öffnet das Formular für die jeweilige Wohnung.',
             style: t.bodySmall),
       ] else
-        const Hinweis('Für Fortgeschrittene: Ein VXLAN verbindet eigene Netze über den Usernetz-Router mit anderen Routern '
-            '(Gegenstellen) im Rosenweg-Netz, als lägen sie am selben Kabel. Eine Wohnung besitzt das VXLAN und kann andere Wohnungen einladen.'),
+        const Erklaerung('Für Fortgeschrittene: Eine Verbindung (VXLAN) verbindet eigene Netze in verschiedenen Wohnungen, '
+            'als lägen sie am selben Kabel. Eine Wohnung besitzt die Verbindung und kann andere Wohnungen einladen.'),
       const SizedBox(height: 12),
       if (_zuFehlt) ...[
         const Hinweis('Die Zustimmungen lassen sich gerade nicht laden – was auf einen Entscheid wartet, fehlt hier.', art: HinweisArt.warnung),
         const SizedBox(height: 12),
       ],
       if (!_zu.leer) ...[_zustimmungen(context), const SizedBox(height: 12)],
-      if (v.isEmpty) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text('Keine VXLANs.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))),
+      if (v.isEmpty) Padding(padding: const EdgeInsets.only(bottom: 12), child: Text('Noch keine Verbindung.', style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant))),
       for (final x in v) _karte(context, x),
       if (_t)
         const SizedBox.shrink()
       else if (_einheiten.isEmpty)
-        const Text('Für dich ist keine Einheit im Rosenweg erfasst, zu der ein VXLAN gehören könnte.')
+        const Text('Für dich ist keine Wohnung im Rosenweg erfasst, zu der eine Verbindung gehören könnte.')
       else
-        Align(alignment: Alignment.centerLeft, child: FilledButton.icon(onPressed: _formular, icon: const Icon(Icons.add), label: const Text('VXLAN anlegen'))),
+        Align(alignment: Alignment.centerLeft, child: FilledButton.icon(onPressed: _formular, icon: const Icon(Icons.add), label: const Text('Verbindung anlegen'))),
     ];
   }
 
@@ -342,13 +343,13 @@ class _VxlanSeiteState extends State<VxlanSeite> {
               [
                 if (_t)
                   '„${g['vxlan_name'] ?? 'VXLAN ${g['vni']}'}“ (VNI ${g['vni']}) von ${g['besitzer_bezeichnung'] ?? '—'}: Gegenstelle ${g['adresse']}'
-                      '${g['bezeichnung'] != null ? ' (${g['bezeichnung']})' : ''} im Block von ${g['fuer_bezeichnung'] ?? 'Technik'} – ${_freigabeText(g['freigabe'])}.'
+                      '${g['bezeichnung'] != null ? ' (${g['bezeichnung']})' : ''} im Adressbereich von ${g['fuer_bezeichnung'] ?? 'Technik'} – ${_freigabeText(g['freigabe'])}.'
                 else
                   '„${g['vxlan_name'] ?? 'VXLAN ${g['vni']}'}“ (${g['besitzer_bezeichnung'] ?? 'Besitzerin unbekannt'}) möchte die Adresse ${g['adresse']} '
-                      'aus dem Block von ${g['fuer_bezeichnung'] ?? 'deiner Wohnung'} als Gegenstelle nutzen.'
+                      'aus dem Adressbereich von ${g['fuer_bezeichnung'] ?? 'deiner Wohnung'} als Gegenstelle nutzen.'
                       '${g['freigabe'] == 'frei' ? (g['durch_technik'] == true ? '' : ' Du hast zugestimmt.') : ''}',
                 if (g['durch_technik'] == true && g['freigabe'] == 'frei')
-                  'Von der Technik für die Wohnung freigegeben${g['vermerk'] is Map && (g['vermerk'] as Map)['am'] != null ? ' am ${vxZeit((g['vermerk'] as Map)['am'])}' : ''}.',
+                  'Von der Technik für die Wohnung zugestimmt${g['vermerk'] is Map && (g['vermerk'] as Map)['am'] != null ? ' am ${vxZeit((g['vermerk'] as Map)['am'])}' : ''}.',
                 if (g['besitz'] == 'wohnung' && g['zustimmung_wohnung_id'] == null) 'Zustimmen macht die Technik zur Besitzerin.',
               ].join(' '),
               [
@@ -362,13 +363,13 @@ class _VxlanSeiteState extends State<VxlanSeite> {
         Text(
             _t
                 ? 'Als Technik entscheidest du hier auch für eine Wohnung; sie sieht dazu einen Vermerk und kann die Zustimmung selbst zurückziehen.'
-                : 'Eine Gegenstelle in deinem Adressblock gibt der Router erst frei, wenn du zustimmst.',
+                : 'Eine Gegenstelle mit einer Adresse deiner Wohnung lässt der Router erst zu, wenn du zustimmst.',
             style: t.bodySmall),
       ]),
     );
   }
 
-  static String _freigabeText(Object? f) => switch (f) { 'frei' => 'frei', 'wartet' => 'wartet auf Zustimmung', 'abgelehnt' => 'nicht freigegeben', _ => '$f' };
+  static String _freigabeText(Object? f) => switch (f) { 'frei' => 'zugestimmt', 'wartet' => 'wartet auf Zustimmung', 'abgelehnt' => 'abgelehnt', _ => '$f' };
 
   Widget _karte(BuildContext context, Vxlan v) {
     final f = Theme.of(context).colorScheme;
@@ -406,7 +407,7 @@ class _VxlanSeiteState extends State<VxlanSeite> {
         if (v.verwaist && v.meineDabei.isNotEmpty)
           TextButton(
             onPressed: () async {
-              final w = await _einheitWaehlen('Mit welcher Einheit übernehmen?', v.meineDabei, v);
+              final w = await _einheitWaehlen('Mit welcher Wohnung übernehmen?', v.meineDabei, v);
               if (w != null && mounted) await _besitzAnnehmen(v.id, w);
             },
             child: const Text('Besitz übernehmen'),
@@ -430,7 +431,7 @@ class _VxlanSeiteState extends State<VxlanSeite> {
               TextButton(onPressed: () => _tun(() => widget.api.vxAenderungEntscheiden(v.id, a.id, ja: true, technik: _t)), child: const Text('Bewilligen')),
               TextButton(onPressed: () => _tun(() => widget.api.vxAenderungEntscheiden(v.id, a.id, ja: false, technik: _t)), child: const Text('Ablehnen')),
             ] else
-              TextButton(onPressed: () => _tun(() => widget.api.vxAenderungZurueck(v.id, a.id, technik: _t)), child: const Text('Antrag zurückziehen')),
+              TextButton(onPressed: () => _tun(() => widget.api.vxAenderungZurueck(v.id, a.id, technik: _t)), child: const Text(Tun.antragZurueckziehen)),
           ]),
         const SizedBox(height: 6),
         Text('Netze', style: t.labelLarge),
@@ -452,7 +453,7 @@ class _VxlanSeiteState extends State<VxlanSeite> {
           Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
             Text('${w.bezeichnung} (${w.id == v.besitzerWohnung ? 'Besitzerin' : (w.angenommen ? 'dabei' : 'eingeladen')})'),
             if (v.istBesitzer && w.id != v.besitzerWohnung) ...[
-              TextButton(onPressed: () => _entfernen(v, w), child: Text(w.angenommen ? 'Entfernen' : 'Einladung zurückziehen')),
+              TextButton(onPressed: () => _entfernen(v, w), child: Text(w.angenommen ? 'Herausnehmen' : 'Einladung zurückziehen')),
               if (w.angenommen && v.uebergabeAn == null) TextButton(onPressed: () => _uebergeben(v, w), child: const Text('Besitz übergeben')),
             ],
           ]),
@@ -473,7 +474,7 @@ class _VxlanSeiteState extends State<VxlanSeite> {
           if (v.istBesitzer) TextButton.icon(onPressed: () => _einladen(v), icon: const Icon(Icons.person_add_alt), label: const Text('Wohnung einladen')),
           for (final w in v.meineEingeladen)
             FilledButton.tonal(
-              onPressed: () => _tun(() => widget.api.vxAnnehmen(v.id, w.id, technik: _t), danach: 'Einladung angenommen. Unter „Bearbeiten“ legst du deine Netze ins VXLAN.'),
+              onPressed: () => _tun(() => widget.api.vxAnnehmen(v.id, w.id, technik: _t), danach: 'Einladung angenommen. Unter „Bearbeiten“ wählst du die Netze, die verbunden werden.'),
               child: Text('Einladung für ${w.bezeichnung} annehmen'),
             ),
           for (final w in v.meineAustritt) TextButton(onPressed: () => _austreten(v, w), child: Text('${w.bezeichnung} austreten')),
@@ -592,10 +593,10 @@ class _VxlanFormularSeiteState extends State<VxlanFormularSeite> {
     String? netzFehler;
     for (final e in _gewaehlt.entries) {
       final innen = vxlanInnenWert(e.value.text);
-      if (innen == null) netzFehler = 'Lage innen: leer für ungetaggt oder eine Zahl von 1 bis 4094.';
+      if (innen == null) netzFehler = 'Nummer innen: leer lassen (ungetaggt) oder eine Zahl von 1 bis 4094.';
       netze.add({'antrag_id': e.key, 'innen': innen == null || innen == 'untagged' ? 'untagged' : int.parse(innen)});
     }
-    if (netze.map((n) => '${n['innen']}').toSet().length != netze.length) netzFehler = 'Jede Lage innen gibt es im VXLAN nur einmal.';
+    if (netze.map((n) => '${n['innen']}').toSet().length != netze.length) netzFehler = 'Jede Nummer innen gibt es in der Verbindung nur einmal.';
     final zeilen = [for (final g in _gs) if (g.adresse.text.trim().isNotEmpty || g.schluessel.text.trim().isNotEmpty) g];
     setState(() {
       _fehler = null;
@@ -635,7 +636,7 @@ class _VxlanFormularSeiteState extends State<VxlanFormularSeite> {
     final tk = widget.technik;
     final wo = widget.wohnung;
     try {
-      var meldung = 'Das VXLAN ist gespeichert.';
+      var meldung = 'Die Verbindung ist gespeichert.';
       String? router;
       var uebernommen = false;
       if (_neu) {
@@ -643,8 +644,8 @@ class _VxlanFormularSeiteState extends State<VxlanFormularSeite> {
         router = r.router;
         uebernommen = r.uebernommen;
         meldung = _besitzTechnik
-            ? 'Das VXLAN der Technik ist angelegt. Die Wohnung ist eingeladen und hängt nach der Annahme ihre Netze an.'
-            : 'Das VXLAN ist angelegt. Gegenstellen in fremden Adressblöcken warten auf die Zustimmung der Wohnung oder der Technik.';
+            ? 'Die Verbindung der Technik ist angelegt. Die Wohnung ist eingeladen und hängt nach der Annahme ihre Netze an.'
+            : 'Die Verbindung ist angelegt. Gegenstellen mit Adressen anderer Wohnungen warten auf die Zustimmung der Wohnung oder der Technik.';
       } else {
         final a = widget.alt!;
         // Teilnehmerin: nur schicken, wenn sie an den Einstellungen etwas geaendert hat (sonst entstuende ein leerer Antrag).
@@ -669,7 +670,7 @@ class _VxlanFormularSeiteState extends State<VxlanFormularSeite> {
       if (mounted) {
         Navigator.of(context).pop([
           router ?? meldung,
-          if (uebernommen) 'Die Technik hat eine Gegenstelle ausserhalb der Wohnungsblöcke bewilligt und ist jetzt Besitzerin.',
+          if (uebernommen) 'Die Technik hat eine Gegenstelle ausserhalb der Adressen der Wohnungen bewilligt und ist jetzt Besitzerin.',
         ].join(' '));
       }
     } catch (e) {
@@ -686,7 +687,7 @@ class _VxlanFormularSeiteState extends State<VxlanFormularSeite> {
           _port.text = '${port.toInt()}';
           _fehler = '${fehlerText(e)} – Port ${port.toInt()} ist frei und eingetragen.';
         } else {
-          _fehler = fehlerText(e);
+          _fehler = fehlerSatz(e).satz;
         }
       });
     }
@@ -715,7 +716,7 @@ class _VxlanFormularSeiteState extends State<VxlanFormularSeite> {
     final t = Theme.of(context).textTheme;
     const rahmen = OutlineInputBorder();
     return Scaffold(
-      appBar: AppBar(title: Text(_neu ? 'VXLAN anlegen' : 'VXLAN bearbeiten')),
+      appBar: AppBar(title: Text(_neu ? 'Verbindung anlegen' : 'Verbindung bearbeiten')),
       body: _ladeFehler != null
           ? FehlerAnzeige(text: fehlerText(_ladeFehler!), nochmals: _laden)
           : f == null
@@ -723,11 +724,11 @@ class _VxlanFormularSeiteState extends State<VxlanFormularSeite> {
               : RosenwegInhalt(
                   child: ListView(padding: const EdgeInsets.all(16), children: [
                     Text(
-                        'Der Usernetz-Router legt eine Brücke zwischen den gewählten Netzen und dem VXLAN an. Adressen, Routing und Sicherheit im Netz gehören '
-                        '${widget.technik ? 'der Wohnung' : 'dir'}: der Router macht kein Gateway, kein DHCP und kein NAT.${f.router != null ? ' Router: ${f.router}.' : ''}',
+                        'Rosenweg verbindet die gewählten Netze nur (Brücke auf dem Usernetz-Router). Adressen, Routing und Sicherheit im Netz gehören '
+                        '${widget.technik ? 'der Wohnung' : 'dir'}: Rosenweg stellt hier keinen Router und vergibt keine Adressen (kein Gateway, kein DHCP, kein NAT).${f.router != null ? ' Router: ${f.router}.' : ''}',
                         style: t.bodySmall),
                     const SizedBox(height: 12),
-                    if (f.hinweis != null) ...[Hinweis(f.hinweis!), const SizedBox(height: 12)],
+                    if (f.hinweis != null) ...[Erklaerung(f.hinweis!), const SizedBox(height: 12)],
                     if (_neu && widget.technik)
                       CheckboxListTile(
                         key: const ValueKey('vx-technik'),
@@ -739,7 +740,7 @@ class _VxlanFormularSeiteState extends State<VxlanFormularSeite> {
                         subtitle: const Text('Die Wohnung wird eingeladen und hängt nach der Annahme ihre Netze an.'),
                       ),
                     if (!_besitz) ...[
-                      const Hinweis('Die Einstellungen des VXLANs bestimmt die Besitzerin. Änderst du sie hier, geht ein Antrag an sie; deine Netze setzt du direkt.'),
+                      const Erklaerung('Die Einstellungen der Verbindung bestimmt die Besitzerin. Änderst du sie hier, geht ein Antrag an sie; deine Netze setzt du direkt.'),
                       const SizedBox(height: 12),
                     ],
                     TextField(
@@ -747,9 +748,9 @@ class _VxlanFormularSeiteState extends State<VxlanFormularSeite> {
                       maxLength: 32,
                       decoration: InputDecoration(labelText: 'Name (freiwillig)', hintText: 'z. B. Juro', errorText: _nameFehler, errorMaxLines: 2, border: rahmen),
                     ),
-                    Text('Netze im VXLAN', style: t.titleSmall),
-                    Text('Ein Netz im VXLAN verliert Gateway, DHCP und NAT des Routers und bekommt sie beim Herausnehmen zurück.', style: t.bodySmall),
-                    if (f.netze.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(widget.wohnung == null ? 'Ohne Wohnung: Netze hängt jede eingeladene Wohnung nach der Annahme selbst an.' : 'Diese Einheit hat noch kein eigenes Netz.', style: t.bodySmall)),
+                    Text('Verbundene Netze', style: t.titleSmall),
+                    Text('Ein verbundenes Netz verliert Router und Adressvergabe von Rosenweg (Gateway, DHCP, NAT) und bekommt sie beim Herausnehmen zurück.', style: t.bodySmall),
+                    if (f.netze.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text(widget.wohnung == null ? 'Ohne Wohnung: Netze hängt jede eingeladene Wohnung nach der Annahme selbst an.' : 'Diese Wohnung hat noch kein eigenes Netz.', style: t.bodySmall)),
                     for (final n in f.netze) _netzZeile(n, rahmen),
                     if (f.belegteInnen.isNotEmpty)
                       Text('Schon belegt durch andere Wohnungen: ${f.belegteInnen.map((b) => '${vxlanInnenText(b['innen'])} (${b['wohnung_bezeichnung'] ?? '?'})').join(', ')}', style: t.bodySmall),
@@ -767,14 +768,14 @@ class _VxlanFormularSeiteState extends State<VxlanFormularSeite> {
                     Text(
                         _wg
                             ? 'Je Gegenstelle ihren öffentlichen WireGuard-Schlüssel eintragen. Den Schlüssel des Routers erzeugt der Router selbst; die App zeigt nur den öffentlichen.'
-                            : 'Ohne Verschlüsselung prüft der Router nur die Absenderadresse – wer im Rosenweg-Netz hängt, kann sie fälschen und Rahmen ins VXLAN einspielen.',
+                            : 'Ohne Verschlüsselung prüft der Router nur die Absenderadresse – wer im Rosenweg-Netz hängt, kann sie fälschen und Daten in die Verbindung einspielen.',
                         style: t.bodySmall?.copyWith(color: _wg ? null : farben.error)),
                     if (f.quellen.isNotEmpty || _quelle != null) ...[
                       const SizedBox(height: 8),
                       DropdownButtonFormField<String>(
                         initialValue: _quelle,
                         isExpanded: true,
-                        decoration: const InputDecoration(labelText: 'Quelle (Adresse des Routers für dieses VXLAN)', border: rahmen),
+                        decoration: const InputDecoration(labelText: 'Quelle (Adresse des Routers für diese Verbindung)', border: rahmen),
                         items: [
                           for (final q in f.quellen)
                             DropdownMenuItem(value: '${q['ip']}', child: Text('${q['ip']}${q['hinweis'] != null ? ' – ${q['hinweis']}' : ''}', overflow: TextOverflow.ellipsis)),
@@ -787,9 +788,9 @@ class _VxlanFormularSeiteState extends State<VxlanFormularSeite> {
                     const SizedBox(height: 16),
                     Text('Gegenstellen', style: t.titleSmall),
                     Text(
-                        'Die Router am anderen Ende, mit ihrer Adresse im Rosenweg-Netz. Die Liste ist zugleich die Freigabe: der Router nimmt VXLAN nur von diesen '
-                        'Adressen an; Gegenstellen sollten per Kabel am Rosenweg-Netz hängen. Liegt eine Adresse im Block einer anderen Wohnung, muss diese zustimmen; '
-                        'ausserhalb aller Wohnungsblöcke entscheidet die Technik (sie wird dann Besitzerin). Bis dahin gibt der Router sie nicht frei.',
+                        'Die Router am anderen Ende, mit ihrer Adresse im Rosenweg-Netz. Nur was in dieser Liste steht, lässt der Router zu; '
+                        'Gegenstellen sollten per Kabel am Rosenweg-Netz hängen. Gehört eine Adresse zu einer anderen Wohnung, muss diese zustimmen; '
+                        'bei allen anderen Adressen entscheidet die Technik (sie wird dann Besitzerin). Bis dahin lässt der Router sie nicht zu.',
                         style: t.bodySmall),
                     if (f.vorschlaege.isNotEmpty)
                       Wrap(spacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
@@ -834,7 +835,7 @@ class _VxlanFormularSeiteState extends State<VxlanFormularSeite> {
                           ]),
                         ),
                         IconButton(
-                          tooltip: 'Gegenstelle entfernen',
+                          tooltip: 'Gegenstelle löschen',
                           onPressed: _arbeitet
                               ? null
                               : () => setState(() {
@@ -855,7 +856,7 @@ class _VxlanFormularSeiteState extends State<VxlanFormularSeite> {
                       initiallyExpanded: !_neu,
                       childrenPadding: const EdgeInsets.only(top: 8),
                       children: [
-                        TextField(controller: _vni, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: 'VNI (Nummer des VXLANs)', errorText: _vniFehler, border: rahmen)),
+                        TextField(controller: _vni, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: 'Nummer der Verbindung (VNI)', errorText: _vniFehler, border: rahmen)),
                         const SizedBox(height: 12),
                         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Expanded(child: TextField(controller: _port, keyboardType: TextInputType.number, decoration: InputDecoration(labelText: 'UDP-Port', errorText: _portFehler, errorMaxLines: 2, border: rahmen))),
@@ -875,7 +876,7 @@ class _VxlanFormularSeiteState extends State<VxlanFormularSeite> {
                     ),
                     if (_fehler != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_fehler!, style: TextStyle(color: farben.error))),
                     const SizedBox(height: 12),
-                    FilledButton(onPressed: _arbeitet ? null : _senden, child: Text(_arbeitet ? 'Sende …' : (_neu ? 'VXLAN anlegen' : 'Speichern'))),
+                    FilledButton(onPressed: _arbeitet ? null : _senden, child: Text(_arbeitet ? 'Sende …' : (_neu ? 'Verbindung anlegen' : Tun.speichern))),
                   ]),
                 ),
     );
@@ -903,9 +904,9 @@ class _VxlanFormularSeiteState extends State<VxlanFormularSeite> {
                 }),
         title: Text('${n['name'] ?? 'Netz #$id'}${n['vlan_id'] != null ? ' · VLAN ${n['vlan_id']}' : ''}'),
         subtitle: Text(anderes != null
-            ? 'hängt schon am VXLAN ${anderes['name'] ?? anderes['vni']}'
+            ? 'hängt schon an der Verbindung ${anderes['name'] ?? anderes['vni']}'
             : pf
-                ? 'hat Portweiterleitungen – zuerst diese löschen'
+                ? 'ist von aussen erreichbar (Portweiterleitung) – zuerst das löschen'
                 : (n['kind'] == 'subnet' ? 'Netz mit Router und DHCP' : 'nur VLAN')),
       ),
       if (c != null)
@@ -914,7 +915,7 @@ class _VxlanFormularSeiteState extends State<VxlanFormularSeite> {
           child: TextField(
             controller: c,
             keyboardType: TextInputType.number,
-            decoration: InputDecoration(labelText: 'Lage innen', helperText: 'Leer = ungetaggt, sonst VLAN-Nummer 1–4094', border: rahmen),
+            decoration: InputDecoration(labelText: 'Nummer innen', helperText: 'Leer = ohne Nummer (ungetaggt), sonst VLAN-Nummer 1–4094', border: rahmen),
           ),
         ),
     ]);

@@ -7,6 +7,7 @@
 import 'package:rosenweg_basis/rosenweg_basis.dart';
 
 import 'daten.dart';
+import 'texte.dart';
 
 String? _t(Object? v) {
   final s = v?.toString().trim() ?? '';
@@ -98,9 +99,9 @@ class TkErschlAntrag {
   bool get offen => status == 'beantragt';
 
   String get statusText => switch (status) {
-        'beantragt' => 'beantragt',
+        'beantragt' => Stand.wartetKurz,
         'erledigt' => 'erledigt',
-        'abgelehnt' => 'abgelehnt',
+        'abgelehnt' => Stand.abgelehntKurz,
         'zurueckgezogen' => 'zurückgezogen',
         _ => status,
       };
@@ -145,7 +146,7 @@ class TkAllgPort {
 
   factory TkAllgPort.aus(Map<String, dynamic> j) => TkAllgPort(
         id: _z(j['id']) ?? 0,
-        bezeichnung: _t(j['bezeichnung']) ?? 'Port ${j['id']}',
+        bezeichnung: _t(j['bezeichnung']) ?? 'Allgemeiner Anschluss ${j['id']}',
         haus: _t(j['haus']),
         switchName: _t(j['switch_name']),
         switchPort: _t(j['switch_port']),
@@ -216,10 +217,10 @@ class TkAllgAntrag {
   String get fuer => wohnung ?? 'Anschluss ${anschluss ?? '?'}';
 
   String get statusText => switch (status) {
-        'beantragt' => 'beantragt',
-        'aktiv' => 'aktiv',
-        'abgelehnt' => 'abgelehnt',
-        'entzogen' => 'beendet',
+        'beantragt' => Stand.wartetKurz,
+        'aktiv' => Stand.laeuftKurz,
+        'abgelehnt' => Stand.abgelehntKurz,
+        'entzogen' => 'entzogen',
         _ => status,
       };
 

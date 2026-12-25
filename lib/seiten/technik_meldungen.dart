@@ -4,7 +4,8 @@ import 'package:rosenweg_basis/rosenweg_basis.dart';
 
 import '../daten.dart';
 import '../daten_technik_meldungen.dart';
-import '../daten_technik_ports.dart' show tkFehlerText, tkZeit;
+import '../daten_technik_ports.dart' show tkZeit;
+import '../texte.dart';
 import 'technik_senden.dart';
 
 const _rahmen = OutlineInputBorder();
@@ -53,7 +54,7 @@ class _TkWartungSeiteState extends State<TkWartungSeite> {
       if (r.abgebrochen) return null;
       wert = r.wert;
     } catch (e) {
-      if (mounted) zeigeMeldung(context, tkFehlerText(e), fehler: true);
+      if (mounted) tkZeigeFehler(context, e);
     }
     if (mounted) await _laden();
     return wert;
@@ -72,7 +73,7 @@ class _TkWartungSeiteState extends State<TkWartungSeite> {
         // Was das Speichern bei den Bewohnern ausloest, steht vorher da
         final folge = s.folge(alt);
         if (folge != null) {
-          final ja = await frage(context, 'Wartung speichern?', folge, ja: 'Speichern');
+          final ja = await frage(context, 'Wartung speichern?', folge, ja: Tun.speichern);
           if (!ja) throw ApiFehler(400, 'Nicht gespeichert.');
         }
         if (!mounted) return;
@@ -104,9 +105,9 @@ class _TkWartungSeiteState extends State<TkWartungSeite> {
 
   Future<void> _loeschen(TkWartung m) => _aktion<bool>(
       titel: 'Wartung löschen?',
-      zusammenfassung: '${m.titel} · ${m.status}',
+      zusammenfassung: '${m.titel} · ${tkWartungStatus[m.status] ?? m.status}',
       folgen: const ['Der Eintrag verschwindet für alle – auch der Hinweis in der Übersicht der Bewohner.', 'Bereits verschickte Meldungen bleiben verschickt; eine Absage wird nicht gesendet.'],
-      ja: 'Löschen',
+      ja: Tun.loeschen,
       aktion: () async {
         await widget.api.tkWartungLoeschen(m.id);
         return true;
@@ -123,10 +124,9 @@ class _TkWartungSeiteState extends State<TkWartungSeite> {
     return RefreshIndicator(
       onRefresh: _laden,
       child: ListView(padding: const EdgeInsets.all(16), children: [
-        const Hinweis(
-            'Wartungs- und Störungs-Kommunikation: geplante Wartungen ankündigen, Spontan-Ausfälle melden. E-Mail geht an alle Bewohner im Bereich, WhatsApp nur an Personen mit aktivem Anschluss. '
-            'Updates der UniFi-Geräte werden automatisch erkannt und gemeldet.',
-            art: HinweisArt.warnung),
+        const Erklaerung('Hier kündigst du geplante Wartungen an und meldest Störungen. '
+            'Die E-Mail geht an alle Bewohner im Bereich, WhatsApp nur an Personen mit aktivem Anschluss. '
+            'Updates der UniFi-Geräte erkennt und meldet das System von selbst.'),
         const SizedBox(height: 8),
         Align(
           alignment: Alignment.centerRight,
@@ -151,8 +151,8 @@ class _TkWartungSeiteState extends State<TkWartungSeite> {
                 Text(m.titel, style: t.titleSmall),
                 const SizedBox(height: 4),
                 Wrap(spacing: 6, runSpacing: 4, children: [
-                  StatusSchild(m.status, art: switch (m.status) { 'active' => StatusArt.schlecht, 'planned' => StatusArt.warn, 'completed' => StatusArt.gut, _ => StatusArt.grau }),
-                  StatusSchild(m.schwere, art: switch (m.schwere) { 'critical' => StatusArt.schlecht, 'warning' => StatusArt.warn, _ => StatusArt.info }),
+                  StatusSchild(tkWartungStatus[m.status] ?? m.status, art: switch (m.status) { 'active' => StatusArt.schlecht, 'planned' => StatusArt.warn, 'completed' => StatusArt.gut, _ => StatusArt.grau }),
+                  StatusSchild(tkWartungSchwere[m.schwere] ?? m.schwere, art: switch (m.schwere) { 'critical' => StatusArt.schlecht, 'warning' => StatusArt.warn, _ => StatusArt.info }),
                   if (m.unifiAuto) const StatusSchild('UniFi-Auto', art: StatusArt.info),
                 ]),
                 Text(m.bereich, style: grau),
@@ -167,7 +167,7 @@ class _TkWartungSeiteState extends State<TkWartungSeite> {
                     TextButton(onPressed: () => _senden(m, 'pre', 'Vorab'), child: const Text('Vorab senden')),
                     TextButton(onPressed: () => _senden(m, 'start', 'Start'), child: const Text('Start senden')),
                     TextButton(onPressed: () => _senden(m, 'end', 'Ende'), child: const Text('Ende senden')),
-                    TextButton(onPressed: () => _loeschen(m), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text('Löschen')),
+                    TextButton(onPressed: () => _loeschen(m), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text(Tun.loeschen)),
                   ]),
                 ),
               ]),
@@ -215,9 +215,9 @@ class _WartungFormularState extends State<_WartungFormular> {
     final kanaele = [if (_email) 'E-Mail an alle Bewohner', if (_whatsapp) 'WhatsApp an Personen mit aktivem Anschluss'].join(' und ');
     final wechsel = alt == null || alt.status != _status;
     final jetzt = wechsel && _status == 'active'
-        ? 'Mit dem Status «active» geht die Start-Meldung sofort hinaus.'
+        ? 'Mit dem Status «${tkWartungStatus['active']}» geht die Start-Meldung sofort hinaus.'
         : wechsel && _status == 'completed' && alt != null
-            ? 'Mit dem Status «completed» geht die Ende-Meldung sofort hinaus.'
+            ? 'Mit dem Status «${tkWartungStatus['completed']}» geht die Ende-Meldung sofort hinaus.'
             : 'Der Server verschickt die Meldungen zur gegebenen Zeit selbst (Vorab ${int.tryParse(_vorlauf.text.trim()) ?? 0} Minuten vor dem Start, dann bei Start und Ende).';
     return 'Bereich: $_bereich\nKanäle: $kanaele\n\n$jetzt';
   }
@@ -389,13 +389,13 @@ class _TkHostMeldungenSeiteState extends State<TkHostMeldungenSeite> {
     } on BestaetigungPerEmail catch (e) {
       if (mounted) await zeigeEmailBestaetigung(context, e);
     } catch (e) {
-      if (mounted) zeigeMeldung(context, tkFehlerText(e), fehler: true);
+      if (mounted) tkZeigeFehler(context, e);
     }
     if (mounted) await _laden();
   }
 
   Future<void> _loeschen(TkHostMeldung m) async {
-    final ja = await frage(context, 'Meldung löschen?', '${m.host} · ${m.betreff}\n\nDie Meldung wird für alle gelöscht und lässt sich nicht zurückholen.', ja: 'Löschen', gefaehrlich: true);
+    final ja = await frage(context, 'Meldung löschen?', '${m.host} · ${m.betreff}\n\nDie Meldung wird für alle gelöscht und lässt sich nicht zurückholen.', ja: Tun.loeschen, gefaehrlich: true);
     if (!ja || !mounted) return;
     await _tun(() => widget.api.tkHostMeldungLoeschen(m.id));
   }
@@ -431,7 +431,7 @@ class _TkHostMeldungenSeiteState extends State<TkHostMeldungenSeite> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
                   Text(m.host, style: _fest.merge(t.bodySmall)),
-                  StatusSchild(m.schwere, art: switch (m.schwere) { 'error' => StatusArt.schlecht, 'warning' => StatusArt.warn, _ => StatusArt.grau }),
+                  StatusSchild(tkHostSchwere[m.schwere] ?? m.schwere, art: switch (m.schwere) { 'error' => StatusArt.schlecht, 'warning' => StatusArt.warn, _ => StatusArt.grau }),
                   if (!m.gelesen) const StatusSchild('neu', art: StatusArt.info),
                 ]),
                 Text(m.betreff, style: t.titleSmall),
@@ -447,9 +447,9 @@ class _TkHostMeldungenSeiteState extends State<TkHostMeldungenSeite> {
                 Align(
                   alignment: Alignment.centerRight,
                   child: Wrap(spacing: 4, alignment: WrapAlignment.end, children: [
-                    if (m.text != null) TextButton(onPressed: () => setState(() => _offen.contains(m.id) ? _offen.remove(m.id) : _offen.add(m.id)), child: Text(_offen.contains(m.id) ? 'Details zu' : 'Details')),
+                    if (m.text != null) TextButton(onPressed: () => setState(() => _offen.contains(m.id) ? _offen.remove(m.id) : _offen.add(m.id)), child: Text(_offen.contains(m.id) ? 'Details schliessen' : 'Details')),
                     if (!m.gelesen) TextButton(onPressed: () => _tun(() => widget.api.tkHostMeldungGelesen(m.id)), child: const Text('Gelesen')),
-                    TextButton(onPressed: () => _loeschen(m), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text('Löschen')),
+                    TextButton(onPressed: () => _loeschen(m), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text(Tun.loeschen)),
                   ]),
                 ),
               ]),

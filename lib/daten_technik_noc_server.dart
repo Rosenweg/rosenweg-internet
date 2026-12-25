@@ -83,9 +83,9 @@ NocServerTeil nocPve(Map<String, dynamic> p) {
     k.add(NocKachelDaten(
       titel: _t(n['name']),
       lampe: nocAmpel(n['ampel']),
-      rechts: online ? (gruende.isEmpty ? 'online' : gruende.first) : 'OFFLINE',
+      rechts: online ? (gruende.isEmpty ? 'in Betrieb' : gruende.first) : 'NICHT ERREICHBAR',
       hinweis: gruende.join(' · '),
-      gross: online ? '' : 'DOWN',
+      gross: online ? '' : 'AUSFALL',
       grossLampe: online ? null : NocLampe.rot,
       balken: online
           ? [
@@ -95,7 +95,7 @@ NocServerTeil nocPve(Map<String, dynamic> p) {
           : const [],
       leise: online
           ? [
-              'Last ${_oder(n['last'], '—')} / ${_oder(n['kerne'], '?')} · up ${nocLaufzeit(_n(n['uptime_s']))}',
+              'Last ${_oder(n['last'], '—')} / ${_oder(n['kerne'], '?')} · läuft seit ${nocLaufzeit(_n(n['uptime_s']))}',
               'HA ${_oder(n['ha_lrm'], '—')} · ${_z(n['gaeste_laufend'])}/${_z(n['gaeste_gesamt'])} Gäste',
             ]
           : const [],
@@ -109,7 +109,7 @@ NocServerTeil nocPve(Map<String, dynamic> p) {
     grossLampe: nocAmpel(c['ampel']),
     leise: [
       if (c['osd'] is Map)
-        'OSD ${_oder(osd['up'], '?')}/${_oder(osd['gesamt'], '?')} up · ${_oder(c['belegt_prozent'], '—')} % belegt (${nocBytes(_n(c['belegt_bytes']))} / ${nocBytes(_n(c['gesamt_bytes']))})',
+        'OSD ${_oder(osd['up'], '?')}/${_oder(osd['gesamt'], '?')} in Betrieb · ${_oder(c['belegt_prozent'], '—')} % belegt (${nocBytes(_n(c['belegt_bytes']))} / ${nocBytes(_n(c['gesamt_bytes']))})',
     ],
     etiketten: [
       for (final x in _liste(c['pruefungen']))
@@ -174,7 +174,7 @@ NocServerTeil nocPbs(Map<String, dynamic> b, {Object? sicherungStunden}) {
   for (final d in _liste(b['datastores'])) {
     final tage = _n(d['tage_bis_voll']);
     k.add(NocKachelDaten(
-      titel: 'Datastore ${_t(d['name'])}',
+      titel: 'Datenspeicher ${_t(d['name'])}',
       lampe: nocAmpel(d['ampel']),
       hinweis: _texte(d['gruende']).join(' · '),
       gross: '${_oder(d['belegt_prozent'], '—')}%',

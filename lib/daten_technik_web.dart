@@ -18,8 +18,8 @@ List<Map<String, dynamic>> _liste(Object? w) => [for (final x in (w as List? ?? 
 /// Stand der Freigabe, wie ihn das Web nennt; null = freigegeben (kein Schild).
 String? tkFreigabeText(String? status) => switch (status) {
       null || '' || 'approved' => null,
-      'pending_admin' => 'Admin-Prüfung',
-      'pending_dns' => 'DNS prüft',
+      'pending_admin' => 'wartet auf die Technik',
+      'pending_dns' => 'DNS wird geprüft',
       final s => s,
     };
 
@@ -37,8 +37,8 @@ const tkRouteEntryPoints = <String, String>{
   'submission': 'submission :587',
   'smtp': 'smtp :25',
 };
-const tkRouteResolver = <String, String>{'cf': 'cf (Cloudflare DNS-01)', '': '(kein, manual cert)'};
-const tkUmleitungCodes = <int, String>{301: '301 (permanent)', 302: '302 (temporär)', 307: '307', 308: '308'};
+const tkRouteResolver = <String, String>{'cf': 'cf (Cloudflare DNS-01)', '': '(keiner, Zertifikat von Hand)'};
+const tkUmleitungCodes = <int, String>{301: 'dauerhaft (301)', 302: 'vorübergehend (302)', 307: 'vorübergehend (307)', 308: 'dauerhaft (308)'};
 
 /// Reverse-Proxy-Route, wie sie die Technik sieht (GET /api/isp/reverse-proxy, Feld `routes`).
 class TkRoute {

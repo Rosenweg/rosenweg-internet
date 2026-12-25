@@ -289,9 +289,9 @@ class _TkNocActionsAnsichtState extends State<TkNocActionsAnsicht> {
     return ListView(key: const ValueKey('noc-actions'), padding: const EdgeInsets.all(16), children: [
       Wrap(spacing: 10, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, alignment: WrapAlignment.spaceBetween, children: [
         Wrap(spacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          TextButton(onPressed: widget.zurueck, style: TextButton.styleFrom(foregroundColor: _cyan), child: const Text('← NOC')),
+          TextButton(onPressed: widget.zurueck, style: TextButton.styleFrom(foregroundColor: _cyan), child: const Text('← Lagebild')),
           const Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text('ROSENWEG NOC — GITHUB ACTIONS', style: TextStyle(fontSize: 11, letterSpacing: 1.2, color: _cyan)),
+            Text('ROSENWEG LAGEBILD — GITHUB ACTIONS', style: TextStyle(fontSize: 11, letterSpacing: 1.2, color: _cyan)),
             Text('Laufende und wartende Läufe', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: _hell)),
           ]),
         ]),
@@ -311,7 +311,7 @@ class _TkNocActionsAnsichtState extends State<TkNocActionsAnsicht> {
           margin: const EdgeInsets.only(top: 12),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(color: const Color(0x66881337), border: Border.all(color: const Color(0xFF9F1239)), borderRadius: BorderRadius.circular(8)),
-          child: Text(fehler is KeineBerechtigung ? 'Kein Zugang: nur für Technik und Präsident.' : 'Actions-Läufe nicht lesbar: ${tkFehlerText(fehler)}', style: const TextStyle(color: Color(0xFFFECDD3), fontSize: 13)),
+          child: Text(fehler is KeineBerechtigung ? 'Kein Zugang: nur für Technik und Präsident.' : 'Die Actions-Läufe liessen sich nicht lesen (${tkFehlerText(fehler)}).', style: const TextStyle(color: Color(0xFFFECDD3), fontSize: 13)),
         ),
       const SizedBox(height: 14),
       NocGitter(zellen: [

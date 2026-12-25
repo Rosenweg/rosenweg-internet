@@ -80,7 +80,7 @@ void main() {
     expect(inApp('ch.rosenweg4303.notes', 'android', '(20)'), findsOneWidget);
     expect(inApp('ch.rosenweg4303.notes', 'android', '1.2.0 (20)'), findsOneWidget);
     expect(find.text('cccccccccccc'), findsNothing);
-    await tippen(t, inApp('ch.rosenweg4303.notes', 'android', 'Geräte zu'));
+    await tippen(t, inApp('ch.rosenweg4303.notes', 'android', 'Geräte schliessen'));
     expect(find.text('aaaaaaaaaaaa'), findsNothing);
 
     await tippen(t, inApp('ch.rosenweg4303.salz', 'linux-deb', 'Geräte zeigen (1)'));

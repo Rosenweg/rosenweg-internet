@@ -36,7 +36,7 @@ class ErschlObjekt {
 
   static ErschlObjekt? aus(Map<String, dynamic> j) {
     final id = _zahl(j['wohnung_id']);
-    return id == null ? null : ErschlObjekt(id: id, bezeichnung: _text(j['bezeichnung']) ?? 'Objekt $id');
+    return id == null ? null : ErschlObjekt(id: id, bezeichnung: _text(j['bezeichnung']) ?? 'Wohnung $id');
   }
 }
 
@@ -78,7 +78,7 @@ class ErschlAntrag {
     if (id == null) return null;
     return ErschlAntrag(
       id: id,
-      objekt: _text(j['objekt']) ?? 'Objekt ${j['wohnung_id'] ?? ''}'.trim(),
+      objekt: _text(j['objekt']) ?? 'Wohnung ${j['wohnung_id'] ?? ''}'.trim(),
       artText: _text(j['art_text']) ?? _text(j['art']) ?? '—',
       status: _text(j['status']) ?? '',
       bemerkung: _text(j['bemerkung']),

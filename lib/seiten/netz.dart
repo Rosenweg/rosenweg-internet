@@ -9,6 +9,7 @@ import 'eigenes_netz.dart';
 import 'ipv6.dart';
 import 'vxlan.dart';
 import 'web_routing.dart';
+import '../texte.dart';
 
 /// Netz: was ueber den Anschluss hinausgeht. Eigene Netze (Netzwerk-Antraege),
 /// Portweiterleitungen (Geraet von aussen erreichbar machen) und IPv6 fuer den eigenen Router. Die Regeln prueft der Server; jede
@@ -54,18 +55,18 @@ class _NetzSeiteState extends State<NetzSeite> {
     final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => PortNeuSeite(api: widget.api, daten: _daten!)));
     if (ok != true) return;
     await _laden();
-    if (mounted) zeigeMeldung(context, 'Dein Antrag ist bei der Technik. Eingerichtet wird die Portweiterleitung erst nach der Bewilligung.');
+    if (mounted) zeigeMeldung(context, 'Dein Antrag ist bei der Technik. Erreichbar wird das Gerät erst, wenn sie ihn bewilligt.');
   }
 
   Future<void> _loeschen(Portfreigabe f) async {
-    final ja = await frage(context, 'Portweiterleitung löschen?',
+    final ja = await frage(context, 'Weiterleitung löschen?',
         '„${f.bezeichnung}“${f.status == 'aktiv' ? ' wird sofort geschlossen. Das Gerät ist danach von aussen nicht mehr erreichbar.' : ' wird gelöscht.'}',
-        ja: 'Löschen', gefaehrlich: true);
+        ja: Tun.loeschen, gefaehrlich: true);
     if (!ja || !mounted) return;
     try {
       await widget.api.portfreigabeLoeschen(f.id);
     } catch (e) {
-      if (mounted) zeigeMeldung(context, fehlerText(e), fehler: true);
+      if (mounted) zeigeFehler(context, e);
     }
     await _laden();
   }
@@ -85,32 +86,32 @@ class _NetzSeiteState extends State<NetzSeite> {
           EigeneNetzeTeil(api: widget.api, dienste: widget.dienste, antraege: _netze, geaendert: _laden),
           const SizedBox(height: 16),
           Abschnitt(
-            titel: 'Portweiterleitungen',
+            titel: mitFach(Wort.vonAussenKurz, Wort.vonAussenFach),
             symbol: Icons.alt_route,
-            erklaerung: 'Damit ist ein Gerät von aussen erreichbar, z. B. dein Netzwerkspeicher: von den anderen Häusern im Rosenweg-Netz '
+            erklaerung: 'Damit ist ein Gerät von aussen erreichbar, z. B. dein Netzwerkspeicher: für Nachbarn im Rosenweg '
                 'oder, wenn du es ausdrücklich wählst, auch aus dem Internet. Die Technik bewilligt jeden Antrag, erst dann wird er eingerichtet. '
                 'Löschen wirkt sofort.',
             kind: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              if (d.freigaben.isEmpty) Text('Keine Portweiterleitungen.', style: TextStyle(color: f.onSurfaceVariant)),
+              if (d.freigaben.isEmpty) Text('Noch kein Gerät ist von aussen erreichbar.', style: TextStyle(color: f.onSurfaceVariant)),
               for (final x in d.freigaben) _PortKarte(freigabe: x, loeschen: () => _loeschen(x)),
               const SizedBox(height: 8),
               if (!d.hatZiele)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Text(
-                      'Zuerst in der Übersicht beim Anschluss deiner Wohnung eine Adresse für das Gerät reservieren. '
-                      'Ohne Wohnung im Rosenweg gibt es keine Portweiterleitungen.',
+                      'Zuerst in der Übersicht beim Anschluss das Gerät eintragen. '
+                      'Ohne Wohnung im Rosenweg geht das nicht.',
                       style: TextStyle(color: f.onSurfaceVariant)),
                 )
               else if (voll)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
-                  child: Text('Mehr als ${d.max} Portweiterleitungen je Anschluss gehen nicht.', style: TextStyle(color: f.onSurfaceVariant)),
+                  child: Text('Mehr als ${d.max} Weiterleitungen je Anschluss gehen nicht.', style: TextStyle(color: f.onSurfaceVariant)),
                 ),
               FilledButton.icon(
                 onPressed: d.hatZiele && !voll ? _neu : null,
                 icon: const Icon(Icons.add),
-                label: const Text('Portweiterleitung beantragen'),
+                label: const Text(Wort.vonAussen),
               ),
             ]),
           ),
@@ -127,16 +128,16 @@ class _NetzSeiteState extends State<NetzSeite> {
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.public),
-                title: const Text('Web-Routing'),
-                subtitle: const Text('Einen Namen im Internet auf ein Gerät in deinem Netz führen (Reverse-Proxy) oder weiterleiten.'),
+                title: const Text(Wort.webadresse),
+                subtitle: const Text('Einen Namen im Internet auf ein Gerät in deinem Netz zeigen lassen (Reverse-Proxy) oder weiterleiten.'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => WebRoutingSeite(api: widget.api))),
               ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.cable),
-                title: const Text('VXLAN'),
-                subtitle: const Text('Eigene Netze mit anderen Routern im Rosenweg-Netz verbinden.'),
+                title: const Text('${Wort.netzeVerbindenKurz} (${Wort.netzeVerbindenFach})'),
+                subtitle: const Text('Eigene Netze in verschiedenen Wohnungen miteinander verbinden.'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () async {
                   await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => VxlanSeite(api: widget.api)));
@@ -286,7 +287,7 @@ class _PortNeuSeiteState extends State<PortNeuSeite> {
       if (mounted) {
         setState(() {
           _arbeitet = false;
-          _fehler = fehlerText(e);
+          _fehler = fehlerSatz(e).satz;
         });
       }
     }
@@ -301,10 +302,10 @@ class _PortNeuSeiteState extends State<PortNeuSeite> {
     final klein = t.bodySmall?.copyWith(color: f.onSurfaceVariant);
     const rahmen = OutlineInputBorder();
     return Scaffold(
-      appBar: AppBar(title: const Text('Portweiterleitung beantragen')),
+      appBar: AppBar(title: const Text(Wort.vonAussen)),
       body: RosenwegInhalt(
         child: ListView(padding: const EdgeInsets.all(16), children: [
-          const Hinweis('Eingerichtet wird erst nach der Bewilligung durch die Technik. Die Portnummer nach aussen vergibt das System '
+          const Erklaerung('Erreichbar wird das Gerät erst, wenn die Technik den Antrag bewilligt. Die Portnummer nach aussen vergibt das System '
               '(Hausnummer und laufende Nummer, z. B. 9001).'),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
@@ -377,11 +378,11 @@ class _PortNeuSeiteState extends State<PortNeuSeite> {
           ),
           Text('Erreichbar', style: t.titleSmall),
           const SizedBox(height: 4),
-          Text(_internet ? 'Aus dem Internet und aus den gewählten Häusern im Rosenweg-Netz.' : 'Nur im Rosenweg-Netz, aus den gewählten Häusern. Das ist die Vorgabe.', style: klein),
+          Text(_internet ? 'Aus dem Internet und aus den gewählten Häusern im Rosenweg-Netz.' : 'Nur für Nachbarn im Rosenweg, aus den gewählten Häusern. Das ist die Vorgabe.', style: klein),
           if (geraet?.allgemein ?? false)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 8),
-              child: Hinweis('Dieses Gerät hängt an einem allgemeinen Anschluss. Weiterleitungen dorthin gibt es nur im Rosenweg-Netz, nicht aus dem Internet.'),
+              child: Erklaerung('Dieses Gerät hängt an einem allgemeinen Anschluss. Solche Geräte sind nur für Nachbarn im Rosenweg erreichbar, nicht aus dem Internet.'),
             )
           else
             SwitchListTile(
@@ -428,7 +429,7 @@ class _PortNeuSeiteState extends State<PortNeuSeite> {
               helperMaxLines: 3,
               helperText: netz != null
                   ? (netz.subnetV6 != null ? 'Aus deinem eigenen Netz ${netz.subnetV6} (am Gerät nachsehen).' : 'Dein eigenes Netz hat noch kein IPv6.')
-                  : 'Dieselbe Freigabe für IPv6. Es geht nur die feste Adresse aus der MAC des Geräts (EUI-64), keine zufälligen Adressen.',
+                  : 'Dasselbe für IPv6. Es geht nur die feste Adresse aus der MAC des Geräts (EUI-64), keine zufälligen Adressen.',
               border: rahmen,
             ),
           ),

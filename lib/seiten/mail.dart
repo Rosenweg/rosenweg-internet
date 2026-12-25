@@ -7,6 +7,7 @@ import '../daten.dart';
 import '../dienste.dart';
 import 'anschluss.dart' show AngabeZeile;
 import 'mail_relay.dart';
+import '../texte.dart';
 
 const webmailAdresse = 'https://webmail.rosenweg9.ch';
 
@@ -98,13 +99,13 @@ class _MailSeiteState extends State<MailSeite> {
             Abschnitt(
               titel: 'Eigene Mail-Domain',
               symbol: Icons.dns_outlined,
-              erklaerung: 'Für Fortgeschrittene: Du betreibst einen eigenen Mailserver für deine Domain. Rosenweg filtert Spam und reicht die Mails an ihn weiter (Mail-Relay).',
+              erklaerung: 'Für Fortgeschrittene: Du betreibst einen eigenen Mailserver für deine Domain. Rosenweg filtert Spam und reicht die Mails an ihn weiter (Fachwort: Mail-Relay).',
               kind: Align(
                 alignment: Alignment.centerLeft,
                 child: OutlinedButton.icon(
                   onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MailRelaySeite(api: widget.api))),
                   icon: const Icon(Icons.chevron_right),
-                  label: const Text('Mail-Relays'),
+                  label: const Text('${Wort.mailDomain} (${Wort.mailDomainFach})'),
                 ),
               ),
             ),
@@ -140,7 +141,7 @@ class _MailKarteState extends State<_MailKarte> {
       if (pw != null) await _passwortAnzeigen(context, widget.dienste.schutz, widget.box.adresse, pw);
       await widget.geaendert();
     } catch (e) {
-      if (mounted) zeigeMeldung(context, fehlerText(e), fehler: true);
+      if (mounted) zeigeFehler(context, e);
     }
   }
 
@@ -150,16 +151,16 @@ class _MailKarteState extends State<_MailKarte> {
       if (mounted) zeigeMeldung(context, 'Das Anfangspasswort ist beim Server gelöscht.');
       await widget.geaendert();
     } catch (e) {
-      if (mounted) zeigeMeldung(context, fehlerText(e), fehler: true);
+      if (mounted) zeigeFehler(context, e);
     }
   }
 
   Future<void> _zurueck() async {
-    if (!await frage(context, 'Antrag zurücknehmen?', 'Der Antrag für ${widget.box.adresse} wird gelöscht. Die Adresse ist danach wieder frei.', ja: 'Zurücknehmen', gefaehrlich: true)) return;
+    if (!await frage(context, 'Antrag zurückziehen?', 'Der Antrag für ${widget.box.adresse} wird gelöscht. Die Adresse ist danach wieder frei.', ja: Tun.zurueckziehen, gefaehrlich: true)) return;
     try {
       await widget.api.mailboxAntragZurueck(widget.box.id);
     } catch (e) {
-      if (mounted) zeigeMeldung(context, fehlerText(e), fehler: true);
+      if (mounted) zeigeFehler(context, e);
     }
     await widget.geaendert();
   }
@@ -175,8 +176,8 @@ class _MailKarteState extends State<_MailKarte> {
       kind: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text([
           if (b.name != null) b.name!,
-          if (b.auto) 'sofort eingerichtet (auto)',
-          'Quota ${b.quotaMb ?? 1024} MB',
+          if (b.auto) 'sofort eingerichtet',
+          'Platz ${b.quotaMb ?? 1024} MB',
           if (b.grund != null) b.grund!,
         ].join(' · '), style: Theme.of(context).textTheme.bodySmall?.copyWith(color: f.onSurfaceVariant)),
         if (b.status == 'approved') ...[
@@ -226,7 +227,7 @@ class _MailKarteState extends State<_MailKarte> {
                   'Die unverschlüsselten Ports sind von aussen bewusst gesperrt.'),
             ],
           ),
-        if (b.status == 'pending') TextButton.icon(onPressed: _zurueck, icon: const Icon(Icons.delete_outline), label: const Text('Antrag zurücknehmen')),
+        if (b.status == 'pending') TextButton.icon(onPressed: _zurueck, icon: const Icon(Icons.delete_outline), label: const Text(Tun.antragZurueckziehen)),
       ]),
     );
   }
@@ -380,7 +381,7 @@ class _MailNeuSeiteState extends State<MailNeuSeite> {
     } catch (e) {
       if (mounted) {
         setState(() => _arbeitet = false);
-        zeigeMeldung(context, fehlerText(e), fehler: true);
+        zeigeFehler(context, e);
       }
     }
   }
@@ -397,7 +398,7 @@ class _MailNeuSeiteState extends State<MailNeuSeite> {
               : RosenwegInhalt(
                   child: ListView(padding: const EdgeInsets.all(16), children: [
                     if (d.isEmpty)
-                      const Hinweis('Für dich gibt es keine Domain, auf der du eine Mailbox beantragen kannst.')
+                      const Erklaerung('Für dich gibt es keine Mail-Adresse zum Beantragen. Das gibt es für Bewohner mit einer Wohnung im Rosenweg.')
                     else ...[
                       TextField(
                         controller: _lokal,
@@ -418,7 +419,7 @@ class _MailNeuSeiteState extends State<MailNeuSeite> {
                         controller: _quota,
                         keyboardType: TextInputType.number,
                         inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                        decoration: const InputDecoration(labelText: 'Quota MB', helperText: 'Vorgabe 1024. Mehr prüft zuerst die Technik.', border: OutlineInputBorder()),
+                        decoration: const InputDecoration(labelText: 'Platz in MB (Quota)', helperText: 'Vorgabe 1024. Mehr prüft zuerst die Technik.', border: OutlineInputBorder()),
                       ),
                       const SizedBox(height: 12),
                       TextField(
@@ -428,7 +429,7 @@ class _MailNeuSeiteState extends State<MailNeuSeite> {
                             labelText: 'Notizen (nur bei Sonderwunsch)', helperText: 'Leer lassen, dann wird sofort eingerichtet.', border: OutlineInputBorder()),
                       ),
                       const SizedBox(height: 8),
-                      const Hinweis('Eine gewöhnliche Adresse (1024 MB, ohne Notiz) wird sofort eingerichtet: du bekommst das Passwort einmal angezeigt. '
+                      const Erklaerung('Eine gewöhnliche Adresse (1024 MB, ohne Notiz) wird sofort eingerichtet: du bekommst das Passwort einmal angezeigt. '
                           'Zuerst von der Technik geprüft werden Funktionsadressen wie info@ oder technik@ '
                           'und jede weitere Mailbox, wenn du schon drei hast. Solche Anträge stehen in der Liste als „Wartet auf die Technik“.'),
                       const SizedBox(height: 16),

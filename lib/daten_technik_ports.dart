@@ -5,6 +5,7 @@
 import 'package:rosenweg_basis/rosenweg_basis.dart';
 
 import 'daten.dart';
+import 'texte.dart';
 
 String? _t(Object? v) {
   final s = v?.toString().trim() ?? '';
@@ -98,7 +99,7 @@ class TkPortfreigabe {
 
   /// «Usernetz büro (Antrag #12) · RW9-3.OG · Haus 9» bzw. «Anschluss #1 · …»
   String get zielText => [
-        basis.usernetz ? 'Usernetz ${usernetzName ?? ''} (Antrag #${antrag ?? '?'})' : 'Anschluss #${anschluss ?? '?'}',
+        basis.usernetz ? '${Wort.eigenesNetz} ${usernetzName ?? ''} (Antrag #${antrag ?? '?'})' : 'Anschluss #${anschluss ?? '?'}',
         ?wohnung,
         'Haus ${haus ?? '?'}',
       ].join(' · ');
@@ -164,7 +165,7 @@ extension TechnikPortApi on IspApi {
       for (final x in s) TkPortZiel(wert: 's:${x['id']}', titel: 'Anschluss #${x['id']} ${_t(x['wohnung_bezeichnung']) ?? ''}'.trim()),
       for (final x in v)
         if (x['kind'] == 'subnet' && x['status'] == 'deployed')
-          TkPortZiel(wert: 'v:${x['id']}', titel: 'Usernetz #${x['id']} ${_t(x['gewuenschter_name']) ?? ''} ${_t(x['subnet_v4']) ?? ''}'.trim()),
+          TkPortZiel(wert: 'v:${x['id']}', titel: '${Wort.eigenesNetz} #${x['id']} ${_t(x['gewuenschter_name']) ?? ''} ${_t(x['subnet_v4']) ?? ''}'.trim()),
     ];
   }
 }

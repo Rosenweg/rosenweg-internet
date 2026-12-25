@@ -4,6 +4,7 @@ import 'package:rosenweg_basis/rosenweg_basis.dart';
 
 import '../daten.dart';
 import '../daten_technik_ports.dart';
+import '../texte.dart';
 import 'technik_senden.dart';
 
 const _rahmen = OutlineInputBorder();
@@ -73,7 +74,7 @@ class _TkPortSeiteState extends State<TkPortSeite> {
       if (r.abgebrochen) return false;
       erledigt = r.erledigt;
     } catch (e) {
-      if (mounted) zeigeMeldung(context, tkFehlerText(e), fehler: true);
+      if (mounted) tkZeigeFehler(context, e);
     }
     if (mounted) await _laden();
     return erledigt;
@@ -92,8 +93,8 @@ class _TkPortSeiteState extends State<TkPortSeite> {
       titel: 'Portweiterleitung ablehnen?',
       zusammenfassung: '#${f.id} ${f.basis.bezeichnung} · ${f.zielText}',
       folgen: const ['Der Bewohner sieht die Ablehnung und den Grund.', 'War sie nach einem Fehler halb eingerichtet, wird sie zuerst abgebaut.'],
-      grundLabel: 'Ablehnungsgrund (sieht der Bewohner)',
-      ja: 'Ablehnen',
+      grundLabel: 'Grund der Ablehnung (sieht der Bewohner)',
+      ja: Tun.ablehnen,
       aktion: (grund) => widget.api.tkPfAblehnen(f.id, grund ?? ''));
 
   Future<void> _loeschen(TkPortfreigabe f) => _aktion(
@@ -102,7 +103,7 @@ class _TkPortSeiteState extends State<TkPortSeite> {
       folgen: [
         if (f.status == 'aktiv') 'Sie ist aktiv und wird sofort geschlossen: das Gerät ist über diesen Weg nicht mehr erreichbar.' else 'Der Eintrag verschwindet auch beim Bewohner.',
       ],
-      ja: 'Löschen',
+      ja: Tun.loeschen,
       aktion: (_) => widget.api.tkPfLoeschen(f.id));
 
   Future<void> _abgleich() async {
@@ -111,8 +112,8 @@ class _TkPortSeiteState extends State<TkPortSeite> {
         titel: 'Portweiterleitungen abgleichen?',
         zusammenfassung: 'Firewall (UDM) und Router der eigenen Netze auf den Stand dieser Liste bringen.',
         folgen: const [
-          'Die Regeln werden aus der Liste neu gesetzt; was dort nicht steht, wird entfernt.',
-          'Weiterleitungen, die die Prüfung nicht bestehen, werden deaktiviert und als Fehler gezeigt.',
+          'Die Regeln werden aus der Liste neu gesetzt; was dort nicht steht, wird gelöscht.',
+          'Weiterleitungen, die die Prüfung nicht bestehen, werden ausgeschaltet und als Fehler gezeigt.',
         ],
         ja: 'Abgleichen',
         gefaehrlich: false,
@@ -161,7 +162,7 @@ class _TkPortSeiteState extends State<TkPortSeite> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Expanded(child: Text('#${p.id} ${p.basis.bezeichnung}', style: t.titleSmall)),
-                  StatusSchild(p.status, art: p.statusArt),
+                  StatusSchild(Stand.von(p.status, kurz: true), art: p.statusArt),
                 ]),
                 Text('von ${p.erstelltVon ?? '?'}', style: t.bodySmall?.copyWith(color: f.onSurfaceVariant)),
                 const SizedBox(height: 4),
@@ -178,10 +179,10 @@ class _TkPortSeiteState extends State<TkPortSeite> {
                   alignment: Alignment.centerRight,
                   child: Wrap(spacing: 4, alignment: WrapAlignment.end, children: [
                     if (p.offen) ...[
-                      TextButton(onPressed: () => _bewilligen(p), child: Text(p.status == 'fehler' ? 'Erneut einrichten' : 'Bewilligen')),
-                      TextButton(onPressed: () => _ablehnen(p), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text('Ablehnen')),
+                      TextButton(onPressed: () => _bewilligen(p), child: Text(p.status == 'fehler' ? 'Erneut einrichten' : Tun.bewilligen)),
+                      TextButton(onPressed: () => _ablehnen(p), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text(Tun.ablehnen)),
                     ],
-                    TextButton(onPressed: () => _loeschen(p), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text('Löschen')),
+                    TextButton(onPressed: () => _loeschen(p), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text(Tun.loeschen)),
                   ]),
                 ),
               ]),
@@ -290,7 +291,7 @@ class _BewilligenDialogState extends State<_BewilligenDialog> {
       ),
       actions: [
         // Nach einer Antwort des Servers (auch einer ablehnenden) laedt die Liste neu.
-        TextButton(onPressed: _arbeitet ? null : () => Navigator.of(context).pop(_fehler == null ? null : false), child: const Text('Abbrechen')),
+        TextButton(onPressed: _arbeitet ? null : () => Navigator.of(context).pop(_fehler == null ? null : false), child: const Text(Tun.abbrechen)),
         FilledButton(onPressed: _arbeitet ? null : _senden, child: Text(_arbeitet ? 'Richte ein …' : 'Bewilligen und einrichten')),
       ],
     );
@@ -363,7 +364,7 @@ class _DirektDialogState extends State<_DirektDialog> {
           'Sie gilt sofort als bewilligt und wird gleich eingerichtet (Firewall, bei eigenen Netzen der Router).',
           if (internet) 'Das Gerät ist danach aus dem Internet erreichbar.' else 'Das Gerät ist danach aus den gewählten Häusern erreichbar.',
         ],
-        ja: 'Anlegen',
+        ja: Tun.anlegen,
         gefaehrlich: internet);
     if (ja == null || !mounted) return;
     setState(() {
@@ -381,7 +382,7 @@ class _DirektDialogState extends State<_DirektDialog> {
       if (!mounted) return;
       // 502: angelegt, aber das Einrichten ging nicht – der Eintrag steht mit dem Fehler in der Liste (wie im Web).
       if (e is ApiFehler && e.status == 502) {
-        zeigeMeldung(context, tkFehlerText(e), fehler: true);
+        tkZeigeFehler(context, e);
         return Navigator.of(context).pop(false);
       }
       setState(() {
@@ -411,7 +412,7 @@ class _DirektDialogState extends State<_DirektDialog> {
                     key: const ValueKey('pfa-ziel'),
                     initialValue: _ziel,
                     isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Ziel', helperText: 'Anschluss (Gerät mit Reservierung) oder Usernetz', border: _rahmen),
+                    decoration: const InputDecoration(labelText: 'Ziel', helperText: 'Anschluss (eingetragenes Gerät) oder eigenes Netz', border: _rahmen),
                     items: [for (final z in ziele) DropdownMenuItem(value: z.wert, child: Text(z.titel, overflow: TextOverflow.ellipsis))],
                     onChanged: _arbeitet ? null : (v) => setState(() => _ziel = v),
                   ),
@@ -420,7 +421,7 @@ class _DirektDialogState extends State<_DirektDialog> {
                     controller: _ip,
                     autocorrect: false,
                     style: _fest,
-                    decoration: const InputDecoration(labelText: 'IPv4 des Geräts (Reservierung bzw. im Usernetz)', border: _rahmen),
+                    decoration: const InputDecoration(labelText: 'IPv4 des Geräts (am Anschluss eingetragen oder im eigenen Netz)', border: _rahmen),
                   ),
                   const SizedBox(height: 12),
                   FormularRaster(spalten: 2, children: [
@@ -466,7 +467,7 @@ class _DirektDialogState extends State<_DirektDialog> {
               ),
       ),
       actions: [
-        TextButton(onPressed: _arbeitet ? null : () => Navigator.of(context).pop(_gesendet ? false : null), child: const Text('Abbrechen')),
+        TextButton(onPressed: _arbeitet ? null : () => Navigator.of(context).pop(_gesendet ? false : null), child: const Text(Tun.abbrechen)),
         FilledButton(onPressed: _arbeitet || ziele == null ? null : _senden, child: Text(_arbeitet ? 'Richte ein …' : 'Anlegen und einrichten')),
       ],
     );

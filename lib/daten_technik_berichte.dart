@@ -94,7 +94,7 @@ const tkZugriffAktionenWahl = {
   'anmeldung_fehlgeschlagen': 'Anmeldung fehlgeschlagen',
   'freigabe_angelegt': 'Freigabe angelegt',
   'freigabe_geaendert': 'Freigabe geändert',
-  'freigabe_entfernt': 'Freigabe entfernt',
+  'freigabe_entfernt': 'Freigabe gelöscht',
   'konto_geaendert': 'Konto geändert',
   'app_geaendert': 'App geändert',
 };

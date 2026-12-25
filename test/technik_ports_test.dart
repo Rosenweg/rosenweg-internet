@@ -27,9 +27,9 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Technik')));
     await t.pumpAndSettle();
-    await t.ensureVisible(find.text('Portweiterleitungen'));
+    await t.ensureVisible(find.text('Von aussen erreichbar (Portweiterleitung)'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Portweiterleitungen'));
+    await t.tap(find.text('Von aussen erreichbar (Portweiterleitung)'));
     await t.pumpAndSettle();
     return a;
   }
@@ -90,9 +90,9 @@ void main() {
     expect(d.liste.map((x) => x.offen), [true, true, false]);
     expect(d.liste[0].zielText, 'Anschluss #5 · 13.EG.2 · Haus 13');
     expect(d.liste[0].wegText, '→ 100.64.139.21:8080 TCP');
-    expect(d.liste[0].umfangText, 'nur im Rosenweg-Netz · aus Haus 13');
+    expect(d.liste[0].umfangText, 'nur für Nachbarn im Rosenweg · aus Haus 13');
     expect(d.liste[0].quellHaeuser, [13]);
-    expect(d.liste[1].zielText, 'Usernetz büro (Antrag #12) · RW9-3.OG · Haus 9');
+    expect(d.liste[1].zielText, 'Eigenes Netz büro (Antrag #12) · RW9-3.OG · Haus 9');
     expect(d.liste[1].wegText, '→ 10.99.12.5:443 TCP+UDP');
     expect(d.liste[1].umfangText, 'aus dem Internet · aus keine Häuser · öffentlicher Port 40001 · über 203.0.113.7');
     expect(d.liste[2].bewilligtVon, 'technik@example.org');
@@ -103,7 +103,7 @@ void main() {
 
     final z = await api.tkPortZiele();
     expect(z.map((x) => x.wert), ['s:6', 's:9', 's:1', 'v:12']); // das noch nicht eingerichtete Netz 13 fehlt
-    expect(z.last.titel, 'Usernetz #12 büro 10.99.12.0/24');
+    expect(z.last.titel, 'Eigenes Netz #12 büro 10.99.12.0/24');
 
     expect(tkFehlerText(ApiFehler(502, 'Fehler 502', {'ok': false, 'fehler': ['UDM: nicht erreichbar', 'Router 12: Zeit abgelaufen']})), 'UDM: nicht erreichbar\nRouter 12: Zeit abgelaufen');
     expect(tkFehlerText(ApiFehler(400, 'Bezeichnung fehlt', {'error': 'Bezeichnung fehlt'})), 'Bezeichnung fehlt');
@@ -112,18 +112,18 @@ void main() {
   testWidgets('Liste: Antraege, Fehler und aktive mit den passenden Knoepfen', (t) async {
     await zeigen(t);
     expect(inKarte(91, '#91 Kamera Keller'), findsOneWidget);
-    expect(inKarte(91, 'beantragt'), findsOneWidget);
+    expect(inKarte(91, 'wartet'), findsOneWidget);
     expect(inKarte(91, 'von nora.neu@example.org'), findsOneWidget);
     expect(inKarte(91, 'Anschluss #5 · 13.EG.2 · Haus 13'), findsOneWidget);
-    expect(inKarte(91, 'nur im Rosenweg-Netz · aus Haus 13'), findsOneWidget);
+    expect(inKarte(91, 'nur für Nachbarn im Rosenweg · aus Haus 13'), findsOneWidget);
     expect(inKarte(91, 'Bewilligen'), findsOneWidget);
     expect(inKarte(91, 'Ablehnen'), findsOneWidget);
     expect(inKarte(91, 'Löschen'), findsOneWidget);
     expect(inKarte(92, 'fehler'), findsOneWidget);
     expect(inKarte(92, 'Router nicht erreichbar'), findsOneWidget);
     expect(inKarte(92, 'Erneut einrichten'), findsOneWidget);
-    expect(inKarte(92, 'Usernetz büro (Antrag #12) · RW9-3.OG · Haus 9'), findsOneWidget);
-    expect(inKarte(90, 'aktiv'), findsOneWidget);
+    expect(inKarte(92, 'Eigenes Netz büro (Antrag #12) · RW9-3.OG · Haus 9'), findsOneWidget);
+    expect(inKarte(90, 'läuft'), findsOneWidget);
     expect(inKarte(90, 'Bewilligen'), findsNothing);
     expect(inKarte(90, 'Ablehnen'), findsNothing);
     expect(inKarte(90, 'Löschen'), findsOneWidget);
@@ -134,7 +134,7 @@ void main() {
     // Die Rolle wurde eben entzogen: /auth/me nennt die Gruppe noch, der Endpunkt antwortet schon 403.
     final a = await zeigen(t);
     a.erzwungen['GET /api/isp/portfreigaben'] = (status: 403, json: {'error': 'Nur Technik/Präsident'});
-    for (final reiter in ['Erschliessung', 'Portweiterleitungen']) {
+    for (final reiter in ['Erschliessung', 'Von aussen erreichbar (Portweiterleitung)']) {
       await t.ensureVisible(find.text(reiter));
       await t.pumpAndSettle();
       await t.tap(find.text(reiter));
@@ -176,8 +176,8 @@ void main() {
       'quell_haeuser': [13, 0],
     });
     expect(find.text('Portweiterleitung #91 bewilligen'), findsNothing);
-    expect(inKarte(91, 'aktiv'), findsOneWidget);
-    expect(inKarte(91, 'nur im Rosenweg-Netz · aus Häuser 13, RK'), findsOneWidget);
+    expect(inKarte(91, 'läuft'), findsOneWidget);
+    expect(inKarte(91, 'nur für Nachbarn im Rosenweg · aus Häuser 13, RK'), findsOneWidget);
     expect(inKarte(91, 'Bewilligen'), findsNothing);
   });
 
@@ -207,7 +207,7 @@ void main() {
     expect(find.text('Portweiterleitung #91 erneut einrichten'), findsOneWidget);
     await t.tap(find.text('Bewilligen und einrichten'));
     await t.pumpAndSettle();
-    expect(inKarte(91, 'aktiv'), findsOneWidget);
+    expect(inKarte(91, 'läuft'), findsOneWidget);
   });
 
   testWidgets('Ablehnen verlangt den Grund; Loeschen sagt, was passiert', (t) async {
@@ -252,7 +252,7 @@ void main() {
     await t.tap(find.text('Abgleich'));
     await t.pumpAndSettle();
     expect(find.text('Portweiterleitungen abgleichen?'), findsOneWidget);
-    expect(find.textContaining('was dort nicht steht, wird entfernt'), findsOneWidget);
+    expect(find.textContaining('was dort nicht steht, wird gelöscht'), findsOneWidget);
     await t.tap(find.text('Abbrechen'));
     await t.pumpAndSettle();
     expect(schreibend(a), isEmpty);
@@ -282,9 +282,9 @@ void main() {
     expect(find.text('Portweiterleitung direkt anlegen'), findsOneWidget);
     await t.tap(find.byKey(const ValueKey('pfa-ziel')));
     await t.pumpAndSettle();
-    await t.tap(find.text('Usernetz #12 büro 10.99.12.0/24').last);
+    await t.tap(find.text('Eigenes Netz #12 büro 10.99.12.0/24').last);
     await t.pumpAndSettle();
-    await t.enterText(find.widgetWithText(TextField, 'IPv4 des Geräts (Reservierung bzw. im Usernetz)'), '10.99.12.9');
+    await t.enterText(find.widgetWithText(TextField, 'IPv4 des Geräts (am Anschluss eingetragen oder im eigenen Netz)'), '10.99.12.9');
     await t.enterText(find.widgetWithText(TextField, 'Port am Gerät'), '8443');
     await t.pump();
 
@@ -317,8 +317,8 @@ void main() {
     });
     expect(find.text('Portweiterleitung direkt anlegen'), findsNothing);
     expect(inKarte(93, '#93 NAS'), findsOneWidget);
-    expect(inKarte(93, 'aktiv'), findsOneWidget);
-    expect(inKarte(93, 'nur im Rosenweg-Netz · aus alle Häuser'), findsOneWidget);
+    expect(inKarte(93, 'läuft'), findsOneWidget);
+    expect(inKarte(93, 'nur für Nachbarn im Rosenweg · aus alle Häuser'), findsOneWidget);
   });
 
   testWidgets('Direkt anlegen: Abbrechen schickt nichts; 502 = angelegt, aber nicht eingerichtet', (t) async {
@@ -332,7 +332,7 @@ void main() {
     a.tk.einrichtenFehler = true;
     await t.tap(find.text('Direkt anlegen'));
     await t.pumpAndSettle();
-    await t.enterText(find.widgetWithText(TextField, 'IPv4 des Geräts (Reservierung bzw. im Usernetz)'), '100.64.99.40');
+    await t.enterText(find.widgetWithText(TextField, 'IPv4 des Geräts (am Anschluss eingetragen oder im eigenen Netz)'), '100.64.99.40');
     await t.enterText(find.widgetWithText(TextField, 'Port am Gerät'), '22');
     await t.enterText(find.widgetWithText(TextField, 'Bezeichnung'), 'Wartung');
     await t.pump();

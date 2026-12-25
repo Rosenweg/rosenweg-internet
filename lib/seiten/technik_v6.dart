@@ -6,6 +6,7 @@ import '../daten.dart';
 import '../daten_technik_anschluss.dart';
 import '../daten_technik_ports.dart' show tkFehlerText, tkZeit;
 import '../daten_technik_v6.dart';
+import '../texte.dart';
 import 'technik_senden.dart';
 
 const _rahmen = OutlineInputBorder();
@@ -81,7 +82,7 @@ class _TkV6SeiteState extends State<TkV6Seite> {
       if (r.abgebrochen) return null;
       wert = r.wert;
     } catch (e) {
-      if (mounted) zeigeMeldung(context, tkFehlerText(e), fehler: true);
+      if (mounted) tkZeigeFehler(context, e);
     }
     if (mounted) await _laden();
     return wert;
@@ -94,13 +95,13 @@ class _TkV6SeiteState extends State<TkV6Seite> {
       return;
     }
     final v = await _aktion<TkV6Vergabe>(
-        titel: 'Antrag #${a.id} bestätigen?',
+        titel: 'Antrag #${a.id} bewilligen?',
         zusammenfassung: '${a.titel} · ${a.ortText}',
         folgen: [
           'Das nächste freie /60 im Block des Hauses wird vergeben${a.naechstesPraefix != null ? ' (voraussichtlich ${a.naechstesPraefix})' : ''}.',
           'Auf der UDM wird die Route dafür an $nh angelegt.',
         ],
-        ja: 'Bestätigen',
+        ja: Tun.bewilligen,
         gefaehrlich: false,
         aktion: (_) => widget.api.tkV6Bestaetigen(a.id, nh));
     if (v != null && mounted) zeigeMeldung(context, v.text);
@@ -110,8 +111,8 @@ class _TkV6SeiteState extends State<TkV6Seite> {
       titel: 'Antrag #${a.id} ablehnen?',
       zusammenfassung: '${a.titel} · ${a.ortText}',
       folgen: const ['Der Bewohner sieht die Ablehnung und den Grund.', 'Es wird kein Präfix vergeben.'],
-      grundLabel: 'Ablehnungsgrund (sieht der Bewohner)',
-      ja: 'Ablehnen',
+      grundLabel: 'Grund der Ablehnung (sieht der Bewohner)',
+      ja: Tun.ablehnen,
       aktion: (grund) async {
         await widget.api.tkV6Ablehnen(a.id, grund ?? '');
         return true;
@@ -121,7 +122,7 @@ class _TkV6SeiteState extends State<TkV6Seite> {
       titel: 'Präfix von Antrag #${a.id} entziehen?',
       zusammenfassung: '${a.titel} · ${a.praefix ?? '?'}',
       folgen: const ['Die Route auf der UDM wird gelöscht.', 'Das /60 ist danach frei; der Router des Bewohners verliert sein IPv6-Präfix.'],
-      ja: 'Entziehen',
+      ja: Tun.entziehen,
       aktion: (_) async {
         await widget.api.tkV6Entziehen(a.id);
         return true;
@@ -151,9 +152,11 @@ class _TkV6SeiteState extends State<TkV6Seite> {
       onRefresh: _laden,
       child: ListView(padding: const EdgeInsets.all(16), children: [
         Text(
-            'Bestätigen vergibt das nächste freie /60 im Block des Hauses und legt auf der UDM Rosenweg die statische Route /60 → Next Hop an. '
-            'Next Hop = globale WAN-Adresse des Routers; vor dem Bestätigen prüfen. Entziehen löscht die Route und gibt das /60 frei. '
-            '«Direkt anlegen» vergibt ohne Antrag (Gerät mit Reservierung oder Router am Anschluss).',
+            'Wenn du bewilligst, bekommt der Router das nächste freie /60 aus dem Bereich des Hauses. '
+            'Auf der UDM Rosenweg entsteht dazu die Route /60 → Next Hop. '
+            'Der Next Hop ist die globale WAN-Adresse des Routers. Prüfe sie vor dem Bewilligen. '
+            'Entziehen löscht die Route und gibt das /60 frei. '
+            '«Direkt anlegen» vergibt ohne Antrag (eingetragenes Gerät oder Router am Anschluss).',
             style: leise),
         const SizedBox(height: 8),
         Align(alignment: Alignment.centerRight, child: FilledButton.icon(onPressed: _direkt, icon: const Icon(Icons.add), label: const Text('Direkt anlegen'))),
@@ -167,7 +170,7 @@ class _TkV6SeiteState extends State<TkV6Seite> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Expanded(child: Text('#${a.id} ${a.titel}', style: t.titleSmall)),
-                  StatusSchild(a.status, art: a.statusArt),
+                  StatusSchild(Stand.von(a.status, kurz: true), art: a.statusArt),
                 ]),
                 Text('von ${a.erstelltVon ?? '?'} · ${tkZeit(a.erstellt)}', style: leise),
                 const SizedBox(height: 4),
@@ -175,19 +178,19 @@ class _TkV6SeiteState extends State<TkV6Seite> {
                 SelectableText(a.geraetText, style: _fest.merge(t.bodySmall).copyWith(color: a.ip == null ? f.error : null)),
                 if (a.praefix != null) SelectableText('Präfix ${a.praefix}${a.status == 'entzogen' ? ' (frei)' : ''}', style: _fest.merge(t.bodySmall)),
                 if (a.nextHop != null) SelectableText('Next Hop ${a.nextHop}', style: _fest.merge(t.bodySmall)),
-                if (a.bearbeitetVon != null) Text('${a.status} durch ${a.bearbeitetVon} · ${tkZeit(a.bearbeitetAm)}', style: leise),
+                if (a.bearbeitetVon != null) Text('${a.status == 'aktiv' ? Stand.bewilligtKurz : Stand.von(a.status, kurz: true)} durch ${a.bearbeitetVon} · ${tkZeit(a.bearbeitetAm)}', style: leise),
                 if (a.grund != null) Text('Ablehnung: ${a.grund}', style: t.bodySmall?.copyWith(color: f.error)),
                 if (a.offen) ..._vergabe(a, t, f),
                 Align(
                   alignment: Alignment.centerRight,
                   child: Wrap(spacing: 4, alignment: WrapAlignment.end, children: [
                     if (a.offen) ...[
-                      TextButton(onPressed: () => _bestaetigen(a), child: const Text('Bestätigen')),
-                      TextButton(onPressed: () => _ablehnen(a), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text('Ablehnen')),
+                      TextButton(onPressed: () => _bestaetigen(a), child: const Text(Tun.bewilligen)),
+                      TextButton(onPressed: () => _ablehnen(a), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text(Tun.ablehnen)),
                     ],
                     if (a.aktiv) ...[
                       TextButton(onPressed: () => _nextHopAendern(a), child: const Text('Next Hop ändern')),
-                      TextButton(onPressed: () => _entziehen(a), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text('Entziehen')),
+                      TextButton(onPressed: () => _entziehen(a), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text(Tun.entziehen)),
                     ],
                   ]),
                 ),
@@ -204,7 +207,7 @@ class _TkV6SeiteState extends State<TkV6Seite> {
     final feld = _nextHop[a.id];
     return [
       const Divider(height: 20),
-      Text('Vergabe: ${a.naechstesPraefix ?? '— kein freies /60 im Haus —'} (nächstes freies, wird beim Bestätigen festgelegt)', style: t.bodySmall),
+      Text('Vergabe: ${a.naechstesPraefix ?? '— kein freies /60 im Haus —'} (nächstes freies, wird beim Bewilligen festgelegt)', style: t.bodySmall),
       const SizedBox(height: 8),
       TextField(
         key: ValueKey('v6c-nh-${a.id}'),
@@ -305,7 +308,7 @@ class _NextHopDialogState extends State<_NextHopDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: _arbeitet ? null : () => Navigator.of(context).pop(_gesendet ? false : null), child: const Text('Abbrechen')),
+        TextButton(onPressed: _arbeitet ? null : () => Navigator.of(context).pop(_gesendet ? false : null), child: const Text(Tun.abbrechen)),
         FilledButton(onPressed: _arbeitet ? null : _senden, child: Text(_arbeitet ? 'Stelle um …' : 'Route umstellen')),
       ],
     );
@@ -454,9 +457,9 @@ class _DirektDialogState extends State<_DirektDialog> {
                   if (_laedtGeraete)
                     const SizedBox(height: 56, child: LadeAnzeige())
                   else if (geraete == null)
-                    Text(_anschluss == null ? 'Gerät: zuerst den Anschluss wählen.' : 'Geräte nicht ladbar.', style: t.bodySmall?.copyWith(color: f.onSurfaceVariant))
+                    Text(_anschluss == null ? 'Gerät: zuerst den Anschluss wählen.' : 'Die Geräte liessen sich nicht laden.', style: t.bodySmall?.copyWith(color: f.onSurfaceVariant))
                   else if (geraete.geraete.isEmpty)
-                    Text('Gerät: keine Reservierung, kein Router am Anschluss.', style: t.bodySmall?.copyWith(color: f.error))
+                    Text('Gerät: Am Anschluss ist kein Gerät eingetragen und kein Router.', style: t.bodySmall?.copyWith(color: f.error))
                   else
                     DropdownButtonFormField<String>(
                       key: ValueKey('v6cd-geraet-$_anschluss'),
@@ -491,7 +494,7 @@ class _DirektDialogState extends State<_DirektDialog> {
               ),
       ),
       actions: [
-        TextButton(onPressed: _arbeitet ? null : () => Navigator.of(context).pop<Object>(_gesendet ? false : null), child: const Text('Abbrechen')),
+        TextButton(onPressed: _arbeitet ? null : () => Navigator.of(context).pop<Object>(_gesendet ? false : null), child: const Text(Tun.abbrechen)),
         FilledButton(onPressed: _arbeitet || anschluesse == null ? null : _senden, child: Text(_arbeitet ? 'Vergebe …' : 'Vergeben und routen')),
       ],
     );

@@ -5,10 +5,11 @@ import 'package:rosenweg_basis/rosenweg_basis.dart';
 
 import '../daten.dart';
 import '../daten_technik_mail.dart';
-import '../daten_technik_ports.dart' show tkFehlerText, tkZeit;
+import '../daten_technik_ports.dart' show tkZeit;
 import '../daten_web.dart';
 import '../dienste.dart';
 import 'technik_senden.dart';
+import '../texte.dart';
 
 const _rahmen = OutlineInputBorder();
 const _fest = TextStyle(fontFamily: 'monospace');
@@ -80,7 +81,7 @@ class _TkMailSeiteState extends State<TkMailSeite> {
       if (r.abgebrochen) return null;
       wert = r.wert;
     } catch (e) {
-      if (mounted) zeigeMeldung(context, tkFehlerText(e), fehler: true);
+      if (mounted) tkZeigeFehler(context, e);
     }
     if (mounted) await _laden();
     return wert;
@@ -94,7 +95,7 @@ class _TkMailSeiteState extends State<TkMailSeite> {
     } on BestaetigungPerEmail catch (e) {
       if (mounted) await zeigeEmailBestaetigung(context, e);
     } catch (e) {
-      if (mounted) zeigeMeldung(context, tkFehlerText(e), fehler: true);
+      if (mounted) tkZeigeFehler(context, e);
     }
     if (mounted) await _laden();
   }
@@ -144,7 +145,7 @@ class _TkMailSeiteState extends State<TkMailSeite> {
     String? smarthostFehler;
     final ok = await zeigeFormularDialog(
       context,
-      titel: r == null ? 'Mail-Relay erfassen' : 'Mail-Relay bearbeiten',
+      titel: mitFach(r == null ? 'Eigene Mail-Domain erfassen' : 'Eigene Mail-Domain bearbeiten', Wort.mailDomainFach),
       onSpeichern: () async {
         final s = formular.currentState!;
         final f = s.pruefen();
@@ -160,15 +161,15 @@ class _TkMailSeiteState extends State<TkMailSeite> {
     );
     if (ok != true || !mounted) return;
     final sf = smarthostFehler;
-    if (sf != null) zeigeMeldung(context, 'Gespeichert. Der Smarthost liess sich aber nicht umschalten: $sf', fehler: true);
+    if (sf != null) zeigeMeldung(context, 'Gespeichert. Der Versand über den Rosenweg (Smarthost) liess sich aber nicht umschalten: $sf', fehler: true);
     await _laden();
   }
 
   Future<void> _relayGenehmigen(TkMailRelay r) => _aktion<bool>(
-      titel: 'Mail-Relay genehmigen?',
+      titel: 'Eigene Mail-Domain bewilligen?',
       zusammenfassung: '${r.domain} · Besitzer ${r.besitzer ?? '—'}',
-      folgen: ['Das Relay wird freigegeben und sofort eingeschaltet.', 'Mailfilter und TCP-Relay verbinden danach zu: ${r.ziele.join(', ')}'],
-      ja: 'Genehmigen',
+      folgen: ['Die Mail-Domain wird bewilligt und sofort eingeschaltet (Mail-Relay).', 'Mailfilter und TCP-Relay verbinden danach zu: ${r.ziele.join(', ')}'],
+      ja: Tun.bewilligen,
       gefaehrlich: false,
       aktion: (_) async {
         await widget.api.tkMailRelayGenehmigen(r.id);
@@ -176,10 +177,10 @@ class _TkMailSeiteState extends State<TkMailSeite> {
       });
 
   Future<void> _relayLoeschen(TkMailRelay r) => _aktion<bool>(
-      titel: 'Mail-Relay löschen?',
+      titel: 'Eigene Mail-Domain löschen?',
       zusammenfassung: '${r.domain} → ${r.zielHost}:${r.zielPort}',
       folgen: const ['Der Eintrag wird gelöscht – das Relay für diese Domain gibt es danach nicht mehr.', 'Rückgängig machen lässt sich das nicht; es müsste neu erfasst und geprüft werden.'],
-      ja: 'Löschen',
+      ja: Tun.loeschen,
       aktion: (_) async {
         await widget.api.mailRelayLoeschen(r.id);
         return true;
@@ -188,7 +189,7 @@ class _TkMailSeiteState extends State<TkMailSeite> {
   Future<void> _relayMx(TkMailRelay r) => _still(() async {
         final p = await widget.api.mailRelayMxPruefen(r.id);
         return p.trifft
-            ? (p.jetztAktiv ? 'MX stimmt – das Relay ist jetzt aktiv.' : 'MX stimmt – wartet auf die Freigabe.')
+            ? (p.jetztAktiv ? 'MX stimmt – die Mail-Domain läuft jetzt.' : 'MX stimmt – wartet auf die Bewilligung.')
             : 'MX zeigt nicht auf ${p.erwartet}. Gefunden: ${p.mx.isEmpty ? 'keiner' : p.mx.join(', ')}';
       });
 
@@ -209,7 +210,7 @@ class _TkMailSeiteState extends State<TkMailSeite> {
           'Die Mailbox wird sofort im Mailserver angelegt (${m.quotaMb} MB).',
           m.geteilt ? 'Geteilte Mailbox: das Anfangspasswort wird dir danach gezeigt.' : 'Das Anfangspasswort liegt danach für die Person unter «Mail» bereit; die Technik sieht es nicht.',
         ],
-        ja: 'Bewilligen',
+        ja: Tun.bewilligen,
         gefaehrlich: false,
         grundLabel: 'Notiz (optional)',
         aktion: (g) => widget.api.tkMailboxGenehmigen(m.id, g));
@@ -220,8 +221,8 @@ class _TkMailSeiteState extends State<TkMailSeite> {
       titel: 'Mailbox-Antrag ablehnen?',
       zusammenfassung: '${m.adresse} · Antrag von ${m.antragsteller ?? '?'}',
       folgen: const ['Der Antrag wird abgelehnt; es wird keine Mailbox angelegt.', 'Der Grund steht danach beim Antrag.'],
-      ja: 'Ablehnen',
-      grundLabel: 'Ablehnungsgrund',
+      ja: Tun.ablehnen,
+      grundLabel: 'Grund der Ablehnung',
       aktion: (g) async {
         await widget.api.tkMailboxAblehnen(m.id, g);
         return true;
@@ -241,7 +242,7 @@ class _TkMailSeiteState extends State<TkMailSeite> {
   }
 
   Future<void> _boxVerbergen(TkMailbox m) async {
-    final ja = await frage(context, 'Passwort aus der Anzeige entfernen?', '${m.adresse}\n\nDanach lässt es sich hier nicht mehr ansehen. Die Mailbox und ihr Passwort bleiben, wie sie sind.', ja: 'Entfernen');
+    final ja = await frage(context, 'Passwort hier nicht mehr zeigen?', '${m.adresse}\n\nDanach lässt es sich hier nicht mehr ansehen. Die Mailbox und ihr Passwort bleiben, wie sie sind.', ja: 'Nicht mehr zeigen');
     if (!ja || !mounted) return;
     await _still(() async {
       await widget.api.mailboxPasswortVergessen(m.id);
@@ -253,7 +254,7 @@ class _TkMailSeiteState extends State<TkMailSeite> {
       titel: m.status == 'approved' ? 'Mailbox und Antrag löschen?' : 'Antrag löschen?',
       zusammenfassung: _wer(m),
       folgen: [if (m.status == 'approved') 'Die Mailbox wird im Mailserver (Mailcow) gelöscht.' else 'Der offene Antrag wird gelöscht; es gibt noch keine Mailbox.', 'Rückgängig machen lässt sich das nicht.'],
-      ja: 'Löschen',
+      ja: Tun.loeschen,
       aktion: (_) async {
         await widget.api.tkMailboxLoeschen(m.id);
         return true;
@@ -264,7 +265,7 @@ class _TkMailSeiteState extends State<TkMailSeite> {
     try {
       domains = await widget.api.mailDomains();
     } catch (e) {
-      if (mounted) zeigeMeldung(context, tkFehlerText(e), fehler: true);
+      if (mounted) tkZeigeFehler(context, e);
       return;
     }
     if (!mounted) return;
@@ -315,8 +316,8 @@ class _TkMailSeiteState extends State<TkMailSeite> {
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [Expanded(child: Text('PMG (Filter-Relay)', style: t.titleSmall)), lampe()]),
-              Text('Proxmox Mail Gateway – eingehende Mails für registrierte Domains werden gefiltert und an die eigenen Mailserver weitergeleitet.', style: t.bodySmall),
+              Row(children: [Expanded(child: Text('Mailfilter (PMG)', style: t.titleSmall)), lampe()]),
+              Text('Der Mailfilter (Proxmox Mail Gateway) nimmt Mails für die erfassten Domains an, filtert sie und leitet sie an die eigenen Mailserver weiter.', style: t.bodySmall),
               Text('Host: ${dns?.pmgHostname ?? 'pmg.rosenweg4303.ch'} · MX-Ziel für alle unten erfassten Domains', style: t.bodySmall),
               if (dns != null)
                 for (final e in dns.aufgeloest.entries) ...[
@@ -331,7 +332,7 @@ class _TkMailSeiteState extends State<TkMailSeite> {
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [Expanded(child: Text('Mailcow (Vollstack rosenweg9.ch)', style: t.titleSmall)), lampe()]),
+              Row(children: [Expanded(child: Text('Mailserver (Mailcow, rosenweg9.ch)', style: t.titleSmall)), lampe()]),
               Text('Eigene Postfächer für rosenweg9.ch (SOGo Webmail, IMAP/SMTP, DKIM/DMARC).', style: t.bodySmall),
               Text('Host: mailcow.rosenweg9.ch', style: t.bodySmall),
               Align(alignment: Alignment.centerLeft, child: TextButton.icon(onPressed: () => widget.dienste.oeffnen(Uri.parse(_sogo)), icon: const Icon(Icons.open_in_new, size: 18), label: const Text('Webmail (SOGo)'))),
@@ -342,14 +343,14 @@ class _TkMailSeiteState extends State<TkMailSeite> {
         Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Mail-Relays', style: t.titleMedium),
-              Text('Eigene Mailserver registrieren – der Mailfilter nimmt Mail an, filtert, leitet weiter.', style: grau),
+              Text(mitFach('Eigene Mail-Domains', Wort.mailDomainFach), style: t.titleMedium),
+              Text('Domains mit eigenem Mailserver. Der Mailfilter nimmt die Mails an, filtert sie und leitet sie weiter.', style: grau),
             ]),
           ),
-          FilledButton.icon(onPressed: _relayDialog, icon: const Icon(Icons.add), label: const Text('Mail-Relay erfassen')),
+          FilledButton.icon(onPressed: _relayDialog, icon: const Icon(Icons.add), label: const Text('Mail-Domain erfassen')),
         ]),
         const SizedBox(height: 8),
-        if (relays.isEmpty) Text('Noch keine Mail-Relays erfasst.', style: TextStyle(color: f.onSurfaceVariant, fontStyle: FontStyle.italic)),
+        if (relays.isEmpty) Text('Noch keine eigenen Mail-Domains erfasst.', style: TextStyle(color: f.onSurfaceVariant, fontStyle: FontStyle.italic)),
         for (final r in relays)
           Card(
             key: ValueKey('relay-${r.id}'),
@@ -384,7 +385,7 @@ class _TkMailSeiteState extends State<TkMailSeite> {
                     Text('Die Besitzerin trägt diese Einträge in ihrer DNS-Zone ein:', style: t.bodySmall),
                     for (final e in r.eintraege) SelectableText('${e.zweck} · ${e.typ} · ${e.name} → ${e.wert}', style: _fest.merge(t.bodySmall)),
                   ],
-                  if (r.letztePruefung != null) Text('Letzter Check: ${tkZeit(r.letztePruefung)}', style: grau),
+                  if (r.letztePruefung != null) Text('Zuletzt geprüft: ${tkZeit(r.letztePruefung)}', style: grau),
                 ],
                 if (r.grund != null) Text(r.grund!, style: grau?.copyWith(fontStyle: FontStyle.italic)),
                 if (r.notizen != null) Text(r.notizen!, style: grau),
@@ -392,9 +393,9 @@ class _TkMailSeiteState extends State<TkMailSeite> {
                   alignment: Alignment.centerRight,
                   child: Wrap(spacing: 4, alignment: WrapAlignment.end, children: [
                     if (r.status == 'pending_dns') TextButton(onPressed: () => _relayMx(r), child: const Text('MX prüfen')),
-                    if (r.status.isNotEmpty && r.status != 'approved') TextButton(onPressed: () => _relayGenehmigen(r), child: const Text('Genehmigen')),
+                    if (r.status.isNotEmpty && r.status != 'approved') TextButton(onPressed: () => _relayGenehmigen(r), child: const Text(Tun.bewilligen)),
                     TextButton(onPressed: () => _relayDialog(r), child: const Text('Bearbeiten')),
-                    TextButton(onPressed: () => _relayLoeschen(r), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text('Löschen')),
+                    TextButton(onPressed: () => _relayLoeschen(r), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text(Tun.loeschen)),
                   ]),
                 ),
               ]),
@@ -423,7 +424,7 @@ class _TkMailSeiteState extends State<TkMailSeite> {
                 Wrap(spacing: 6, runSpacing: 4, children: [
                   StatusSchild(m.statusText, art: switch (m.status) { 'approved' => StatusArt.gut, 'pending' => StatusArt.warn, 'rejected' => StatusArt.schlecht, _ => StatusArt.grau }),
                   if (m.auto) const StatusSchild('auto', art: StatusArt.info),
-                  if (m.geteilt && m.status == 'approved') const StatusSchild('Shared', art: StatusArt.info),
+                  if (m.geteilt && m.status == 'approved') const StatusSchild('geteilt', art: StatusArt.info),
                 ]),
                 Text('Antragsteller: ${m.antragsteller ?? '—'}${m.zugeordnet != null && m.zugeordnet != m.antragsteller ? ' · zugeordnet: ${m.zugeordnet}' : ''}', style: grau),
                 Text([if (m.name != null) 'Name: ${m.name}', 'Quota: ${m.quotaMb} MB', if (m.bearbeitetVon != null) 'Bearbeitet: ${m.bearbeitetVon}'].join(' · '), style: t.bodySmall),
@@ -441,11 +442,11 @@ class _TkMailSeiteState extends State<TkMailSeite> {
                   alignment: Alignment.centerRight,
                   child: Wrap(spacing: 4, alignment: WrapAlignment.end, children: [
                     if (m.status == 'pending') ...[
-                      TextButton(onPressed: () => _boxGenehmigen(m), child: const Text('Bewilligen')),
-                      TextButton(onPressed: () => _boxAblehnen(m), child: const Text('Ablehnen')),
+                      TextButton(onPressed: () => _boxGenehmigen(m), child: const Text(Tun.bewilligen)),
+                      TextButton(onPressed: () => _boxAblehnen(m), child: const Text(Tun.ablehnen)),
                     ],
                     if (m.status == 'approved') TextButton(onPressed: () => _boxPasswort(m), child: const Text('Passwort neu')),
-                    if (m.status == 'approved' || m.status == 'pending') TextButton(onPressed: () => _boxLoeschen(m), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text('Löschen')),
+                    if (m.status == 'approved' || m.status == 'pending') TextButton(onPressed: () => _boxLoeschen(m), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text(Tun.loeschen)),
                   ]),
                 ),
               ]),
@@ -488,7 +489,7 @@ class _RelayFormularState extends State<_RelayFormular> {
   bool get smarthost => _smarthost;
   static String? _leer(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
 
-  String? pruefen() => _dom.text.trim().isEmpty || _host.text.trim().isEmpty ? 'Domain + Ziel-Host Pflicht.' : null;
+  String? pruefen() => _dom.text.trim().isEmpty || _host.text.trim().isEmpty ? 'Domain und Ziel-Host sind Pflicht.' : null;
 
   /// Koerper wie das Web ihn schickt.
   Map<String, dynamic> get felder {
@@ -549,13 +550,13 @@ class _RelayFormularState extends State<_RelayFormular> {
     final pmg = widget.dns?.pmgHostname ?? 'pmg.rosenweg4303.ch';
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (_r == null) ...[
-        Hinweis('DNS der Domain: MX 10 → $pmg. Der Mailfilter nimmt die Mails an, filtert (Spam/Viren) und reicht sie an den Ziel-Host weiter. Geprüft wird alle 5 Minuten.'),
+        Erklaerung('Im DNS der Domain muss stehen: MX 10 → $pmg. Der Mailfilter nimmt die Mails an, filtert Spam und Viren und reicht sie an den Ziel-Host weiter. Der Eintrag wird alle 5 Minuten geprüft.'),
         const SizedBox(height: 12),
       ],
       _feld('rel-dom', _dom, 'Domain *', hint: 'meinedomain.ch'),
       _feld('rel-host', _host, 'Ziel-Host *', hint: 'mail.meinedomain.ch'),
       _feld('rel-port', _port, 'Port', zahl: true),
-      _haken('rel-mx', _mx, 'MX-Lookup statt Direct-Host', (v) => _mx = v),
+      _haken('rel-mx', _mx, 'Ziel über den MX-Eintrag suchen statt fester Host (MX-Lookup)', (v) => _mx = v),
       _feld('rel-dkim', _dkim, 'DKIM-Selector (optional)', hint: 'default'),
       _feld('rel-owner', _owner, 'E-Mail der Besitzerin', hint: 'person@…', hilfe: 'Leer = du selbst.'),
       _feld('rel-notiz', _notiz, 'Notizen', zeilen: 2),
@@ -571,9 +572,9 @@ class _RelayFormularState extends State<_RelayFormular> {
       _feld('rel-smtps-port', _smtpsPort, 'SMTPS Port', zahl: true),
       _feld('rel-smtps-host', _smtpsHost, 'SMTPS Ziel-Host', hint: '100.64.2.33'),
       Text('Mailboxen und Ausgang', style: t.titleSmall),
-      _haken('rel-managed', _verwaltet, 'Rosenweg-managed (Mailboxen über Mailcow)', (v) => _verwaltet = v),
+      _haken('rel-managed', _verwaltet, 'Mailboxen verwaltet der Rosenweg (über Mailcow)', (v) => _verwaltet = v),
       _feld('rel-groups', _gruppen, 'Erlaubte Gruppen', hint: 'r9-eigentuemer, stweg3-eigentuemer', hilfe: 'Mit Komma getrennt; leer = alle mit Mail-Zugang.'),
-      _haken('rel-smarthost', _smarthost, 'Ausgang über Smarthost (PMG → SMTP2GO)', (v) => _smarthost = v,
+      _haken('rel-smarthost', _smarthost, 'Versand über den Rosenweg (Smarthost: PMG → SMTP2GO)', (v) => _smarthost = v,
           hilfe: 'Beim Einschalten wird die Domain bei SMTP2GO als Absender-Domain angemeldet. Die Besitzerin trägt danach die DKIM-/Return-Path-Einträge in ihrer DNS-Zone ein; '
               'ihr Mailserver sendet über relayhost = [$pmg]:25.'),
     ]);
@@ -608,7 +609,7 @@ class _BoxFormularState extends State<_BoxFormular> {
   int get quota => int.tryParse(_quota.text.trim()) ?? 1024;
   String? get notiz => _leer(_notiz);
 
-  String? pruefen() => lokal.isEmpty ? 'Domain + Local-Part Pflicht' : null;
+  String? pruefen() => lokal.isEmpty ? 'Domain und Adresse vor dem @ sind Pflicht.' : null;
 
   Future<void> _suchen(String q) async {
     final lauf = ++_suche;
@@ -630,7 +631,7 @@ class _BoxFormularState extends State<_BoxFormular> {
 
   @override
   Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Hinweis('Ohne Person = geteilte Mailbox («Shared»): du siehst das Anfangspasswort. Mit Person = persönlich: das Passwort liegt nur für die Person unter «Mail» bereit.'),
+        const Erklaerung('Ohne Person ist es eine geteilte Mailbox: Du siehst das Anfangspasswort und gibst es weiter. Mit Person ist sie persönlich: Das Passwort liegt nur für die Person unter «Mail» bereit.'),
         const SizedBox(height: 12),
         DropdownButtonFormField<int>(
           key: const ValueKey('acm-relay'),
@@ -667,7 +668,7 @@ class _BoxFormularState extends State<_BoxFormular> {
             }),
           ),
         const SizedBox(height: 12),
-        TextField(key: const ValueKey('acm-quota'), controller: _quota, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Quota MB', border: _rahmen)),
+        TextField(key: const ValueKey('acm-quota'), controller: _quota, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'Platz in MB (Quota)', border: _rahmen)),
         const SizedBox(height: 12),
         TextField(key: const ValueKey('acm-note'), controller: _notiz, decoration: const InputDecoration(labelText: 'Notiz', border: _rahmen)),
       ]);

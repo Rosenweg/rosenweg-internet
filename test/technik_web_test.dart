@@ -24,9 +24,9 @@ void main() {
     if (!technik) return a;
     await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Technik')));
     await t.pumpAndSettle();
-    await t.ensureVisible(find.text('Routing'));
+    await t.ensureVisible(find.text('Eigene Webadresse (Reverse-Proxy)'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Routing'));
+    await t.tap(find.text('Eigene Webadresse (Reverse-Proxy)'));
     await t.pumpAndSettle();
     return a;
   }
@@ -49,61 +49,61 @@ void main() {
     expect(inRoute(71, 'tool.rosenweg4303.example'), findsOneWidget);
     expect(inRoute(71, '→ http://10.0.9.20:8080'), findsOneWidget);
     expect(inRoute(71, 'technik@example.org · 120/min'), findsOneWidget);
-    expect(inRoute(71, 'auth'), findsOneWidget);
-    expect(inRoute(71, 'Genehmigen'), findsNothing);
+    expect(inRoute(71, 'mit Anmeldung'), findsOneWidget);
+    expect(inRoute(71, 'Bewilligen'), findsNothing);
     // wartet auf die Freigabe der Technik
-    expect(inRoute(72, 'Admin-Prüfung'), findsOneWidget);
-    expect(inRoute(72, 'inaktiv'), findsOneWidget);
+    expect(inRoute(72, 'wartet auf die Technik'), findsOneWidget);
+    expect(inRoute(72, 'aus'), findsOneWidget);
     expect(inRoute(72, 'erika.muster@example.org · RW9-3.OG'), findsOneWidget);
     expect(inRoute(72, 'DNS ok — Backend wartet auf Admin-Freigabe'), findsOneWidget);
-    expect(inRoute(72, 'Genehmigen'), findsOneWidget);
+    expect(inRoute(72, 'Bewilligen'), findsOneWidget);
     // TCP-Route ohne Besitzer
     expect(inRoute(73, 'TCP-SNI'), findsOneWidget);
     expect(inRoute(73, 'imaps'), findsOneWidget);
-    expect(inRoute(73, 'system'), findsOneWidget);
+    expect(inRoute(73, 'System'), findsOneWidget);
     expect(inRoute(73, 'TLS'), findsNothing);
     expect(inUmleitung(81, 'alt.beispiel.example → https://www.beispiel.example/neu'), findsOneWidget);
     expect(inUmleitung(81, '301'), findsOneWidget);
-    expect(inUmleitung(81, 'Genehmigen'), findsNothing);
+    expect(inUmleitung(81, 'Bewilligen'), findsNothing);
     expect(inUmleitung(82, 'kurz.verein.example/los → https://verein.example/anmeldung'), findsOneWidget);
-    expect(inUmleitung(82, 'preserve-path'), findsOneWidget);
-    expect(inUmleitung(82, 'DNS prüft'), findsOneWidget);
-    expect(inUmleitung(82, 'Genehmigen'), findsOneWidget);
+    expect(inUmleitung(82, 'Pfad bleibt'), findsOneWidget);
+    expect(inUmleitung(82, 'DNS wird geprüft'), findsOneWidget);
+    expect(inUmleitung(82, 'Bewilligen'), findsOneWidget);
     expect(schreibend(a), isEmpty);
   });
 
   testWidgets('Route genehmigen: Rueckfrage sagt, was passiert; erst dann aktiv', (t) async {
     final a = await zeigen(t);
-    await tippen(t, inRoute(72, 'Genehmigen'));
-    expect(find.text('Route genehmigen?'), findsOneWidget);
-    expect(find.textContaining('der Edge leitet nas.haus9.example ab sofort an dieses Backend'), findsOneWidget);
-    expect(find.textContaining('Ohne Anmeldung am Edge ist das Backend für alle erreichbar'), findsOneWidget);
+    await tippen(t, inRoute(72, 'Bewilligen'));
+    expect(find.text('Webadresse bewilligen?'), findsOneWidget);
+    expect(find.textContaining('Der Edge leitet nas.haus9.example ab sofort an dieses Ziel (Backend)'), findsOneWidget);
+    expect(find.textContaining('Ohne Anmeldung am Edge ist das Ziel für alle erreichbar'), findsOneWidget);
     await t.tap(find.text('Abbrechen'));
     await t.pumpAndSettle();
     expect(schreibend(a), isEmpty);
-    await tippen(t, inRoute(72, 'Genehmigen'));
-    await t.tap(find.widgetWithText(FilledButton, 'Genehmigen').last);
+    await tippen(t, inRoute(72, 'Bewilligen'));
+    await t.tap(find.widgetWithText(FilledButton, 'Bewilligen').last);
     await t.pumpAndSettle();
     expect(schreibend(a).single.methode, 'PUT');
     expect(schreibend(a).single.pfad, '/api/isp/reverse-proxy/72');
     expect(schreibend(a).single.koerper, {'approval_status': 'approved', 'active': true});
-    expect(inRoute(72, 'Admin-Prüfung'), findsNothing);
-    expect(inRoute(72, 'inaktiv'), findsNothing);
-    expect(inRoute(72, 'Genehmigen'), findsNothing);
+    expect(inRoute(72, 'wartet auf die Technik'), findsNothing);
+    expect(inRoute(72, 'aus'), findsNothing);
+    expect(inRoute(72, 'Bewilligen'), findsNothing);
   });
 
   testWidgets('Route anlegen und bearbeiten: Felder wie im Web, TCP ohne Anmeldung und Strip-Prefix', (t) async {
     final a = await zeigen(t);
-    await tippen(t, find.text('Reverse-Proxy'));
-    expect(find.text('Route hinzufügen'), findsOneWidget);
+    await tippen(t, find.text('Webadresse anlegen'));
+    expect(find.text('Webadresse anlegen (Reverse-Proxy)'), findsOneWidget);
     await tippen(t, find.text('Speichern'));
-    expect(find.text('Hostname und Backend-URL sind Pflicht.'), findsOneWidget);
+    expect(find.text('Webadresse und Ziel sind Pflicht.'), findsOneWidget);
     expect(schreibend(a), isEmpty);
     await t.enterText(find.byKey(const ValueKey('rp-host')), 'Wiki.Rosenweg4303.example');
     await t.enterText(find.byKey(const ValueKey('rp-be')), 'http://10.0.9.40:3000');
     await t.enterText(find.byKey(const ValueKey('rp-strip')), '/wiki');
     await t.enterText(find.byKey(const ValueKey('rp-rate')), '60');
-    await tippen(t, find.text('Authentik-Auth (nur HTTP)'));
+    await tippen(t, find.text('Anmeldung mit dem Rosenweg-Konto (authentik, nur HTTP)'));
     await tippen(t, find.text('Speichern'));
     expect(schreibend(a).single.methode, 'POST');
     expect(schreibend(a).single.koerper, {
@@ -111,12 +111,12 @@ void main() {
       'ssl': true, 'auth_required': true, 'active': true, 'preserve_host': true, 'cert_resolver': 'cf', 'read_timeout_s': 0, 'strip_prefix': '/wiki',
       'rate_limit_per_min': 60, 'notizen': null,
     });
-    expect(find.text('Route hinzufügen'), findsNothing);
+    expect(find.text('Webadresse anlegen (Reverse-Proxy)'), findsNothing);
     expect(find.text('wiki.rosenweg4303.example'), findsOneWidget);
 
     // Bearbeiten: die Werte stehen da; TCP schaltet Anmeldung und Strip-Prefix ab
     await tippen(t, inRoute(71, 'Bearbeiten'));
-    expect(find.text('Route bearbeiten'), findsOneWidget);
+    expect(find.text('Webadresse bearbeiten (Reverse-Proxy)'), findsOneWidget);
     expect(t.widget<TextField>(find.byKey(const ValueKey('rp-host'))).controller!.text, 'tool.rosenweg4303.example');
     expect(t.widget<TextField>(find.byKey(const ValueKey('rp-rate'))).controller!.text, '120');
     await tippen(t, find.byKey(const ValueKey('rp-proto')));
@@ -132,22 +132,22 @@ void main() {
     expect((put.koerper as Map)['strip_prefix'], isNull);
     expect((put.koerper as Map)['entry_point'], 'websecure');
     expect(inRoute(71, 'TCP-SNI'), findsOneWidget);
-    expect(inRoute(71, 'auth'), findsNothing);
+    expect(inRoute(71, 'mit Anmeldung'), findsNothing);
   });
 
   testWidgets('Fehler des Servers bleibt im Formular; Route loeschen fragt nach', (t) async {
     final a = await zeigen(t);
-    await tippen(t, find.text('Reverse-Proxy'));
+    await tippen(t, find.text('Webadresse anlegen'));
     await t.enterText(find.byKey(const ValueKey('rp-host')), 'tool.rosenweg4303.example');
     await t.enterText(find.byKey(const ValueKey('rp-be')), 'http://10.0.9.41:80');
     await tippen(t, find.text('Speichern'));
     expect(find.text('Hostname bereits vergeben'), findsOneWidget);
-    expect(find.text('Route hinzufügen'), findsOneWidget);
+    expect(find.text('Webadresse anlegen (Reverse-Proxy)'), findsOneWidget);
     await t.tap(find.text('Abbrechen'));
     await t.pumpAndSettle();
 
     await tippen(t, inRoute(71, 'Löschen'));
-    expect(find.text('Route löschen?'), findsOneWidget);
+    expect(find.text('Webadresse löschen?'), findsOneWidget);
     expect(find.textContaining('Sie ist aktiv: tool.rosenweg4303.example ist danach über den Edge nicht mehr erreichbar.'), findsOneWidget);
     await t.tap(find.widgetWithText(FilledButton, 'Löschen').last);
     await t.pumpAndSettle();
@@ -158,37 +158,37 @@ void main() {
 
   testWidgets('Umleitung anlegen, genehmigen (mit Hinweis, wenn der Server sie nicht uebernimmt) und loeschen', (t) async {
     final a = await zeigen(t);
-    await tippen(t, find.text('Umleitung'));
-    expect(find.text('Umleitung erstellen'), findsOneWidget);
+    await tippen(t, find.text('Weiterleitung anlegen'));
+    expect(find.text('Webadresse weiterleiten (Umleitung)'), findsOneWidget);
     await t.enterText(find.byKey(const ValueKey('rd-host')), 'umzug.verein.example');
     await t.enterText(find.byKey(const ValueKey('rd-target')), 'verein.example');
     await tippen(t, find.text('Speichern'));
     expect(find.text('Ziel muss eine http(s)-URL sein'), findsOneWidget);
     await t.enterText(find.byKey(const ValueKey('rd-target')), 'https://verein.example/neu');
-    await tippen(t, find.text('Path erhalten'));
+    await tippen(t, find.text('Pfad beibehalten'));
     await tippen(t, find.text('Speichern'));
     expect(schreibend(a).last.koerper, {
       'source_host': 'umzug.verein.example', 'source_path': '/', 'target_url': 'https://verein.example/neu', 'http_code': 301, 'preserve_path': true, 'owner_email': null,
     });
     // auch fuer die Technik entscheidet die DNS-Pruefung: die neue Umleitung wartet
-    expect(inUmleitung(90, 'DNS prüft'), findsOneWidget);
+    expect(inUmleitung(90, 'DNS wird geprüft'), findsOneWidget);
 
     a.erzwungen['PUT /api/isp/redirects/90'] = (status: 200, json: {'id': 90, 'approval_status': 'pending_dns'});
-    await tippen(t, inUmleitung(90, 'Genehmigen'));
-    expect(find.text('Umleitung genehmigen?'), findsOneWidget);
-    await t.tap(find.widgetWithText(FilledButton, 'Genehmigen').last);
+    await tippen(t, inUmleitung(90, 'Bewilligen'));
+    expect(find.text('Weiterleitung bewilligen?'), findsOneWidget);
+    await t.tap(find.widgetWithText(FilledButton, 'Bewilligen').last);
     await t.pumpAndSettle();
-    expect(find.text('Hinweis: Der Server hat die Freigabe nicht übernommen (Status: pending_dns).'), findsOneWidget);
+    expect(find.text('Der Server hat die Bewilligung noch nicht übernommen (Stand: DNS wird geprüft).'), findsOneWidget);
 
-    await tippen(t, inUmleitung(90, 'Genehmigen'));
-    await t.tap(find.widgetWithText(FilledButton, 'Genehmigen').last);
+    await tippen(t, inUmleitung(90, 'Bewilligen'));
+    await t.tap(find.widgetWithText(FilledButton, 'Bewilligen').last);
     await t.pumpAndSettle();
     expect(schreibend(a).last.koerper, {'approval_status': 'approved', 'active': true});
-    expect(inUmleitung(90, 'DNS prüft'), findsNothing);
-    expect(inUmleitung(90, 'Genehmigen'), findsNothing);
+    expect(inUmleitung(90, 'DNS wird geprüft'), findsNothing);
+    expect(inUmleitung(90, 'Bewilligen'), findsNothing);
 
     await tippen(t, inUmleitung(81, 'Löschen'));
-    expect(find.text('Umleitung löschen?'), findsOneWidget);
+    expect(find.text('Weiterleitung löschen?'), findsOneWidget);
     await t.tap(find.widgetWithText(FilledButton, 'Löschen').last);
     await t.pumpAndSettle();
     expect(schreibend(a).last.pfad, '/api/isp/redirects/81');
@@ -199,7 +199,7 @@ void main() {
     // Die Rolle wurde eben entzogen: der Server gibt auf dem Pfad nur noch die eigenen Eintraege (is_admin: false).
     await zeigen(t, vorher: (a) => a.erzwungen['GET /api/isp/reverse-proxy'] = (status: 200, json: {'routes': <Object>[], 'is_admin': false}));
     expect(find.textContaining('Keine Berechtigung: Dieser Bereich ist nur für Technik und Präsident.'), findsOneWidget);
-    expect(find.text('Reverse-Proxy'), findsNothing);
+    expect(find.text('Webadresse anlegen'), findsNothing);
     expect(find.byKey(const ValueKey('route-71')), findsNothing);
     await t.tap(find.text('Nochmals versuchen'));
     await t.pumpAndSettle();
@@ -209,7 +209,7 @@ void main() {
   testWidgets('Bewohner sieht weder den Bereich Technik noch den Reiter Routing', (t) async {
     final a = await zeigen(t, technik: false);
     expect(find.descendant(of: find.byType(NavigationBar), matching: find.text('Technik')), findsNothing);
-    expect(find.text('Routing'), findsNothing);
+    expect(find.text('Eigene Webadresse (Reverse-Proxy)'), findsNothing);
     expect(a.anfragen.any((x) => x.pfad == '/api/isp/redirects'), isFalse);
   });
 }

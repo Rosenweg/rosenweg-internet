@@ -7,6 +7,7 @@ import '../daten.dart';
 import '../daten_technik_netze.dart';
 import '../daten_technik_ports.dart' show tkFehlerText;
 import '../dienste.dart';
+import '../texte.dart';
 import 'technik_senden.dart';
 import 'vxlan.dart';
 
@@ -88,7 +89,7 @@ class _TkNetzSeiteState extends State<TkNetzSeite> {
       });
       if (r.abgebrochen) return;
     } catch (e) {
-      if (mounted) zeigeMeldung(context, tkFehlerText(e), fehler: true);
+      if (mounted) tkZeigeFehler(context, e);
     }
     if (mounted) await _laden();
   }
@@ -100,23 +101,23 @@ class _TkNetzSeiteState extends State<TkNetzSeite> {
     if (r is TkProvErgebnis && mounted) {
       await showDialog<void>(
         context: context,
-        builder: (_) => _ErgebnisDialog(titel: r.ok ? 'Genehmigt und eingerichtet' : 'Genehmigt, Einrichten nur teilweise gelungen', ergebnis: r),
+        builder: (_) => _ErgebnisDialog(titel: r.ok ? 'Bewilligt und eingerichtet' : 'Bewilligt, Einrichten nur teilweise gelungen', ergebnis: r),
       );
     }
   }
 
   Future<void> _ablehnen(TkNetzAntrag a) => _aktion(
-      titel: 'Netzwerk-Antrag #${a.id} ablehnen?',
+      titel: 'Eigenes Netz #${a.id} ablehnen?',
       zusammenfassung: '${a.titel} · von ${a.antragsteller ?? '?'}',
       folgen: const ['Der Antragsteller sieht die Ablehnung und den Grund.', 'Es wird nichts eingerichtet.'],
-      grundLabel: 'Ablehnungsgrund',
-      ja: 'Ablehnen',
+      grundLabel: 'Grund der Ablehnung (sieht der Antragsteller)',
+      ja: Tun.ablehnen,
       aktion: (grund) => widget.api.tkNetzAblehnen(a.id, grund ?? ''));
 
   Future<void> _deployed(TkNetzAntrag a) => _aktion(
       titel: 'Antrag #${a.id} von Hand als eingerichtet markieren?',
       zusammenfassung: '${a.titel} · VLAN ${a.vlan ?? '?'}',
-      folgen: const ['Der Antrag gilt danach als in Betrieb («deployed»).', 'Am Netz wird dabei nichts umgestellt – das muss schon von Hand geschehen sein.'],
+      folgen: const ['Der Antrag gilt danach als «${Stand.laeuftKurz}».', 'Am Netz wird dabei nichts umgestellt – das muss schon von Hand geschehen sein.'],
       ja: 'Markieren',
       gefaehrlich: false,
       aktion: (_) => widget.api.tkNetzDeployed(a.id));
@@ -128,7 +129,7 @@ class _TkNetzSeiteState extends State<TkNetzSeite> {
 
   Future<void> _routerZuweisen(TkNetzAntrag a) async {
     if (_router.isEmpty) {
-      zeigeMeldung(context, _routerFehler ? 'Die Liste der Usernetz-Router lässt sich nicht laden.' : 'Noch kein Usernetz-Router angelegt. Bitte zuerst einen Router erfassen.', fehler: true);
+      zeigeMeldung(context, _routerFehler ? 'Die Liste der Router für eigene Netze (Usernetz-Router) lässt sich nicht laden.' : 'Es gibt noch keinen Router für eigene Netze (Usernetz-Router). Bitte zuerst einen Router erfassen.', fehler: true);
       return;
     }
     final ok = await tkDialog<bool>(context: context, builder: (_) => _RouterDialog(api: widget.api, antrag: a, router: _aktive));
@@ -146,7 +147,7 @@ class _TkNetzSeiteState extends State<TkNetzSeite> {
       final pw = await tkSenden(context, () => widget.api.tkNetzWlanPasswort(a.id));
       if (mounted) setState(() => _passwort[a.id] = pw);
     } catch (e) {
-      if (mounted) zeigeMeldung(context, tkFehlerText(e), fehler: true);
+      if (mounted) tkZeigeFehler(context, e);
     }
   }
 
@@ -160,8 +161,8 @@ class _TkNetzSeiteState extends State<TkNetzSeite> {
     return RefreshIndicator(
       onRefresh: _laden,
       child: ListView(padding: const EdgeInsets.all(16), children: [
-        if (_routerFehler) const Hinweis('Die Liste der Usernetz-Router lässt sich nicht laden: Router können gerade nicht gewählt werden.', art: HinweisArt.warnung),
-        if (liste.isEmpty) Text('Keine offenen Netzwerk-Anträge.', style: TextStyle(color: f.onSurfaceVariant, fontStyle: FontStyle.italic)),
+        if (_routerFehler) const Hinweis('Die Liste der Router für eigene Netze (Usernetz-Router) lässt sich nicht laden. Du kannst darum gerade keinen Router wählen.', art: HinweisArt.warnung),
+        if (liste.isEmpty) Text('Keine offenen Anträge für eigene Netze.', style: TextStyle(color: f.onSurfaceVariant, fontStyle: FontStyle.italic)),
         for (final a in liste) _karte(a, t, f),
         // wie im Web unter den Antraegen: VXLANs als direkte Eintraege der Technik, ohne Antrag
         const SizedBox(height: 24),
@@ -179,7 +180,7 @@ class _TkNetzSeiteState extends State<TkNetzSeite> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(child: Text('#${a.id} ${a.titel}', style: t.titleSmall)),
-            StatusSchild(a.status, art: switch (a.status) { 'pending' => StatusArt.warn, 'approved' => StatusArt.info, 'deployed' => StatusArt.gut, _ => StatusArt.schlecht }),
+            StatusSchild(Stand.von(a.status, kurz: true), art: switch (a.status) { 'pending' => StatusArt.warn, 'approved' => StatusArt.info, 'deployed' => StatusArt.gut, _ => StatusArt.schlecht }),
           ]),
           Text('von ${a.antragsteller ?? '?'}${a.mitnutzer.isNotEmpty ? ' · +${a.mitnutzer.length} Mitnutzer' : ''}', style: t.bodySmall?.copyWith(color: f.onSurfaceVariant)),
           const SizedBox(height: 4),
@@ -188,7 +189,7 @@ class _TkNetzSeiteState extends State<TkNetzSeite> {
             if (a.mitWlan) const StatusSchild('WLAN', art: StatusArt.gut),
             if (a.routerId != null) ...[
               Tooltip(message: 'Client-VLAN ${a.routerClientVlan ?? '?'}, ${a.routerGeraet}', child: StatusSchild('Router: ${a.routerBezeichnung}', art: StatusArt.info)),
-              if (a.vxlan) StatusSchild(a.vxlanText ?? 'VXLAN', art: StatusArt.info) else if (a.subnet) StatusSchild('VRF ${a.vrfName ?? 'eigenes'}', art: StatusArt.grau),
+              if (a.vxlan) StatusSchild(a.vxlanText ?? 'VXLAN', art: StatusArt.info) else if (a.subnet) StatusSchild(mitFach('${Wort.netzeRedenKurz} ${a.vrfName ?? 'eigene'}', Wort.netzeRedenFach), art: StatusArt.grau),
             ] else if (a.laeuft)
               const StatusSchild('⚠ kein Router', art: StatusArt.warn),
           ]),
@@ -223,11 +224,11 @@ class _TkNetzSeiteState extends State<TkNetzSeite> {
             alignment: Alignment.centerRight,
             child: Wrap(spacing: 4, alignment: WrapAlignment.end, children: [
               if (a.offen) ...[
-                TextButton(onPressed: () => _genehmigen(a), child: const Text('Genehmigen')),
-                TextButton(onPressed: () => _ablehnen(a), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text('Ablehnen')),
+                TextButton(onPressed: () => _genehmigen(a), child: const Text(Tun.bewilligen)),
+                TextButton(onPressed: () => _ablehnen(a), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text(Tun.ablehnen)),
               ],
-              if (a.laeuft) Tooltip(message: 'UniFi-Netz, WLAN-Passwort und Router einrichten', child: TextButton(onPressed: () => _provisionieren(a), child: const Text('Provisionieren'))),
-              if (a.genehmigt) Tooltip(message: 'Von Hand als eingerichtet markieren', child: TextButton(onPressed: () => _deployed(a), child: const Text('Manuell deployed'))),
+              if (a.laeuft) Tooltip(message: 'UniFi-Netz, WLAN-Passwort und Router einrichten', child: TextButton(onPressed: () => _provisionieren(a), child: const Text('Einrichten'))),
+              if (a.genehmigt) Tooltip(message: 'Von Hand als eingerichtet markieren', child: TextButton(onPressed: () => _deployed(a), child: const Text('Von Hand eingerichtet'))),
               if (a.offen || a.genehmigt) TextButton(onPressed: () => _routerZuweisen(a), child: const Text('Router zuweisen …')),
               TextButton(onPressed: () => _mitnutzer(a), child: const Text('Mitnutzer')),
             ]),
@@ -297,7 +298,7 @@ class _ErgebnisDialog extends StatelessWidget {
   Widget build(BuildContext context) => AlertDialog(
         title: Text(titel),
         content: SizedBox(width: 520, child: SingleChildScrollView(child: _ErgebnisBlock(ergebnis: ergebnis))),
-        actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Schliessen'))],
+        actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text(Tun.schliessen))],
       );
 }
 
@@ -362,7 +363,7 @@ class _GenehmigenDialogState extends State<_GenehmigenDialog> {
   String get _wirkung {
     final a = widget.antrag;
     if (a.vxlan) return 'UniFi-Netz, WLAN-Passwort und die Brücke ins ${a.vxlanText ?? 'VXLAN'} werden eingerichtet – den Router gibt das VXLAN vor.';
-    if (a.subnet) return 'UniFi-Netz, WLAN-Passwort und Router werden beim Genehmigen automatisch eingerichtet, sobald alle Angaben da sind.';
+    if (a.subnet) return 'UniFi-Netz, WLAN-Passwort und Router werden beim Bewilligen automatisch eingerichtet, sobald alle Angaben da sind.';
     return 'Nur VLAN: Es wird nur die VLAN-ID reserviert; Routing und DHCP macht der Antragsteller selbst.';
   }
 
@@ -383,10 +384,10 @@ class _GenehmigenDialogState extends State<_GenehmigenDialog> {
       'dhcp_range_to': a.subnet ? _leer(_bis) : null,
     };
     final ja = await frageHeikel(context,
-        titel: 'Netzwerk-Antrag #${a.id} genehmigen?',
+        titel: 'Eigenes Netz #${a.id} bewilligen?',
         zusammenfassung: '${a.titel} · VLAN $vlan${_leer(_subnet) != null ? ' · ${_leer(_subnet)}' : ''}',
-        folgen: [_wirkung, 'Der Antragsteller sieht das Netz danach als genehmigt.'],
-        ja: 'Genehmigen',
+        folgen: [_wirkung, 'Der Antragsteller sieht das Netz danach als bewilligt.'],
+        ja: Tun.bewilligen,
         gefaehrlich: false);
     if (ja == null || !mounted) return;
     setState(() {
@@ -420,7 +421,7 @@ class _GenehmigenDialogState extends State<_GenehmigenDialog> {
     final stern = a.subnet ? ' *' : ' (optional)';
     return AlertDialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 24),
-      title: Text('Antrag #${a.id} genehmigen'),
+      title: Text('Antrag #${a.id} bewilligen'),
       content: SizedBox(
         width: 480,
         child: v == null
@@ -440,7 +441,7 @@ class _GenehmigenDialogState extends State<_GenehmigenDialog> {
                     key: const ValueKey('ap-router'),
                     initialValue: _router,
                     isExpanded: true,
-                    decoration: InputDecoration(labelText: 'Usernetz-Router$stern', border: _rahmen),
+                    decoration: InputDecoration(labelText: 'Router für das eigene Netz (Usernetz-Router)$stern', border: _rahmen),
                     items: [
                       const DropdownMenuItem<int?>(value: null, child: Text('— kein Router (nur VLAN) —')),
                       for (final r in widget.router) DropdownMenuItem<int?>(value: r.id, child: Text(r.titel, overflow: TextOverflow.ellipsis)),
@@ -479,8 +480,8 @@ class _GenehmigenDialogState extends State<_GenehmigenDialog> {
               ),
       ),
       actions: [
-        TextButton(onPressed: _arbeitet ? null : () => Navigator.of(context).pop<Object>(_gesendet ? false : null), child: const Text('Abbrechen')),
-        FilledButton(onPressed: _arbeitet || v == null ? null : _senden, child: Text(_arbeitet ? 'Richte ein …' : (a.subnet ? 'Genehmigen & einrichten' : 'Genehmigen'))),
+        TextButton(onPressed: _arbeitet ? null : () => Navigator.of(context).pop<Object>(_gesendet ? false : null), child: const Text(Tun.abbrechen)),
+        FilledButton(onPressed: _arbeitet || v == null ? null : _senden, child: Text(_arbeitet ? 'Richte ein …' : (a.subnet ? 'Bewilligen & einrichten' : Tun.bewilligen))),
       ],
     );
   }
@@ -544,7 +545,7 @@ class _MitnutzerDialogState extends State<_MitnutzerDialog> {
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text('${a.titel} · von ${a.antragsteller ?? '?'}', style: t.bodySmall),
             const SizedBox(height: 4),
-            Text('Mitnutzer sehen das Netz samt WLAN-Passwort und können es zurückziehen. Wer hier entfernt wird, verliert diesen Zugriff sofort.', style: t.bodySmall),
+            Text('Mitnutzer sehen das Netz samt WLAN-Passwort und können es zurückziehen. Wer hier gelöscht wird, verliert diesen Zugriff sofort.', style: t.bodySmall),
             const SizedBox(height: 12),
             TextField(
               key: const ValueKey('netz-mitnutzer'),
@@ -561,7 +562,7 @@ class _MitnutzerDialogState extends State<_MitnutzerDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: _arbeitet ? null : () => Navigator.of(context).pop(_gesendet ? false : null), child: const Text('Abbrechen')),
+        TextButton(onPressed: _arbeitet ? null : () => Navigator.of(context).pop(_gesendet ? false : null), child: const Text(Tun.abbrechen)),
         FilledButton(onPressed: _arbeitet ? null : _senden, child: Text(_arbeitet ? 'Speichere …' : 'Mitnutzer speichern')),
       ],
     );
@@ -619,13 +620,13 @@ class _RouterDialogState extends State<_RouterDialog> {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text('${a.titel} · von ${a.antragsteller ?? '?'}', style: t.bodySmall),
           const SizedBox(height: 4),
-          Text('Der Router wird erst beim Genehmigen bzw. Provisionieren eingerichtet; hier wird nur vermerkt, welcher es sein soll.', style: t.bodySmall),
+          Text('Hier merkst du nur vor, welcher Router es sein soll. Eingerichtet wird er erst beim Bewilligen oder über «Einrichten».', style: t.bodySmall),
           const SizedBox(height: 12),
           DropdownButtonFormField<int?>(
             key: const ValueKey('netz-router'),
             initialValue: _router,
             isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Usernetz-Router', border: _rahmen),
+            decoration: const InputDecoration(labelText: 'Router für das eigene Netz (Usernetz-Router)', border: _rahmen),
             items: [
               const DropdownMenuItem<int?>(value: null, child: Text('— kein Router —')),
               for (final r in widget.router) DropdownMenuItem<int?>(value: r.id, child: Text(r.titel, overflow: TextOverflow.ellipsis)),
@@ -636,7 +637,7 @@ class _RouterDialogState extends State<_RouterDialog> {
         ]),
       ),
       actions: [
-        TextButton(onPressed: _arbeitet ? null : () => Navigator.of(context).pop(_gesendet ? false : null), child: const Text('Abbrechen')),
+        TextButton(onPressed: _arbeitet ? null : () => Navigator.of(context).pop(_gesendet ? false : null), child: const Text(Tun.abbrechen)),
         FilledButton(onPressed: _arbeitet ? null : _senden, child: Text(_arbeitet ? 'Speichere …' : 'Zuweisen')),
       ],
     );
@@ -671,7 +672,7 @@ class _ProvDialogState extends State<_ProvDialog> {
       final p = await widget.api.tkProvPlan(widget.antrag.id);
       if (mounted) setState(() => _plan = p);
     } catch (e) {
-      if (mounted) setState(() => _fehler = 'Plan nicht ladbar: ${tkFehlerText(e)}');
+      if (mounted) setState(() => _fehler = 'Der Plan liess sich nicht laden (${tkFehlerText(e)}).');
     }
   }
 
@@ -711,7 +712,7 @@ class _ProvDialogState extends State<_ProvDialog> {
     final e = _ergebnis;
     return AlertDialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 24),
-      title: Text('Provisionierung Antrag #${a.id}'),
+      title: Text('Antrag #${a.id} einrichten'),
       content: SizedBox(
         width: 520,
         child: p == null
@@ -732,7 +733,7 @@ class _ProvDialogState extends State<_ProvDialog> {
                   Text('Router: ${p.router ?? '— kein Router zugewiesen'}', style: t.bodySmall?.copyWith(color: p.router == null ? RosenwegFarben.warnung : null)),
                   if (e != null) ...[
                     const Divider(height: 20),
-                    Text(e.ok ? '✓ Provisionierung erfolgreich' : '⚠ Teilweise erfolgreich', style: t.labelLarge?.copyWith(color: e.ok ? RosenwegFarben.gut : RosenwegFarben.warnung)),
+                    Text(e.ok ? '✓ Eingerichtet' : '⚠ Nur teilweise eingerichtet', style: t.labelLarge?.copyWith(color: e.ok ? RosenwegFarben.gut : RosenwegFarben.warnung)),
                     _ErgebnisBlock(ergebnis: e),
                   ] else if (p.script != null)
                     _Script(script: p.script!),
@@ -741,7 +742,7 @@ class _ProvDialogState extends State<_ProvDialog> {
               ),
       ),
       actions: [
-        TextButton(onPressed: _arbeitet ? null : () => Navigator.of(context).pop(), child: const Text('Schliessen')),
+        TextButton(onPressed: _arbeitet ? null : () => Navigator.of(context).pop(), child: const Text(Tun.schliessen)),
         if (p != null && p.hindernisse.isEmpty)
           FilledButton(onPressed: _arbeitet ? null : _laufen, child: Text(_arbeitet ? 'Läuft …' : (e == null ? 'Jetzt einrichten' : 'Erneut laufen lassen'))),
       ],

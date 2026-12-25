@@ -13,7 +13,7 @@ import 'package:rosenweg_internet/seiten/technik_noc.dart';
 void main() {
   setUpAll(() => Protokoll.nurKonsole = true);
 
-  Future<Attrappe> zeigen(WidgetTester t, {String? reiter = 'NOC', void Function(Attrappe a)? vorher, bool technik = true, bool praesident = false}) async {
+  Future<Attrappe> zeigen(WidgetTester t, {String? reiter = 'Lagebild (NOC)', void Function(Attrappe a)? vorher, bool technik = true, bool praesident = false}) async {
     t.view.physicalSize = const Size(800, 9000);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -96,8 +96,8 @@ void main() {
     expect(abrufe(a, '/api/isp/noc/wetter'), 1);
     expect(a.anfragen.where((x) => x.pfad.contains('/noc/public/')), isEmpty);
     expect(a.anfragen.where((x) => x.methode != 'GET' && x.pfad.startsWith('/api/isp/noc/')), isEmpty);
-    expect(find.text('NETWORK · OPS · COCKPIT'), findsOneWidget);
-    expect(find.text('Auto-Refresh 30s'), findsOneWidget);
+    expect(find.text('NETZ · BETRIEB · LAGEBILD'), findsOneWidget);
+    expect(find.text('lädt alle 30 s neu'), findsOneWidget);
     expect(find.byKey(const ValueKey('noc-fehler')), findsNothing);
     expect(lampe(t, 'noc-gesamt'), NocLampe.gruen);
     for (final k in ['pmg', 'mailcow', 'smtp2go', 'quarantine', 'webmail']) {
@@ -121,13 +121,13 @@ void main() {
     expect(find.descendant(of: wacht, matching: find.text('3 in 2 · 2 seit 24 h')), findsOneWidget);
     expect(find.descendant(of: wacht, matching: find.text('fe-www')), findsOneWidget);
     expect(find.descendant(of: wacht, matching: find.text('pbx')), findsOneWidget);
-    expect(find.textContaining('nginx.service failed 2 h', findRichText: true), findsOneWidget);
-    expect(find.textContaining('certbot.timer inactive 30 min', findRichText: true), findsOneWidget);
-    expect(find.textContaining('asterisk.service failed 3 T', findRichText: true), findsOneWidget);
+    expect(find.textContaining('nginx.service ausgefallen 2 h', findRichText: true), findsOneWidget);
+    expect(find.textContaining('certbot.timer steht 30 min', findRichText: true), findsOneWidget);
+    expect(find.textContaining('asterisk.service ausgefallen 3 T', findRichText: true), findsOneWidget);
 
     a.tk.nocDashboard['dienst_wacht'] = <Map<String, dynamic>>[];
     (a.tk.nocDashboard['counts'] as Map)['dienst_befunde'] = 0;
-    await t.tap(find.text('↻ NOW'));
+    await t.tap(find.text('↻ JETZT'));
     await t.pumpAndSettle();
     expect(wacht, findsNothing);
     expect(lampe(t, 'noc-svc-wacht'), NocLampe.gruen);
@@ -136,28 +136,28 @@ void main() {
 
   testWidgets('NOC: Mail-Kacheln – Kontingent, Relays, Anschluesse, Top-Sender, Pending, Subsysteme', (t) async {
     await zeigen(t);
-    expect(inKachel('noc-outbound', 'OUTBOUND · 2026-12'), findsOneWidget);
+    expect(inKachel('noc-outbound', 'VERSAND · 2026-12'), findsOneWidget);
     expect(inKachel('noc-outbound', '812'), findsOneWidget);
-    expect(inKachel('noc-outbound', '/ 1000 free'), findsOneWidget);
+    expect(inKachel('noc-outbound', '/ 1000 frei'), findsOneWidget);
     expect(inKachel('noc-outbound', '81.2%'), findsOneWidget);
-    expect(inKachel('noc-outbound', 'WARN'), findsOneWidget);
+    expect(inKachel('noc-outbound', 'KNAPP'), findsOneWidget);
     expect(inKachel('noc-outbound', 'laut SMTP2GO · Zyklus 2026-12-01 bis 2026-12-31'), findsOneWidget);
     expect(inKachel('noc-relays', '3'), findsOneWidget);
-    expect(inKachel('noc-relays', '2 managed · 1 smarthost'), findsOneWidget);
+    expect(inKachel('noc-relays', '2 vom Rosenweg verwaltet · 1 über Smarthost'), findsOneWidget);
     // die Liste aus UniFi zählt, nicht die Zahl aus dem Dashboard (14)
     expect(inKachel('noc-anschluesse', '3'), findsOneWidget);
     expect(inKachel('noc-anschluesse', '9'), findsOneWidget);
     expect(inKachel('noc-anschluesse', 'RW9-1.OG LINKS'), findsOneWidget);
     expect(inKachel('noc-anschluesse', 'RW13-HOBBYRAUM'), findsOneWidget);
-    expect(inKachel('noc-anschluesse', '4 VPN verbunden · 1 pending · 1 von 3 aktiv · 1 fehlerhaft · 1 ohne MAC-Bindung'), findsOneWidget);
+    expect(inKachel('noc-anschluesse', '4 VPN verbunden · 1 warten · 1 von 3 aktiv · 1 fehlerhaft · 1 ohne MAC-Bindung'), findsOneWidget);
     expect(inKachel('noc-top', '2 Domains'), findsOneWidget);
     expect(inKachel('noc-top', 'rosenweg9.ch'), findsOneWidget);
     expect(inKachel('noc-top', '600'), findsOneWidget);
     expect(inKachel('noc-top', 'beispiel.example'), findsOneWidget);
     expect(inKachel('noc-pending', '3'), findsOneWidget);
     expect(inKachel('noc-pending', '2 Mailbox-Anträge'), findsOneWidget);
-    expect(inKachel('noc-pending', '1 Netzwerk-Anträge'), findsOneWidget);
-    expect(find.text(':25 → PMG inbound'), findsOneWidget);
+    expect(inKachel('noc-pending', '1 Anträge für eigene Netze'), findsOneWidget);
+    expect(find.text(':25 → PMG (Eingang)'), findsOneWidget);
     for (final s in ['WAN', 'WLAN', 'LAN', 'RTR-MUSTER', 'FE-ISP', 'MAILCOW']) {
       expect(inKachel('noc-subsysteme', s), findsOneWidget, reason: s);
     }
@@ -168,24 +168,24 @@ void main() {
 
   testWidgets('NOC: UniFi – Geraete, Clients, WAN mit Durchsatz, WLANs, Top-APs', (t) async {
     await zeigen(t);
-    expect(find.text('UNIFI · SITE DEFAULT'), findsOneWidget);
+    expect(find.text('UNIFI · STANDORT «DEFAULT»'), findsOneWidget);
     expect(find.text('· 203.0.113.5'), findsOneWidget);
     expect(inKachel('noc-geraete', '13'), findsOneWidget);
     expect(inKachel('noc-geraete', '/ 14'), findsOneWidget);
     expect(inKachel('noc-geraete', '6/6 APs · 6/7 Switches · 1/1 GW'), findsOneWidget);
     expect(inKachel('noc-clients', '87'), findsOneWidget);
-    expect(inKachel('noc-clients', '61 WiFi · 26 wired · 4 guest'), findsOneWidget);
-    expect(inKachel('noc-wan', 'UP'), findsOneWidget);
+    expect(inKachel('noc-clients', '61 WLAN · 26 Kabel · 4 Gast'), findsOneWidget);
+    expect(inKachel('noc-wan', 'LÄUFT'), findsOneWidget);
     expect(inKachel('noc-wan', 'UDM Pro'), findsOneWidget);
     expect(inKachel('noc-wan', '12.3 Mbps'), findsOneWidget);
     expect(inKachel('noc-wan', '2.00 Mbps'), findsOneWidget);
-    expect(inKachel('noc-wan', 'uptime 3d 05:12'), findsOneWidget);
+    expect(inKachel('noc-wan', 'läuft seit 3d 05:12'), findsOneWidget);
     expect(find.byKey(const ValueKey('noc-wan-verlauf')), findsOneWidget);
     expect(inKachel('noc-wlans', '5'), findsOneWidget);
-    expect(inKachel('noc-wlans', '/ 7 total'), findsOneWidget);
-    expect(inKachel('noc-aps', '2 APs gelistet'), findsOneWidget);
+    expect(inKachel('noc-wlans', '/ 7 insgesamt'), findsOneWidget);
+    expect(inKachel('noc-aps', '2 Access Points'), findsOneWidget);
     expect(inKachel('noc-aps', 'AP-RW9-EG'), findsOneWidget);
-    expect(inKachel('noc-aps', '21 Cli'), findsOneWidget);
+    expect(inKachel('noc-aps', '21 Geräte'), findsOneWidget);
   });
 
   testWidgets('NOC: UniFi nicht erreichbar und WAN unten werden gezeigt', (t) async {
@@ -194,8 +194,8 @@ void main() {
       a.tk.nocUnifi['error'] = 'timeout';
       (a.tk.nocUnifi['wan'] as Map)['up'] = false;
     });
-    expect(find.text('UDM unreachable · timeout'), findsOneWidget);
-    expect(inKachel('noc-wan', 'DOWN'), findsOneWidget);
+    expect(find.text('UDM nicht erreichbar · timeout'), findsOneWidget);
+    expect(inKachel('noc-wan', 'AUSFALL'), findsOneWidget);
   });
 
   testWidgets('NOC: laedt von selbst alle 30 Sekunden neu', (t) async {
@@ -213,7 +213,7 @@ void main() {
     await t.pump(const Duration(seconds: 65));
     await t.pumpAndSettle();
     expect(abrufe(a, '/api/isp/noc/dashboard'), 2);
-    expect(find.text('NETWORK · OPS · COCKPIT'), findsNothing);
+    expect(find.text('NETZ · BETRIEB · LAGEBILD'), findsNothing);
   });
 
   testWidgets('NOC: Rolle entzogen – 403 als Hinweis im Lagebild, «NOW» laedt wieder', (t) async {
@@ -222,7 +222,7 @@ void main() {
     expect(inKachel('noc-outbound', '812'), findsNothing);
     expect(lampe(t, 'noc-svc-wetter'), NocLampe.rot);
     a.tk.nocVerboten = false;
-    await t.tap(find.text('↻ NOW'));
+    await t.tap(find.text('↻ JETZT'));
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('noc-fehler')), findsNothing);
     expect(inKachel('noc-outbound', '812'), findsOneWidget);
@@ -236,7 +236,7 @@ void main() {
   testWidgets('Bewohner: kein Technik-Bereich, keine Abfrage des Lagebilds', (t) async {
     final a = await zeigen(t, technik: false);
     expect(find.descendant(of: find.byType(NavigationBar), matching: find.text('Technik')), findsNothing);
-    expect(find.text('NOC'), findsNothing);
+    expect(find.text('Lagebild (NOC)'), findsNothing);
     expect(a.anfragen.where((x) => x.pfad.startsWith('/api/isp/noc/')), isEmpty);
   });
 }

@@ -103,7 +103,7 @@ void main() {
   testWidgets('Web-Routing: Liste zeigt Stand, Ziel und DNS-Anleitung; nur eigene Routen', (t) async {
     await zeigen(t, routing);
     expect(find.text('Web-Routing'), findsOneWidget);
-    expect(find.textContaining('Reverse-Proxy: Ein Name im Internet'), findsOneWidget);
+    expect(find.textContaining('Eigene Webadresse: Ein Name im Internet'), findsOneWidget);
     expect(find.text('public.beispiel.example'), findsOneWidget); // CNAME-Ziel aus dns-info
     expect(inKarte('route-61', 'cloud.beispiel.example'), findsOneWidget);
     expect(inKarte('route-61', 'DNS prüft'), findsOneWidget);
@@ -135,9 +135,9 @@ void main() {
     expect(find.text('cloud.beispiel.example'), findsNothing);
   });
 
-  testWidgets('Reverse-Proxy anlegen: Name vorab geprueft, klein gesendet, Internet als Vorgabe aus', (t) async {
+  testWidgets('Webadresse anlegen: Name vorab geprueft, klein gesendet, Internet als Vorgabe aus', (t) async {
     final l = await zeigen(t, routing);
-    await t.tap(find.widgetWithText(FilledButton, 'Reverse-Proxy anlegen'));
+    await t.tap(find.widgetWithText(FilledButton, 'Webadresse anlegen'));
     await t.pumpAndSettle();
     expect(t.widget<SwitchListTile>(find.widgetWithText(SwitchListTile, 'Im Internet erreichbar')).value, isFalse);
     expect(t.widget<SwitchListTile>(find.widgetWithText(SwitchListTile, 'Anmeldung verlangen')).value, isFalse);
@@ -148,7 +148,7 @@ void main() {
     expect(find.textContaining('Bitte das Ziel eintragen'), findsOneWidget);
 
     await t.enterText(feld('Name im Internet (Hostname)'), 'meine cloud');
-    await t.enterText(feld('Ziel (Backend-URL)'), 'http://192.168.99.30:8080');
+    await t.enterText(feld('Ziel: Adresse deines Geräts (Backend-URL)'), 'http://192.168.99.30:8080');
     await t.tap(find.widgetWithText(FilledButton, 'Route anlegen'));
     await t.pumpAndSettle();
     expect(find.textContaining('kein gültiger Name'), findsOneWidget);
@@ -167,18 +167,18 @@ void main() {
     expect(post.pfad, '/api/isp/reverse-proxy');
     expect(post.koerper, {'hostname': 'neu.beispiel.example', 'backend_url': 'http://192.168.99.30:8080', 'public': false, 'auth_required': false, 'notizen': null, 'owner_group': null});
     // zurueck in der Liste: neu geladen, mit Meldung; fuer Bewohner nie sofort aktiv
-    expect(find.textContaining('Route angelegt.'), findsOneWidget);
+    expect(find.textContaining('Die Webadresse ist angelegt.'), findsOneWidget);
     final neu = find.ancestor(of: find.text('neu.beispiel.example'), matching: find.byWidgetPredicate((w) => w.key is ValueKey<String> && (w.key as ValueKey<String>).value.startsWith('route-')));
     expect(find.descendant(of: neu, matching: find.text('DNS prüft')), findsOneWidget);
   });
 
-  testWidgets('Reverse-Proxy anlegen: Schalter gehen als public und auth_required mit; DNS stimmt schon -> wartet auf die Technik', (t) async {
+  testWidgets('Webadresse anlegen: Schalter gehen als public und auth_required mit; DNS stimmt schon -> wartet auf die Technik', (t) async {
     final l = _Leitung()..web.dnsStimmt.add('foto.beispiel.example');
     await zeigen(t, routing, leitung: l);
-    await t.tap(find.widgetWithText(FilledButton, 'Reverse-Proxy anlegen'));
+    await t.tap(find.widgetWithText(FilledButton, 'Webadresse anlegen'));
     await t.pumpAndSettle();
     await t.enterText(feld('Name im Internet (Hostname)'), 'foto.beispiel.example');
-    await t.enterText(feld('Ziel (Backend-URL)'), 'https://fotos.anderswo.example');
+    await t.enterText(feld('Ziel: Adresse deines Geräts (Backend-URL)'), 'https://fotos.anderswo.example');
     await t.tap(find.text('Im Internet erreichbar'));
     await t.tap(find.text('Anmeldung verlangen'));
     await t.enterText(feld('Notizen (freiwillig)'), 'Fotoalbum');
@@ -190,7 +190,7 @@ void main() {
     expect(find.text('DNS ok — Backend wartet auf Admin-Freigabe'), findsOneWidget);
   });
 
-  testWidgets('Reverse-Proxy anlegen: «Gehört» bietet nur die eigenen Betriebsgruppen an und geht als owner_group mit', (t) async {
+  testWidgets('Webadresse anlegen: «Gehört» bietet nur die eigenen Betriebsgruppen an und geht als owner_group mit', (t) async {
     t.view.physicalSize = const Size(412, 3000);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -210,7 +210,7 @@ void main() {
     await t.tap(find.text('der Gruppe Technik').last);
     await t.pumpAndSettle();
     await t.enterText(feld('Name im Internet (Hostname)'), 'status.beispiel.example');
-    await t.enterText(feld('Ziel (Backend-URL)'), 'http://192.168.99.40:3000');
+    await t.enterText(feld('Ziel: Adresse deines Geräts (Backend-URL)'), 'http://192.168.99.40:3000');
     await t.tap(find.widgetWithText(FilledButton, 'Route anlegen'));
     await t.pumpAndSettle();
     expect((l.letzte('POST').koerper as Map)['owner_group'], 'technik');
@@ -364,14 +364,14 @@ void main() {
     expect(find.text('cloud.beispiel.example'), findsNothing);
   });
 
-  testWidgets('Mail-Relays: Liste zeigt Stand und Ziel; Smarthost mit CNAMEs, nach dem Pruefen relayhost; kein Schluessel', (t) async {
+  testWidgets('Eigene Mail-Domain (Mail-Relay): Liste zeigt Stand und Ziel; Smarthost mit CNAMEs, nach dem Pruefen relayhost; kein Schluessel', (t) async {
     final l = await zeigen(t, relays);
     expect(find.textContaining('Der MX-Eintrag zeigt auf pmg.rosenweg4303.ch, Rosenweg filtert Spam'), findsOneWidget);
     expect(inKarte('relay-65', 'muster-verein.example'), findsOneWidget);
     expect(inKarte('relay-65', 'MX prüft'), findsOneWidget);
     expect(inKarte('relay-65', '→ mail.muster-verein.example:25'), findsOneWidget);
     expect(inKarte('relay-65', 'MX prüfen'), findsOneWidget);
-    expect(inKarte('relay-65', 'Versand über den Smarthost'), findsNothing);
+    expect(inKarte('relay-65', 'Mails versenden über Rosenweg (Smarthost)'), findsNothing);
     expect(inKarte('relay-66', 'aktiv'), findsOneWidget);
     expect(inKarte('relay-66', '→ 192.168.99.25:587'), findsOneWidget);
     expect(inKarte('relay-66', 'MX prüfen'), findsNothing);
@@ -391,12 +391,12 @@ void main() {
     expect(find.text('Trage diese CNAMEs in deiner DNS-Zone ein:'), findsNothing);
   });
 
-  testWidgets('Mail-Relay erfassen: Domain, Ziel und Port vorab geprueft; Koerper wie im Web', (t) async {
+  testWidgets('Mail-Domain erfassen: Domain, Ziel und Port vorab geprueft; Koerper wie im Web', (t) async {
     final l = await zeigen(t, relays);
     await t.tap(find.widgetWithText(FilledButton, 'Domain hinzufügen'));
     await t.pumpAndSettle();
     expect(find.textContaining('MX-Eintrag mit Priorität 10 auf pmg.rosenweg4303.ch'), findsOneWidget);
-    await t.tap(find.widgetWithText(FilledButton, 'Mail-Relay erfassen'));
+    await t.tap(find.widgetWithText(FilledButton, 'Mail-Domain erfassen'));
     await t.pumpAndSettle();
     expect(find.text('Bitte den Namen eintragen.'), findsOneWidget);
     expect(find.text('Bitte den Ziel-Host eintragen.'), findsOneWidget);
@@ -404,7 +404,7 @@ void main() {
     await t.enterText(feld('Domain'), '*.Neue-Domain.example'); // fuer Mail kein Stern
     await t.enterText(feld('Ziel-Host'), 'mail_server');
     await t.enterText(feld('Port').first, '70000');
-    await t.tap(find.widgetWithText(FilledButton, 'Mail-Relay erfassen'));
+    await t.tap(find.widgetWithText(FilledButton, 'Mail-Domain erfassen'));
     await t.pumpAndSettle();
     expect(find.textContaining('kein gültiger Name'), findsOneWidget);
     expect(find.text('Ein Name wie mail.beispiel.ch oder eine IP-Adresse.'), findsOneWidget);
@@ -412,14 +412,14 @@ void main() {
     expect(l.anfragen.where((a) => a.methode == 'POST'), isEmpty);
 
     await t.enterText(feld('Port').first, '0');
-    await t.tap(find.widgetWithText(FilledButton, 'Mail-Relay erfassen'));
+    await t.tap(find.widgetWithText(FilledButton, 'Mail-Domain erfassen'));
     await t.pumpAndSettle();
     expect(find.text('Eine Zahl von 1 bis 65535.'), findsOneWidget);
 
     await t.enterText(feld('Domain'), 'Neue-Domain.example');
     await t.enterText(feld('Ziel-Host'), '192.168.99.26');
     await t.enterText(feld('Port').first, '587');
-    await t.tap(find.widgetWithText(FilledButton, 'Mail-Relay erfassen'));
+    await t.tap(find.widgetWithText(FilledButton, 'Mail-Domain erfassen'));
     await t.pumpAndSettle();
     final post = l.letzte('POST');
     expect(post.pfad, '/api/isp/mail-relays');
@@ -437,12 +437,12 @@ void main() {
       'smtps_port': 465,
       'notizen': null,
     });
-    expect(find.textContaining('Mail-Relay erfasst.'), findsOneWidget);
+    expect(find.textContaining('Die Mail-Domain ist erfasst.'), findsOneWidget);
     expect(find.text('neue-domain.example'), findsOneWidget);
     expect(find.text('MX prüft'), findsNWidgets(2));
   });
 
-  testWidgets('Mail-Relay erfassen: Postfach-Zugriff aufklappbar, leerer Port = 25, schon vergebene Domain', (t) async {
+  testWidgets('Mail-Domain erfassen: Postfach-Zugriff aufklappbar, leerer Port = 25, schon vergebene Domain', (t) async {
     final l = await zeigen(t, relays);
     await t.tap(find.widgetWithText(FilledButton, 'Domain hinzufügen'));
     await t.pumpAndSettle();
@@ -456,7 +456,7 @@ void main() {
     await t.enterText(feld('DKIM-Selector (freiwillig)'), 'mail2026');
     await t.enterText(feld('IMAP: Name (SNI)'), 'imap.postfach.example');
     await t.enterText(feld('IMAP: Server dahinter'), '10.0.5');
-    await t.tap(find.widgetWithText(FilledButton, 'Mail-Relay erfassen'));
+    await t.tap(find.widgetWithText(FilledButton, 'Mail-Domain erfassen'));
     await t.pumpAndSettle();
     expect(find.text('Ein Name wie mail.beispiel.ch oder eine IP-Adresse.'), findsOneWidget);
     expect(l.anfragen.where((a) => a.methode == 'POST'), isEmpty);
@@ -464,7 +464,7 @@ void main() {
     await t.enterText(feld('IMAP: Server dahinter'), '10.0.5.10');
     await t.enterText(feld('SMTPS: Server dahinter'), 'smtp.postfach.example');
     await t.enterText(feld('Port').last, '587');
-    await t.tap(find.widgetWithText(FilledButton, 'Mail-Relay erfassen'));
+    await t.tap(find.widgetWithText(FilledButton, 'Mail-Domain erfassen'));
     await t.pumpAndSettle();
     expect(l.letzte('POST').koerper, {
       'domain': 'postfach.example',
@@ -486,7 +486,7 @@ void main() {
     await t.pumpAndSettle();
     await t.enterText(feld('Domain'), 'haus9.example');
     await t.enterText(feld('Ziel-Host'), '192.168.99.27');
-    await t.tap(find.widgetWithText(FilledButton, 'Mail-Relay erfassen'));
+    await t.tap(find.widgetWithText(FilledButton, 'Mail-Domain erfassen'));
     await t.pumpAndSettle();
     expect(find.text('Domain bereits registriert'), findsOneWidget);
   });
@@ -502,13 +502,13 @@ void main() {
     l.web.mxStimmt.add('muster-verein.example');
     await t.tap(inKarte('relay-65', 'MX prüfen'));
     await t.pumpAndSettle();
-    expect(find.text('MX stimmt – wartet auf die Freigabe durch die Technik.'), findsOneWidget);
+    expect(find.text('MX stimmt – wartet auf die Technik.'), findsOneWidget);
     expect(inKarte('relay-65', 'wartet auf die Technik'), findsOneWidget);
     expect(inKarte('relay-65', 'MX prüfen'), findsNothing);
 
     await t.tap(inKarte('relay-65', 'Löschen'));
     await t.pumpAndSettle();
-    expect(find.text('Mail-Relay löschen?'), findsOneWidget);
+    expect(find.text('Mail-Domain löschen?'), findsOneWidget);
     await t.tap(find.widgetWithText(FilledButton, 'Löschen'));
     await t.pumpAndSettle();
     expect(l.letzte('DELETE').pfad, '/api/isp/mail-relays/65');
@@ -520,7 +520,7 @@ void main() {
     await zeigen(t, routing, groesse: const Size(1280, 2400));
     expect(find.text('Web-Routing'), findsOneWidget);
     await zeigen(t, relays, groesse: const Size(1280, 2400));
-    expect(find.text('Mail-Relays'), findsWidgets);
+    expect(find.text('Eigene Mail-Domain (Mail-Relay)'), findsWidgets);
   });
   testWidgets('Portweiterleitung: Gerät an einem allgemeinen Anschluss nie aus dem Internet', (t) async {
     final daten = PortDaten.aus({
@@ -550,8 +550,8 @@ void main() {
     await t.tap(find.textContaining('Kellergerät').last);
     await t.pumpAndSettle();
     expect(find.byType(SwitchListTile), findsNothing);
-    expect(find.textContaining('nur im Rosenweg-Netz, nicht aus dem Internet'), findsOneWidget);
-    expect(find.textContaining('Nur im Rosenweg-Netz, aus den gewählten Häusern'), findsOneWidget);
+    expect(find.textContaining('nur für Nachbarn im Rosenweg erreichbar, nicht aus dem Internet'), findsOneWidget);
+    expect(find.textContaining('Nur für Nachbarn im Rosenweg, aus den gewählten Häusern'), findsOneWidget);
     await t.enterText(find.widgetWithText(TextField, 'Port am Gerät'), '8080');
     await t.enterText(find.widgetWithText(TextField, 'Bezeichnung'), 'Sensor Keller');
     await t.tap(find.text('Beantragen'));

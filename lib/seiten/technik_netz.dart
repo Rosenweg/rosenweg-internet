@@ -7,6 +7,7 @@ import '../daten_technik_berichte.dart' show tkTagEingabe, tkTagLesen, tkZeitGen
 import '../daten_technik_netz.dart';
 import '../daten_technik_ports.dart' show tkFehlerText;
 import '../dienste.dart';
+import '../texte.dart';
 
 const _rahmen = OutlineInputBorder();
 const _fest = TextStyle(fontFamily: 'monospace');
@@ -19,7 +20,7 @@ class _AdminFehler extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Hinweis(fehler is KeineBerechtigung ? 'Keine Berechtigung: Dieser Bereich braucht Admin-Rechte. (${tkFehlerText(fehler)})' : 'Nicht ladbar: ${tkFehlerText(fehler)}', art: HinweisArt.fehler),
+        Hinweis(fehler is KeineBerechtigung ? 'Keine Berechtigung: Dieser Bereich braucht Admin-Rechte. (${tkFehlerText(fehler)})' : 'Das liess sich nicht laden (${tkFehlerText(fehler)}).', art: HinweisArt.fehler),
         const SizedBox(height: 8),
         OutlinedButton.icon(onPressed: nochmals, icon: const Icon(Icons.refresh), label: const Text('Nochmals versuchen')),
       ]);
@@ -335,7 +336,7 @@ class _TkDmarcSeiteState extends State<TkDmarcSeite> {
                   Text('Anzahl ${z.anzahl}', style: t.bodySmall),
                   StatusSchild('DKIM ${z.dkim}', art: _ergebnis(z.dkim)),
                   StatusSchild('SPF ${z.spf}', art: _ergebnis(z.spf)),
-                  Text('Disposition: ${z.disposition}', style: t.bodySmall),
+                  Text('Behandlung (Disposition): ${z.disposition}', style: t.bodySmall),
                 ]),
                 for (final d in z.details) Text(d, style: grau),
               ]),
@@ -351,12 +352,12 @@ class _TkDmarcSeiteState extends State<TkDmarcSeite> {
     final t = Theme.of(context).textTheme;
     final s = _stand;
     return ListView(padding: const EdgeInsets.all(16), children: [
-      Text('DMARC Reports', style: t.titleMedium),
+      Text(mitFach('Mail-Berichte anderer Server', 'DMARC'), style: t.titleMedium),
       const SizedBox(height: 4),
-      Text('E-Mail-Authentifizierungs-Berichte (SPF, DKIM, DMARC)', style: t.bodySmall),
+      Text('Kommen unsere E-Mails bei anderen als echt an? Geprüft werden SPF, DKIM und DMARC.', style: t.bodySmall),
       const SizedBox(height: 10),
       if (_fehler != null) _AdminFehler(fehler: _fehler!, nochmals: _laden),
-      if (s == null && _fehler == null) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('Lade DMARC-Reports…'))),
+      if (s == null && _fehler == null) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('Lade DMARC-Berichte…'))),
       if (s != null) ...[
         Wrap(spacing: 10, runSpacing: 10, children: [
           _kachel(context, 'dmarc-geprueft', '${s.geprueft}', 'E-Mails geprüft'),
@@ -370,14 +371,14 @@ class _TkDmarcSeiteState extends State<TkDmarcSeite> {
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('DNS Konfiguration', style: t.titleSmall),
+              Text('DNS-Einstellungen', style: t.titleSmall),
               _dns(context, 'SPF', 'v=spf1 include:_spf.mx.cloudflare.net include:spf.smtp2go.com ~all'),
               _dns(context, 'DMARC', 'p=quarantine; adkim=s; aspf=s'),
               _dns(context, 'DKIM', 'Cloudflare + SMTP2GO'),
             ]),
           ),
         ),
-        if (s.liste.isEmpty) Padding(padding: const EdgeInsets.all(24), child: Center(child: Text('Keine DMARC-Reports gefunden', style: TextStyle(color: f.onSurfaceVariant)))),
+        if (s.liste.isEmpty) Padding(padding: const EdgeInsets.all(24), child: Center(child: Text('Keine DMARC-Berichte gefunden', style: TextStyle(color: f.onSurfaceVariant)))),
         for (final (i, r) in s.liste.indexed) _bericht(context, i, r),
       ],
     ]);
@@ -437,7 +438,7 @@ class _TkNetzwerkSeiteState extends State<TkNetzwerkSeite> {
     return ListView(padding: const EdgeInsets.all(16), children: [
       Text('Netzwerk', style: t.titleMedium),
       const SizedBox(height: 4),
-      Text('UniFi Geräte, Clients und Admin-Dienste', style: t.bodySmall),
+      Text('UniFi-Geräte, verbundene Geräte und Dienste der Verwaltung', style: t.bodySmall),
       const SizedBox(height: 10),
       if (_fehler != null) _AdminFehler(fehler: _fehler!, nochmals: _laden),
       if (s == null && _fehler == null) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
@@ -450,7 +451,7 @@ class _TkNetzwerkSeiteState extends State<TkNetzwerkSeite> {
           _kachel(context, 'netz-switches', '6', 'Switches'),
         ]),
         const SizedBox(height: 16),
-        Text('UniFi Geräte', style: t.titleSmall),
+        Text('UniFi-Geräte', style: t.titleSmall),
         const SizedBox(height: 4),
         Text('Geräte-Details sind im UniFi Controller einsehbar (nur im Haus oder per VPN erreichbar).', style: t.bodySmall),
         Wrap(spacing: 8, children: [
@@ -458,9 +459,9 @@ class _TkNetzwerkSeiteState extends State<TkNetzwerkSeite> {
           TextButton.icon(onPressed: () => _oeffnen('https://github.com/Rosenweg/Website/blob/main/docs/unifi.md'), icon: const Icon(Icons.description_outlined, size: 18), label: const Text('Technische Dokumentation (docs/unifi.md)')),
         ]),
         const SizedBox(height: 12),
-        Text('Aktive Clients', style: t.titleSmall),
+        Text('Verbundene Geräte (Clients)', style: t.titleSmall),
         const SizedBox(height: 6),
-        if (s.netze.isEmpty) Text('Lade Client-Daten…', style: TextStyle(color: f.onSurfaceVariant)),
+        if (s.netze.isEmpty) Text('Lade verbundene Geräte…', style: TextStyle(color: f.onSurfaceVariant)),
         Wrap(spacing: 10, runSpacing: 10, children: [
           for (final (i, n) in s.netze.indexed)
             Container(
@@ -470,7 +471,7 @@ class _TkNetzwerkSeiteState extends State<TkNetzwerkSeite> {
               decoration: BoxDecoration(border: Border.all(color: f.outlineVariant), borderRadius: BorderRadius.circular(10)),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(n.netz.isEmpty ? '?' : n.netz, style: t.titleSmall),
-                Text('${n.clients} Clients · ${n.events} Events', style: t.bodySmall?.copyWith(color: f.onSurfaceVariant)),
+                Text('${n.clients} Geräte · ${n.events} Ereignisse', style: t.bodySmall?.copyWith(color: f.onSurfaceVariant)),
               ]),
             ),
         ]),

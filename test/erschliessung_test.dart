@@ -13,7 +13,7 @@ void main() {
     expect(erschlBemerkungFehler('x' * 1001), isNotNull);
   });
 
-  test('Daten lesen: Objekte, Arten und Kostenhinweis kommen vom Server', () {
+  test('Daten lesen: Wohnung oder Raume, Arten und Kostenhinweis kommen vom Server', () {
     final at = ErschlAttrappe();
     final d = ErschlDaten.aus(at.anfrage('GET', pfad, {}, ohneAnschluss: true)!.json as Map<String, dynamic>);
     expect(d.objekte.single.bezeichnung, 'RW11-2.OG');
@@ -53,10 +53,10 @@ void main() {
     expect(at.anfrage('POST', pfad, k(), ohneAnschluss: false)!.status, 403);
     expect(at.anfrage('POST', pfad, k(), ohneAnschluss: true)!.status, 200);
     expect(at.anfrage('POST', pfad, k(), ohneAnschluss: true)!.status, 409); // laeuft schon
-    // mit offenem Antrag ist das Objekt nicht mehr waehlbar
+    // mit offenem Antrag ist das Wohnung oder Raum nicht mehr waehlbar
     expect((at.anfrage('GET', pfad, {}, ohneAnschluss: true)!.json as Map)['objekte'], isEmpty);
     expect(at.anfrage('DELETE', '$pfad/999', {}, ohneAnschluss: true)!.status, 404);
-    // zurueckziehen: der Antrag bleibt als «zurueckgezogen» stehen, das Objekt ist wieder waehlbar
+    // zurueckziehen: der Antrag bleibt als «zurueckgezogen» stehen, das Wohnung oder Raum ist wieder waehlbar
     expect(at.anfrage('DELETE', '$pfad/${at.antraege.single['id']}', {}, ohneAnschluss: true)!.status, 200);
     expect(at.antraege.single['status'], 'zurueckgezogen');
     expect((at.anfrage('GET', pfad, {}, ohneAnschluss: true)!.json as Map)['objekte'], isNotEmpty);

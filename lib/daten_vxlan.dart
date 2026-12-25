@@ -103,8 +103,8 @@ class VxGegenstelle {
       );
 
   String? get statusText => switch (freigabe) {
-        'wartet' => wartetAuf == 'technik' ? 'wartet auf die Technik' : 'wartet auf die Wohnung dieses Adressblocks',
-        'abgelehnt' => 'nicht freigegeben',
+        'wartet' => wartetAuf == 'technik' ? 'wartet auf die Technik' : 'wartet auf die Wohnung, der die Adresse gehört',
+        'abgelehnt' => 'abgelehnt',
         _ => null,
       };
 }
@@ -332,7 +332,7 @@ class VxFormular {
         return b['besitzerin'] == true ? null : 'braucht die Zustimmung von ${_t(b['bezeichnung']) ?? 'dieser Wohnung'}';
       }
     }
-    if ((o3 - 9) % 10 == 0 && o4 >= einheitVon && o4 <= einheitBis) return 'braucht die Zustimmung der Wohnung dieses Adressblocks';
+    if ((o3 - 9) % 10 == 0 && o4 >= einheitVon && o4 <= einheitBis) return 'braucht die Zustimmung der Wohnung, der die Adresse gehört';
     return 'ausserhalb der Wohnungsblöcke: Antrag an die Technik (sie wird Besitzerin)';
   }
 

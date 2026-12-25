@@ -73,7 +73,7 @@ void main() {
     for (final knopf in ['Jetzt', 'Neuer Code', 'Sperren']) {
       expect(inAp(1, knopf), findsOneWidget);
     }
-    expect(inAp(1, 'Entfernen'), findsNothing);
+    expect(inAp(1, 'Löschen'), findsNothing);
 
     expect(inAp(2, 'Betriebsart: Ausserhalb (Tunnel)'), findsOneWidget);
     expect(inAp(2, 'Netze: 3 VLANs'), findsOneWidget);
@@ -88,7 +88,7 @@ void main() {
     expect(find.byKey(const ValueKey('ap-vorkoster-3')), findsNothing);
 
     expect(inAp(4, 'gesperrt'), findsOneWidget);
-    expect(inAp(4, 'Entfernen'), findsOneWidget);
+    expect(inAp(4, 'Löschen'), findsOneWidget);
     expect(inAp(4, 'Sperren'), findsNothing);
     expect(inAp(4, 'Neuer Code'), findsNothing);
   });
@@ -189,7 +189,7 @@ void main() {
     final a = await zeigen(t);
     await tippen(t, inAp(2, 'Sperren'));
     expect(find.text('«Ferienhaus» sperren?'), findsOneWidget);
-    expect(find.text('Das Gerät bekommt keine Passwörter mehr, sein Tunnel wird entfernt.'), findsOneWidget);
+    expect(find.text('Das Gerät bekommt keine Passwörter mehr, sein Tunnel wird gelöscht.'), findsOneWidget);
     expect(find.text('Die Passwörter, die es schon kennt, bleiben gültig, bis sie in UniFi geändert werden.'), findsOneWidget);
     await t.tap(find.text('Abbrechen'));
     await t.pumpAndSettle();
@@ -201,17 +201,17 @@ void main() {
     expect(schreibend(a).single.pfad, '/api/accesspoints/2/sperren');
     expect(find.textContaining('«Ferienhaus» ist gesperrt. Die WLAN-Passwörter, die das Gerät kannte, bleiben gültig'), findsOneWidget);
     expect(inAp(2, 'gesperrt'), findsOneWidget);
-    expect(inAp(2, 'Entfernen'), findsOneWidget);
+    expect(inAp(2, 'Löschen'), findsOneWidget);
     expect(inAp(2, 'Sperren'), findsNothing);
 
     a.tk.apTunnelBleibt = true;
     await tippen(t, inAp(3, 'Sperren'));
     await t.tap(find.widgetWithText(FilledButton, 'Sperren'));
     await t.pumpAndSettle();
-    expect(find.textContaining('«Werkstatt» ist gesperrt, aber der Tunnel konnte nicht entfernt werden'), findsOneWidget);
-    await tippen(t, inAp(3, 'Entfernen'));
-    expect(find.text('«Werkstatt» endgültig aus der Liste entfernen?'), findsOneWidget);
-    await t.tap(find.widgetWithText(FilledButton, 'Entfernen'));
+    expect(find.textContaining('«Werkstatt» ist gesperrt, aber der Tunnel liess sich nicht löschen'), findsOneWidget);
+    await tippen(t, inAp(3, 'Löschen'));
+    expect(find.text('«Werkstatt» endgültig löschen?'), findsOneWidget);
+    await t.tap(find.widgetWithText(FilledButton, 'Löschen'));
     await t.pumpAndSettle();
     expect(schreibend(a).last.methode, 'DELETE');
     expect(schreibend(a).last.pfad, '/api/accesspoints/3');
@@ -219,11 +219,11 @@ void main() {
     expect(find.byKey(const ValueKey('ap-3')), findsOneWidget);
 
     a.tk.apTunnelBleibt = false;
-    await tippen(t, inAp(4, 'Entfernen'));
-    await t.tap(find.widgetWithText(FilledButton, 'Entfernen'));
+    await tippen(t, inAp(4, 'Löschen'));
+    await t.tap(find.widgetWithText(FilledButton, 'Löschen'));
     await t.pumpAndSettle();
     expect(schreibend(a).last.pfad, '/api/accesspoints/4');
-    expect(find.text('«Alt» ist entfernt.'), findsOneWidget);
+    expect(find.text('«Alt» ist gelöscht.'), findsOneWidget);
     expect(find.byKey(const ValueKey('ap-4')), findsNothing);
   });
 

@@ -10,6 +10,7 @@ import '../daten.dart';
 import '../dienste.dart';
 import '../qr_bild.dart';
 import '../wireguard.dart';
+import '../texte.dart';
 
 /// VPN: die VPN-Konten (WireGuard) der Person. Vorgabe: der Schluessel entsteht auf diesem Geraet, an die
 /// API geht nur der oeffentliche (Entscheid Stefan 28.11.2026). Zusaetzlich wie im Web (Entscheid Stefan
@@ -78,7 +79,7 @@ class _VpnSeiteState extends State<VpnSeite> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            const Hinweis('Mit dem VPN bist du unterwegs im Netz deines Hauses, als wärst du zuhause. '
+            const Erklaerung('Mit dem VPN bist du unterwegs im Netz deines Hauses, als wärst du zuhause. '
                 'Du brauchst dafür die WireGuard-App. Ein VPN-Konto gilt für ein Gerät: lege für jedes Gerät ein eigenes an.'),
             const SizedBox(height: 12),
             // Der Knopf steht im Kopf der Liste (wie im Web) – kein schwebender Knopf, der eine Karte verdeckt
@@ -236,7 +237,7 @@ class _VpnNeuSeiteState extends State<VpnNeuSeite> {
     } catch (e) {
       if (mounted) {
         setState(() => _arbeitet = false);
-        zeigeMeldung(context, fehlerText(e), fehler: true);
+        zeigeFehler(context, e);
       }
     }
   }
@@ -253,7 +254,7 @@ class _VpnNeuSeiteState extends State<VpnNeuSeite> {
               : RosenwegInhalt(
                   child: ListView(padding: const EdgeInsets.all(16), children: [
                     if (o.isEmpty)
-                      const Hinweis('Ein VPN-Konto ins Hausnetz gibt es für Bewohner mit einer Wohnung im Rosenweg, ab dem Einzug.')
+                      const Erklaerung('Ein VPN-Konto ins Hausnetz gibt es für Bewohner mit einer Wohnung im Rosenweg, ab dem Einzug.')
                     else ...[
                       TextField(
                         controller: _name,
@@ -301,7 +302,7 @@ class _VpnNeuSeiteState extends State<VpnNeuSeite> {
                         ),
                         const SizedBox(height: 12),
                       ],
-                      Hinweis(switch (_weg) {
+                      Erklaerung(switch (_weg) {
                         VpnSchluesselWeg.geraet when !widget.dienste.vpn.dauerhaft => 'Der Schlüssel entsteht hier im Browser und wird nirgends gespeichert. '
                             'Rosenweg bekommt nur den öffentlichen Teil, mit dem niemand etwas anfangen kann. '
                             'Du bekommst QR-Code und Datei für die WireGuard-App genau einmal, gleich nach dem Anlegen: halte das Gerät bereit, das ins VPN soll.',
@@ -410,7 +411,7 @@ class _VpnKontoSeiteState extends State<VpnKontoSeite> {
       final k = await widget.api.vpnKonfiguration(widget.konto.id);
       if (mounted) setState(() => _konfig = k);
     } catch (e) {
-      if (mounted) zeigeMeldung(context, fehlerText(e), fehler: true);
+      if (mounted) zeigeFehler(context, e);
     } finally {
       if (mounted) setState(() => _holt = false);
     }
@@ -437,13 +438,13 @@ class _VpnKontoSeiteState extends State<VpnKontoSeite> {
       await widget.api.vpnUmbenennen(widget.konto.id, neu);
       if (mounted) setState(() => _name = neu);
     } catch (e) {
-      if (mounted) zeigeMeldung(context, fehlerText(e), fehler: true);
+      if (mounted) zeigeFehler(context, e);
     }
   }
 
   Future<void> _loeschen() async {
     final ja = await frage(context, 'VPN-Konto löschen?',
-        'Das VPN-Konto „$_name“ wird bei Rosenweg gelöscht und der Schlüssel auf diesem Gerät entfernt. Das Gerät kommt danach nicht mehr ins Hausnetz.',
+        'Das VPN-Konto „$_name“ wird bei Rosenweg gelöscht und der Schlüssel auf diesem Gerät gelöscht. Das Gerät kommt danach nicht mehr ins Hausnetz.',
         ja: 'Löschen', gefaehrlich: true);
     if (!ja || !mounted) return;
     try {
@@ -451,7 +452,7 @@ class _VpnKontoSeiteState extends State<VpnKontoSeite> {
       await widget.dienste.vpn.vergessen(widget.konto.id);
       if (mounted) Navigator.of(context).pop();
     } catch (e) {
-      if (mounted) zeigeMeldung(context, fehlerText(e), fehler: true);
+      if (mounted) zeigeFehler(context, e);
     }
   }
 
@@ -480,9 +481,9 @@ class _VpnKontoSeiteState extends State<VpnKontoSeite> {
           : RosenwegInhalt(
               child: ListView(padding: const EdgeInsets.all(16), children: [
                 if (k.gesperrt)
-                  Hinweis('Dieses VPN-Konto ist gesperrt${k.gesperrtGrund != null ? ' (${k.gesperrtGrund})' : ''}. Es kommt nicht mehr ins Hausnetz.')
+                  Hinweis('Dieses VPN-Konto ist gesperrt${k.gesperrtGrund != null ? ' (${k.gesperrtGrund})' : ''}. Es kommt nicht mehr ins Hausnetz.', art: HinweisArt.warnung)
                 else if (konfig == null && k.vomServerAbrufbar) ...[
-                  const Hinweis('Der Schlüssel dieses VPN-Kontos liegt auf dem Server (Rückfall für ältere Geräte). '
+                  const Erklaerung('Der Schlüssel dieses VPN-Kontos liegt auf dem Server (Rückfall für ältere Geräte). '
                       'Du kannst die Konfiguration und den QR-Code jederzeit wieder abrufen. Beides enthält den privaten Schlüssel.'),
                   const SizedBox(height: 8),
                   Align(
@@ -494,11 +495,11 @@ class _VpnKontoSeiteState extends State<VpnKontoSeite> {
                     ),
                   ),
                 ] else if (konfig == null && !widget.dienste.vpn.dauerhaft)
-                  const Hinweis('Im Browser wird kein Schlüssel gespeichert: QR-Code und Datei gab es einmal, gleich nach dem Anlegen. '
+                  const Erklaerung('Im Browser wird kein Schlüssel gespeichert: QR-Code und Datei gab es einmal, gleich nach dem Anlegen. '
                       'Der Schlüssel ist nur auf dem Gerät, das sie damals übernommen hat. '
                       'Für ein weiteres Gerät (oder wenn die Datei verloren ist) lege ein neues VPN-Konto an und lösche dieses.')
                 else if (konfig == null)
-                  const Hinweis('Der Schlüssel dieses VPN-Kontos liegt nicht auf diesem Gerät. Er bleibt dort, wo das Konto angelegt wurde. '
+                  const Erklaerung('Der Schlüssel dieses VPN-Kontos liegt nicht auf diesem Gerät. Er bleibt dort, wo das Konto angelegt wurde. '
                       'Lege hier ein neues VPN-Konto an, wenn du dieses Gerät verbinden willst.')
                 else
                   Geheim(

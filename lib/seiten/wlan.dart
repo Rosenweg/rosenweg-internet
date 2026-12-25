@@ -9,6 +9,7 @@ import 'package:rosenweg_basis/rosenweg_basis.dart';
 import '../daten.dart';
 import '../dienste.dart';
 import '../qr_bild.dart';
+import '../texte.dart';
 
 /// WLAN: das Haus-WLAN der Person (QR nur zum Scannen mit dem eigenen zweiten Geraet,
 /// Passwort erst nach "Zeigen", nichts zum Teilen) und das Gast-WLAN (QR gross, teilbar).
@@ -53,7 +54,7 @@ class _WlanSeiteState extends State<WlanSeite> {
         padding: const EdgeInsets.all(16),
         children: [
           if (d.karten.isEmpty)
-            const Hinweis('Für dich ist kein Haus-WLAN hinterlegt. Das gibt es für Bewohner ab dem Einzug. '
+            const Erklaerung('Für dich ist kein Haus-WLAN hinterlegt. Das gibt es für Bewohner ab dem Einzug. '
                 'Besuch und alle anderen nehmen das Gast-WLAN unten.'),
           for (final k in d.karten) ...[
             _HausKarte(karte: k, schutz: widget.dienste.schutz),

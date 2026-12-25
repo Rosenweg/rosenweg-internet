@@ -4,6 +4,7 @@ import 'package:rosenweg_basis/rosenweg_basis.dart';
 
 import '../daten.dart';
 import '../daten_web.dart';
+import '../texte.dart';
 
 const _fest = TextStyle(fontFamily: 'monospace');
 
@@ -55,7 +56,7 @@ class _WebRoutingSeiteState extends State<WebRoutingSeite> {
     final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => WebRouteNeuSeite(api: widget.api, dns: _dns)));
     if (ok != true) return;
     await _laden();
-    if (mounted) zeigeMeldung(context, 'Route angelegt. Sie wird aktiv, sobald das DNS stimmt und die Technik das Ziel freigegeben hat.');
+    if (mounted) zeigeMeldung(context, 'Die Webadresse ist angelegt. Sie geht, sobald das DNS stimmt und die Technik das Ziel bewilligt hat.');
   }
 
   Future<void> _umleitungNeu() async {
@@ -75,7 +76,7 @@ class _WebRoutingSeiteState extends State<WebRoutingSeite> {
       await showDialog<void>(context: context, builder: (_) => DnsDialog(pruefung: p, einrichten: () => widget.api.webRouteDnsEinrichten(r.id)));
       if (mounted) await _laden();
     } catch (e) {
-      if (mounted) zeigeMeldung(context, fehlerText(e), fehler: true);
+      if (mounted) zeigeFehler(context, e);
     } finally {
       if (mounted) setState(() => _prueft = null);
     }
@@ -90,7 +91,7 @@ class _WebRoutingSeiteState extends State<WebRoutingSeite> {
       setState(() => _prueft = null);
       await showDialog<void>(context: context, builder: (_) => DnsDialog(pruefung: p));
     } catch (e) {
-      if (mounted) zeigeMeldung(context, fehlerText(e), fehler: true);
+      if (mounted) zeigeFehler(context, e);
     } finally {
       if (mounted) setState(() => _prueft = null);
     }
@@ -104,7 +105,7 @@ class _WebRoutingSeiteState extends State<WebRoutingSeite> {
     try {
       await widget.api.webRouteLoeschen(r.id);
     } catch (e) {
-      if (mounted) zeigeMeldung(context, fehlerText(e), fehler: true);
+      if (mounted) zeigeFehler(context, e);
     }
     await _laden();
   }
@@ -117,7 +118,7 @@ class _WebRoutingSeiteState extends State<WebRoutingSeite> {
     try {
       await widget.api.umleitungLoeschen(u.id);
     } catch (e) {
-      if (mounted) zeigeMeldung(context, fehlerText(e), fehler: true);
+      if (mounted) zeigeFehler(context, e);
     }
     await _laden();
   }
@@ -130,19 +131,19 @@ class _WebRoutingSeiteState extends State<WebRoutingSeite> {
     return RefreshIndicator(
       onRefresh: _laden,
       child: ListView(padding: const EdgeInsets.all(16), children: [
-        const Hinweis('Reverse-Proxy: Ein Name im Internet (z. B. cloud.beispiel.ch) führt zu einem Gerät in deinem Netz. '
-            'Umleitung: Ein Name leitet auf eine andere Adresse weiter.'),
+        const Erklaerung('Eigene Webadresse: Ein Name im Internet (z. B. cloud.beispiel.ch) zeigt auf ein Gerät in deinem Netz. '
+            'Weiterleiten: Ein Name schickt den Browser zu einer anderen Adresse.'),
         const SizedBox(height: 16),
         DnsAnleitung(dns: _dns),
         const SizedBox(height: 16),
         Abschnitt(
-          titel: 'Reverse-Proxy',
+          titel: mitFach(Wort.webadresseAufGeraet, Wort.webadresseFach),
           symbol: Icons.dns_outlined,
           erklaerung: 'Rosenweg holt den Inhalt von deinem Gerät oder Server und liefert ihn unter deinem Namen aus. '
               'Die Verschlüsselung (https) und auf Wunsch die Anmeldung übernimmt Rosenweg; dein Gerät muss dafür nicht selbst aus dem Internet erreichbar sein. '
-              'Eine neue Route wird erst aktiv, wenn das DNS stimmt und die Technik das Ziel freigegeben hat.',
+              'Eine neue Webadresse geht erst, wenn das DNS stimmt und die Technik das Ziel bewilligt hat.',
           kind: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (routen.isEmpty) Text('Noch keine Routen.', style: TextStyle(color: f.onSurfaceVariant)),
+            if (routen.isEmpty) Text('Noch keine eigene Webadresse.', style: TextStyle(color: f.onSurfaceVariant)),
             for (final r in routen)
               _RouteKarte(
                 key: ValueKey('route-${r.id}'),
@@ -152,7 +153,7 @@ class _WebRoutingSeiteState extends State<WebRoutingSeite> {
                 loeschen: () => _routeLoeschen(r),
               ),
             const SizedBox(height: 8),
-            FilledButton.icon(onPressed: _routeNeu, icon: const Icon(Icons.add), label: const Text('Reverse-Proxy anlegen')),
+            FilledButton.icon(onPressed: _routeNeu, icon: const Icon(Icons.add), label: const Text('Webadresse anlegen')),
           ]),
         ),
         const SizedBox(height: 16),
@@ -304,7 +305,7 @@ class _RouteKarte extends StatelessWidget {
       if (r.grund != null) Text(r.grund!, style: t.bodySmall?.copyWith(color: f.onSurfaceVariant, fontStyle: FontStyle.italic)),
     ], knoepfe: r.fremd ? const [] : [
       if (r.dnsPruefbar) TextButton(onPressed: prueft ? null : pruefen, child: Text(prueft ? 'Prüfe …' : 'DNS prüfen')),
-      TextButton(onPressed: loeschen, style: TextButton.styleFrom(foregroundColor: f.error), child: const Text('Löschen')),
+      TextButton(onPressed: loeschen, style: TextButton.styleFrom(foregroundColor: f.error), child: const Text(Tun.loeschen)),
     ]);
   }
 }
@@ -329,7 +330,7 @@ class _UmleitungKarte extends StatelessWidget {
       if (u.grund != null) Text(u.grund!, style: t.bodySmall?.copyWith(color: f.onSurfaceVariant, fontStyle: FontStyle.italic)),
     ], knoepfe: [
       if (u.status == 'pending_dns') TextButton(onPressed: prueft ? null : pruefen, child: Text(prueft ? 'Prüfe …' : 'DNS prüfen')),
-      TextButton(onPressed: loeschen, style: TextButton.styleFrom(foregroundColor: f.error), child: const Text('Löschen')),
+      TextButton(onPressed: loeschen, style: TextButton.styleFrom(foregroundColor: f.error), child: const Text(Tun.loeschen)),
     ]);
   }
 }
@@ -367,7 +368,7 @@ class _DnsDialogState extends State<DnsDialog> {
       if (!mounted) return;
       setState(() {
         _arbeitet = false;
-        _meldung = fehlerText(e);
+        _meldung = fehlerSatz(e).satz;
         _geklappt = false;
       });
     }
@@ -487,7 +488,7 @@ class _WebRouteNeuSeiteState extends State<WebRouteNeuSeite> {
       if (mounted) {
         setState(() {
           _arbeitet = false;
-          _fehler = fehlerText(e);
+          _fehler = fehlerSatz(e).satz;
         });
       }
     }
@@ -499,11 +500,11 @@ class _WebRouteNeuSeiteState extends State<WebRouteNeuSeite> {
     const rahmen = OutlineInputBorder();
     final ziel = widget.dns.cnameTarget;
     return Scaffold(
-      appBar: AppBar(title: const Text('Reverse-Proxy anlegen')),
+      appBar: AppBar(title: const Text('${Wort.webadresseAufGeraet} (${Wort.webadresseFach})')),
       body: RosenwegInhalt(
         child: ListView(padding: const EdgeInsets.all(16), children: [
-          Hinweis('Die Route wird nicht sofort aktiv: Zuerst muss dein Name im DNS auf Rosenweg zeigen'
-              '${ziel != null ? ' (CNAME auf $ziel)' : ''}, dann gibt die Technik das Ziel frei.'),
+          Erklaerung('Die Webadresse geht nicht sofort: Zuerst muss dein Name im DNS auf Rosenweg zeigen'
+              '${ziel != null ? ' (CNAME auf $ziel)' : ''}, dann bewilligt die Technik das Ziel.'),
           const SizedBox(height: 12),
           TextField(
             controller: _host,
@@ -541,7 +542,7 @@ class _WebRouteNeuSeiteState extends State<WebRouteNeuSeite> {
             autocorrect: false,
             keyboardType: TextInputType.url,
             decoration: InputDecoration(
-              labelText: 'Ziel (Backend-URL)',
+              labelText: 'Ziel: Adresse deines Geräts (Backend-URL)',
               hintText: 'http://192.168.1.10:8080',
               helperText: 'Wohin der Verkehr geht: die Adresse deines Geräts oder Servers mit Port, intern (http://10.x.x.x:Port) oder extern (https://…). '
                   'Sie muss vom Eingangs-Server von Rosenweg aus erreichbar sein.',
@@ -632,7 +633,7 @@ class _UmleitungNeuSeiteState extends State<UmleitungNeuSeite> {
       if (mounted) {
         setState(() {
           _arbeitet = false;
-          _fehler = fehlerText(e);
+          _fehler = fehlerSatz(e).satz;
         });
       }
     }
@@ -646,8 +647,8 @@ class _UmleitungNeuSeiteState extends State<UmleitungNeuSeite> {
       appBar: AppBar(title: const Text('Umleitung anlegen')),
       body: RosenwegInhalt(
         child: ListView(padding: const EdgeInsets.all(16), children: [
-          const Hinweis('Der Browser bekommt die Antwort „bitte dort weiter“ und geht dann selbst zur Ziel-Adresse. In der Adresszeile steht danach das Ziel. '
-              'Aktiv wird die Umleitung, sobald dein Name im DNS auf Rosenweg zeigt.'),
+          const Erklaerung('Der Browser bekommt die Antwort „bitte dort weiter“ und geht dann selbst zur Ziel-Adresse. In der Adresszeile steht danach das Ziel. '
+              'Die Weiterleitung geht, sobald dein Name im DNS auf Rosenweg zeigt.'),
           const SizedBox(height: 12),
           TextField(
             controller: _host,
@@ -695,7 +696,7 @@ class _UmleitungNeuSeiteState extends State<UmleitungNeuSeite> {
             initialValue: _code,
             isExpanded: true,
             decoration: const InputDecoration(
-              labelText: 'Art der Umleitung (HTTP-Code)',
+              labelText: 'Dauerhaft oder vorübergehend? (HTTP-Code)',
               helperText: 'Dauerhafte (301/308) merkt sich der Browser. Zum Ausprobieren eine vorübergehende (302/307) nehmen.',
               helperMaxLines: 3,
               border: rahmen,

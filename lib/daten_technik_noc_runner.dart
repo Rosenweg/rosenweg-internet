@@ -74,7 +74,7 @@ class NocRunner {
     final zustand = _t(r['zustand']);
     final j = r['job'] is Map<String, dynamic> ? r['job'] as Map<String, dynamic> : null;
     final zeilen = <String>[
-      _verbunden([_t(r['art']), _t(r['knoten']), _t(r['ct']), r['online'] == true ? 'online' : 'offline'])
+      _verbunden([_t(r['art']), _t(r['knoten']), _t(r['ct']), r['online'] == true ? 'erreichbar' : 'nicht erreichbar'])
     ];
     num? prozent;
     if (j != null) {
@@ -246,7 +246,7 @@ const _status = {
   'in_progress': ('läuft', NocLampe.gruen),
   'queued': ('in Warteschlange', NocLampe.gelb),
   'waiting': ('wartet auf Freigabe', NocLampe.blau),
-  'pending': ('wartet (Concurrency)', NocLampe.blau),
+  'pending': ('wartet (nur einer gleichzeitig)', NocLampe.blau),
   'requested': ('angefragt', NocLampe.gelb),
 };
 const _ereignis = {

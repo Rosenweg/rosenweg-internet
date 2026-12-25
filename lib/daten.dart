@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import 'package:rosenweg_basis/rosenweg_basis.dart';
+import 'texte.dart';
 
 /// Datenklassen der Haupt-API (lesen tolerant: fehlende Felder werden leer).
 String? _text(Object? v) {
@@ -109,7 +110,7 @@ class Anschluss {
       );
 
   String get zustandText => switch (zustand) {
-        'aktiv' => 'In Betrieb',
+        'aktiv' => Stand.laeuft,
         'provisioniert' => 'Eingerichtet, noch kein Gerät gesehen',
         'fehler' => 'Fehler',
         _ => 'Unbekannt',
@@ -274,14 +275,14 @@ class Portfreigabe {
       );
 
   String get statusText => switch (status) {
-        'beantragt' => 'Beantragt – wartet auf die Technik',
-        'aktiv' => 'Aktiv',
-        'abgelehnt' => 'Abgelehnt',
+        'beantragt' => Stand.wartet,
+        'aktiv' => Stand.laeuft,
+        'abgelehnt' => Stand.abgelehnt,
         _ => 'Fehler',
       };
 
   String get protokollText => protokoll == 'beide' ? 'TCP+UDP' : protokoll.toUpperCase();
-  String get umfangText => internet ? 'aus dem Internet' : 'nur im Rosenweg-Netz';
+  String get umfangText => internet ? 'aus dem Internet' : Wort.nurNachbarn;
 }
 
 /// Ein Geraet mit reservierter Adresse: moegliches Ziel einer Portweiterleitung.
@@ -459,14 +460,14 @@ class NetzAntrag {
   bool get laeuft => status == 'approved' || status == 'deployed';
 
   String get statusText => switch (status) {
-        'pending' => 'Beantragt – wartet auf die Technik',
-        'approved' => 'Genehmigt – wird eingerichtet',
-        'deployed' => 'In Betrieb',
-        'rejected' => 'Abgelehnt',
+        'pending' => Stand.wartet,
+        'approved' => Stand.bewilligt,
+        'deployed' => Stand.laeuft,
+        'rejected' => Stand.abgelehnt,
         _ => status,
       };
 
-  String get artText => vxlan ? 'Netz im VXLAN' : (subnet ? 'Netz mit Router und DHCP' : 'Nur VLAN');
+  String get artText => vxlan ? 'Verbundenes Netz (VXLAN)' : (subnet ? 'Fertiges Netz' : 'Nur VLAN');
 
   /// Wie der Server: das WLAN des Netzes gibt es fuer Antragsteller und Mitnutzer, sobald es genehmigt ist.
   /// Wie im Web: das VRF waehlt der Antragsteller fuer geroutete Netze (nicht VXLAN), auch nach der Genehmigung.
@@ -574,9 +575,9 @@ class V6Antrag {
   bool get belegt => status == 'beantragt' || status == 'aktiv';
 
   String get statusText => switch (status) {
-        'beantragt' => 'Beantragt – wartet auf die Technik',
-        'aktiv' => 'Aktiv',
-        'abgelehnt' => 'Abgelehnt',
+        'beantragt' => Stand.wartet,
+        'aktiv' => Stand.laeuft,
+        'abgelehnt' => Stand.abgelehnt,
         'entzogen' => 'Entzogen',
         _ => status,
       };
@@ -689,7 +690,7 @@ class WlanKarte {
             ? 'Ein eigenes Netz ist vom Hausnetz getrennt und nur für die Geräte seiner Nutzer da. '
                 'Dieses gehört ${mitnutzerVon ?? 'einer anderen Person'}, du nutzt es mit.'
             : 'Ein eigenes Netz ist vom Hausnetz getrennt und nur für deine Geräte da. Du hast es mit einem '
-                'Netzwerk-Antrag bekommen. Das Passwort teilst du nur mit deinen Mitnutzern.',
+                'Antrag auf ein eigenes Netz bekommen. Das Passwort teilst du nur mit deinen Mitnutzern.',
       };
 }
 
@@ -930,9 +931,9 @@ class Mailbox {
   }
 
   String get statusText => switch (status) {
-        'approved' => 'Aktiv',
-        'pending' => 'Wartet auf die Technik',
-        'rejected' => 'Von der Technik abgelehnt',
+        'approved' => Stand.laeuft,
+        'pending' => Stand.wartet,
+        'rejected' => Stand.abgelehnt,
         'provisioning' => 'Wird gerade eingerichtet',
         'deleted' => 'Gelöscht',
         _ => status,

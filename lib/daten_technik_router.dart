@@ -95,8 +95,8 @@ class TkRouterEintrag {
 
   /// Beschriftung des Zustands wie im Web; null = kein Schild.
   String? get zustandText => switch (liveStatus) {
-        'running' => 'running',
-        'stopped' => 'stopped',
+        'running' => 'läuft',
+        'stopped' => 'gestoppt',
         'missing' => 'fehlt',
         'unreachable' => 'nicht erreichbar',
         _ => null,

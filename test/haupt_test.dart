@@ -62,7 +62,7 @@ void main() {
     }
     expect(find.text('Lage in Rosenweg 9'), findsOneWidget);
     expect(find.text('Switch-Tausch im Keller'), findsOneWidget);
-    expect(find.text('In Betrieb'), findsOneWidget);
+    expect(find.text('Läuft'), findsOneWidget);
     expect(find.text('1000/1000 Mbit/s'), findsOneWidget);
   });
 
@@ -76,7 +76,7 @@ void main() {
     expect('${u.scheme}://${u.host}${u.path}', 'https://pwa.rosenweg4303.ch/reparatur/');
     expect(u.queryParameters['kategorie'], 'netzwerk');
     expect(u.queryParameters['text'], contains('RW9-3.OG'));
-    expect(u.queryParameters['text'], contains('In Betrieb'));
+    expect(u.queryParameters['text'], contains('Läuft'));
     // MAC und Passwoerter gehoeren nicht in die Meldung
     expect(u.toString(), isNot(contains('942a6f')));
     expect(u.toString(), isNot(contains('94%3A2a')));
@@ -85,6 +85,8 @@ void main() {
   testWidgets('Speedtest: misst gegen den Server im Haus und haengt das Ergebnis an die Meldung', (t) async {
     await zeigen(t, const Size(412, 1600));
     await t.dragUntilVisible(find.text('Messen'), find.byType(ListView).first, const Offset(0, -200));
+    await t.ensureVisible(find.text('Messen')); // nicht unter der Reiterleiste
+    await t.pumpAndSettle();
     await t.runAsync(() async {
       await t.tap(find.text('Messen'));
       await Future<void>.delayed(const Duration(seconds: 2));
@@ -126,37 +128,37 @@ void main() {
     final a = await zeigen(t, const Size(412, 3800));
     // eigene Reservierung vorhanden -> der Block ist offen
     expect(find.text('100.64.99.30 · Einheit 3 · 100.64.99.0/24'), findsNothing);
-    expect(find.text('100.64.99.30 – 100.64.99.39 · Einheit 3 · 100.64.99.0/24'), findsOneWidget);
+    expect(find.text('100.64.99.30 – 100.64.99.39 · Wohnung 3 · 100.64.99.0/24'), findsOneWidget);
     expect(find.text('100.64.99.31'), findsOneWidget);
     expect(find.textContaining('Drucker Büro'), findsOneWidget);
     expect(find.text('belegt (reserviert)'), findsOneWidget);
-    expect(find.text('Lösen'), findsOneWidget); // nur die eigene Reservierung
+    expect(find.text('Gerät entfernen'), findsNWidgets(2)); // die eigene Reservierung und das Gerät am allgemeinen Anschluss
     // .30 gibt die Technik vor: keine Aktion; .32 belegt ein Geraet ohne Reservierung, .33-.39 sind frei
-    expect(find.text('Reservieren'), findsNWidgets(8));
+    expect(find.text('Eintragen'), findsNWidgets(8));
 
-    await t.tap(find.text('Reservieren').at(1)); // 100.64.99.33
+    await t.tap(find.text('Eintragen').at(1)); // 100.64.99.33
     await t.pumpAndSettle();
-    expect(find.text('Adresse reservieren'), findsNWidgets(2)); // Knopf im Block und Titel des Dialogs
+    expect(find.text('Gerät eintragen'), findsNWidgets(2)); // Knopf im Block und Titel des Dialogs
     final dialog = find.byType(AlertDialog);
-    await t.tap(find.descendant(of: dialog, matching: find.text('Reservieren')));
+    await t.tap(find.descendant(of: dialog, matching: find.text('Eintragen')));
     await t.pumpAndSettle();
     expect(find.textContaining('12 Zeichen'), findsOneWidget);
     expect(find.textContaining('Bitte eine Bezeichnung'), findsOneWidget);
     await t.enterText(find.descendant(of: dialog, matching: find.byType(TextField)).at(0), 'B8-27-EB-10-20-33');
     await t.enterText(find.descendant(of: dialog, matching: find.byType(TextField)).at(1), 'Bastelrechner');
-    await t.tap(find.descendant(of: dialog, matching: find.text('Reservieren')));
+    await t.tap(find.descendant(of: dialog, matching: find.text('Eintragen')));
     await t.pumpAndSettle();
     final post = a.anfragen.lastWhere((r) => r.methode == 'POST');
     expect(post.pfad, '/api/isp/subscribers/me/1/reservierungen');
     expect(post.koerper, {'ip': '100.64.99.33', 'mac': 'b8:27:eb:10:20:33', 'bezeichnung': 'Bastelrechner'});
     expect(find.byType(AlertDialog), findsNothing);
     expect(find.textContaining('Bastelrechner'), findsOneWidget);
-    expect(find.text('Lösen'), findsNWidgets(2));
+    expect(find.text('Gerät entfernen'), findsNWidgets(3)); // zwei eigene, eines am allgemeinen Anschluss
 
-    await t.tap(find.text('Lösen').first); // Drucker Büro, 100.64.99.31
+    await t.tap(find.text('Gerät entfernen').first); // Drucker Büro, 100.64.99.31
     await t.pumpAndSettle();
-    expect(find.text('Reservierung lösen?'), findsOneWidget);
-    await t.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Lösen')));
+    expect(find.text('Gerät entfernen?'), findsOneWidget);
+    await t.tap(find.descendant(of: find.byType(AlertDialog), matching: find.text('Gerät entfernen')));
     await t.pumpAndSettle();
     expect(a.anfragen.last.methode, 'GET'); // danach neu geladen
     expect(a.anfragen.any((r) => r.methode == 'DELETE' && r.pfad == '/api/isp/subscribers/me/1/reservierungen/21'), isTrue);
@@ -165,7 +167,7 @@ void main() {
 
   testWidgets('Adressblock: laufendes Geraet festhalten (MAC fest), Ablehnung des Servers steht im Dialog', (t) async {
     final a = await zeigen(t, const Size(412, 3800));
-    await t.tap(find.text('Reservieren').first); // 100.64.99.32, belegt durch laptop-erika
+    await t.tap(find.text('Eintragen').first); // 100.64.99.32, belegt durch laptop-erika
     await t.pumpAndSettle();
     final dialog = find.byType(AlertDialog);
     final mac = t.widget<TextField>(find.descendant(of: dialog, matching: find.byType(TextField)).at(0));
@@ -173,24 +175,24 @@ void main() {
     expect(mac.controller!.text, '3c:22:fb:10:20:32');
     await t.enterText(find.descendant(of: dialog, matching: find.byType(TextField)).at(1), 'Laptop');
     a.erzwungen['POST /api/isp/subscribers/me/1/reservierungen'] = (status: 409, json: {'error': 'Per WLAN geht das nur über einen Access Point in Rosenweg 9.'});
-    await t.tap(find.descendant(of: dialog, matching: find.text('Reservieren')));
+    await t.tap(find.descendant(of: dialog, matching: find.text('Eintragen')));
     await t.pumpAndSettle();
     expect(find.byType(AlertDialog), findsOneWidget); // bleibt offen
     expect(find.textContaining('nur über einen Access Point in Rosenweg 9'), findsOneWidget);
-    await t.tap(find.descendant(of: dialog, matching: find.text('Reservieren')));
+    await t.tap(find.descendant(of: dialog, matching: find.text('Eintragen')));
     await t.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
     expect(find.textContaining('Laptop'), findsWidgets);
   });
 
-  testWidgets('Gastnetz an der Dose: Zuschalten fragt nach, Abschalten nicht', (t) async {
+  testWidgets('Gastnetz an der Dose: Einschalten fragt nach, Abschalten nicht', (t) async {
     final a = await zeigen(t, const Size(412, 3800));
     expect(t.widget<SwitchListTile>(find.byType(SwitchListTile)).value, isFalse);
     await t.tap(find.byType(SwitchListTile));
     await t.pumpAndSettle();
-    expect(find.text('Gastnetz an deiner Dose zuschalten?'), findsOneWidget);
+    expect(find.text('Gast-WLAN über deinen eigenen WLAN-Sender ausstrahlen?'), findsOneWidget);
     expect(a.anfragen.any((r) => r.methode == 'PUT'), isFalse);
-    await t.tap(find.text('Zuschalten'));
+    await t.tap(find.text('Einschalten'));
     await t.pumpAndSettle();
     final put = a.anfragen.lastWhere((r) => r.methode == 'PUT');
     expect(put.pfad, '/api/isp/subscribers/me/1/gastnetz');
@@ -207,10 +209,10 @@ void main() {
     await t.tap(find.text('Netz').last);
     await t.pumpAndSettle();
     expect(find.text('Drucker für Haus 13'), findsOneWidget);
-    expect(find.text('Aktiv'), findsNWidgets(2)); // dazu das aktive IPv6-Präfix
-    expect(find.textContaining('nur im Rosenweg-Netz · aus Häuser 9, 13'), findsOneWidget);
+    expect(find.text('Läuft'), findsNWidgets(4)); // ein Wort für alle: Weiterleitung, IPv6-Netze, zwei eigene Netze
+    expect(find.textContaining('nur für Nachbarn im Rosenweg · aus Häuser 9, 13'), findsOneWidget);
     expect(find.textContaining('GBT'), findsNothing); // das Fachwort kommt in der App nicht vor
-    await t.tap(find.text('Portweiterleitung beantragen'));
+    await t.tap(find.text('Gerät von aussen erreichbar machen'));
     await t.pumpAndSettle();
     expect(t.widget<SwitchListTile>(find.byType(SwitchListTile)).value, isFalse);
     await t.tap(find.text('Beantragen'));
@@ -228,7 +230,7 @@ void main() {
       'quell_haeuser': [9, 11, 13, 0], 'ziel_ip6': null, 'bezeichnung': 'Drucker Web',
     });
     expect(find.text('Drucker Web'), findsOneWidget);
-    expect(find.text('Beantragt – wartet auf die Technik'), findsNWidgets(2)); // dazu der offene Netzwerk-Antrag
+    expect(find.text('Wartet auf die Technik'), findsNWidgets(2)); // dazu der offene Netzwerk-Antrag
     expect(find.textContaining('sobald die Technik bewilligt'), findsOneWidget);
   });
 
@@ -236,7 +238,7 @@ void main() {
     final a = await zeigen(t, const Size(412, 4200));
     await t.tap(find.text('Netz').last);
     await t.pumpAndSettle();
-    await t.tap(find.text('Portweiterleitung beantragen'));
+    await t.tap(find.text('Gerät von aussen erreichbar machen'));
     await t.pumpAndSettle();
     await t.enterText(find.widgetWithText(TextField, 'Port am Gerät'), '8443');
     await t.enterText(find.widgetWithText(TextField, 'Bezeichnung'), 'Drucker aussen');
@@ -280,11 +282,11 @@ void main() {
     await t.tap(find.text('Netz').last);
     await t.pumpAndSettle();
     expect(find.text('Werkstatt'), findsOneWidget);
-    expect(find.text('In Betrieb'), findsNWidgets(2));
+    expect(find.text('Läuft'), findsNWidgets(4));
     expect(find.textContaining('VLAN 907 · 192.168.99.48/28'), findsOneWidget);
     expect(find.text('Mitnutzer: max@beispiel.example'), findsOneWidget);
     expect(find.textContaining('du nutzt es mit'), findsOneWidget);
-    expect(find.text('Austragen'), findsOneWidget); // Atelier: nur Mitnutzer
+    expect(find.text('Nicht mehr mitnutzen'), findsOneWidget); // Atelier: nur Mitnutzer
     expect(find.text('Netz löschen'), findsOneWidget); // Werkstatt läuft
     expect(find.text('Zurückziehen'), findsOneWidget); // Smart-Home ist offen
     expect(find.text('Ändern'), findsOneWidget); // nur der offene Antrag
@@ -324,15 +326,15 @@ void main() {
     await t.tap(find.text('Netz beantragen'));
     await t.pumpAndSettle();
     await t.enterText(find.widgetWithText(TextField, 'Wunsch-Name (freiwillig)'), 'Büro');
-    await t.tap(find.text('Antrag stellen'));
+    await t.tap(find.text('Beantragen'));
     await t.pumpAndSettle();
     expect(find.textContaining('ohne Umlaute'), findsOneWidget);
     expect(find.textContaining('wofür das Netz gebraucht wird'), findsOneWidget);
     expect(a.anfragen.any((r) => r.methode == 'POST'), isFalse);
     await t.enterText(find.widgetWithText(TextField, 'Wunsch-Name (freiwillig)'), 'Buero');
     await t.enterText(find.widgetWithText(TextField, 'Zweck'), 'Arbeitsrechner und Drucker');
-    await t.tap(find.text('Nur VLAN'));
-    await t.tap(find.text('Antrag stellen'));
+    await t.tap(find.text('Nur das abgetrennte Netz (nur VLAN)'));
+    await t.tap(find.text('Beantragen'));
     await t.pumpAndSettle();
     final post = a.anfragen.lastWhere((r) => r.methode == 'POST');
     expect(post.pfad, '/api/isp/vlan-requests');
@@ -382,10 +384,10 @@ void main() {
     expect(find.text('Beispiel-Gewuerfelt-42'), findsOneWidget);
 
     // Mitnutzer traegt sich nur aus; der Antragsteller baut das laufende Netz ab.
-    await t.tap(find.text('Austragen'));
+    await t.tap(find.text('Nicht mehr mitnutzen'));
     await t.pumpAndSettle();
     expect(find.textContaining('Das Netz selbst bleibt bestehen'), findsOneWidget);
-    await t.tap(find.text('Austragen').last);
+    await t.tap(find.text('Nicht mehr mitnutzen').last);
     await t.pumpAndSettle();
     expect(a.anfragen.last.methode == 'GET' && a.anfragen.any((r) => r.methode == 'DELETE' && r.pfad == '/api/isp/vlan-requests/8'), isTrue);
     expect(find.text('Atelier'), findsNothing);
@@ -401,7 +403,7 @@ void main() {
     final a = await zeigen(t, const Size(412, 5800));
     await t.tap(find.text('Netz').last);
     await t.pumpAndSettle();
-    expect(find.text('IPv6 für eigenen Router'), findsOneWidget);
+    expect(find.text('IPv6 für meinen eigenen Router (/60, 16 Netze)'), findsOneWidget);
     expect(find.text('2a02:16a:1400:f930::/60'), findsOneWidget);
     expect(find.textContaining('kein NAT/NPTv6'), findsOneWidget);
     // WAN des Routers: Adresse, Netz, Gateway (global und Link-Local) und DNS des Hausnetzes.
@@ -409,12 +411,12 @@ void main() {
     expect(find.text('2a02:16a:1400:15:962a:6fff:fe1c:3baf'), findsOneWidget);
     expect(find.text('IPv6-Gateway (Link-Local)'), findsOneWidget);
     expect(find.text('fe80::1:2ff:fe03:405'), findsOneWidget);
-    expect(find.textContaining('bitte der Technik melden'), findsOneWidget); // aktives gibt nur die Technik zurueck
+    expect(find.textContaining('Bitte der Technik melden'), findsOneWidget); // aktives gibt nur die Technik zurueck
     await t.tap(find.text('Die 16 Netze (/64) daraus'));
     await t.pumpAndSettle();
     expect(find.text('2a02:16a:1400:f93f::/64'), findsOneWidget);
 
-    await t.tap(find.text('IPv6-Präfix beantragen'));
+    await t.tap(find.text('IPv6-Netze beantragen'));
     await t.pumpAndSettle();
     // Der Router am Anschluss hat schon ein Praefix: zur Wahl steht nur der reservierte Drucker.
     expect(find.textContaining('Router am Anschluss – 100.64.99.50'), findsNothing);
@@ -425,9 +427,9 @@ void main() {
     expect(post.pfad, '/api/isp/ipv6-client/me');
     expect(post.koerper, {'subscriber_id': 1, 'mac': 'd8:3a:dd:10:20:31'});
     expect(find.text('Drucker Büro'), findsOneWidget);
-    expect(find.textContaining('Sie bestätigt ihn und teilt das Präfix zu'), findsOneWidget);
+    expect(find.textContaining('Sie bewilligt ihn und teilt die Netze zu'), findsOneWidget);
     // Jetzt ist kein Geraet mehr frei.
-    expect(t.widget<ButtonStyleButton>(find.ancestor(of: find.text('IPv6-Präfix beantragen'), matching: find.bySubtype<ButtonStyleButton>())).onPressed, isNull);
+    expect(t.widget<ButtonStyleButton>(find.ancestor(of: find.text('IPv6-Netze beantragen'), matching: find.bySubtype<ButtonStyleButton>())).onPressed, isNull);
 
     await t.tap(find.descendant(of: find.ancestor(of: find.text('Drucker Büro'), matching: find.byType(Container)).first, matching: find.text('Zurückziehen')));
     await t.pumpAndSettle();
@@ -590,7 +592,7 @@ void main() {
     expect(find.textContaining('Hallo'), findsOneWidget);
     expect(find.text('Webdienste'), findsOneWidget);
     expect(find.text('Alle Systeme laufen.'), findsOneWidget);
-    expect(find.text('STWEG'), findsOneWidget);
+    expect(find.text('Gemeinschaft (STWEG)'), findsOneWidget);
     expect(find.text('RW9'), findsOneWidget);
     expect(find.text('FTTH'), findsOneWidget);
     expect(find.text('RW9-Clients · VLAN 99'), findsOneWidget);
@@ -648,7 +650,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('PMG (Spam-Filter): läuft'), findsOneWidget);
     expect(find.text('smtp.rosenweg9.ch:587'), findsOneWidget);
-    expect(find.textContaining('Erika Muster · sofort eingerichtet (auto) · Quota 1024 MB'), findsOneWidget);
+    expect(find.textContaining('Erika Muster · sofort eingerichtet · Platz 1024 MB'), findsOneWidget);
     expect(find.text('Login: erika@beispiel.example'), findsOneWidget);
     await t.tap(find.text('Webmail öffnen'));
     expect(geoeffnet.single.toString(), 'https://webmail.rosenweg9.ch');
@@ -660,7 +662,7 @@ void main() {
     await t.tap(find.text('Mailbox beantragen'));
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextField).first, 'erika.archiv');
-    await t.enterText(find.widgetWithText(TextField, 'Quota MB'), '4096');
+    await t.enterText(find.widgetWithText(TextField, 'Platz in MB (Quota)'), '4096');
     await t.enterText(find.widgetWithText(TextField, 'Notizen (nur bei Sonderwunsch)'), 'Archiv');
     await t.tap(find.text('Beantragen'));
     await t.pumpAndSettle();
@@ -735,9 +737,9 @@ void main() {
     await t.enterText(find.byType(TextField).first, 'info');
     await t.tap(find.text('Beantragen'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Antrag zurücknehmen'));
+    await t.tap(find.text('Antrag zurückziehen'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Zurücknehmen'));
+    await t.tap(find.text('Zurückziehen'));
     await t.pumpAndSettle();
     expect(a.anfragen.any((r) => r.methode == 'DELETE' && RegExp(r'^/api/isp/mailbox-requests/\d+$').hasMatch(r.pfad)), isTrue);
     expect(find.text('info@beispiel.example'), findsNothing);
@@ -747,10 +749,10 @@ void main() {
     final a = await zeigen(t, const Size(412, 5600));
     await t.tap(find.text('Netz').last);
     await t.pumpAndSettle();
-    expect(find.text('VRF: eigenes (für sich allein)'), findsNWidgets(2)); // Werkstatt und Smart-Home
-    await t.tap(find.text('VRF ändern').first);
+    expect(find.text('Netz-Gruppe (VRF): für sich allein'), findsNWidgets(2)); // Werkstatt und Smart-Home
+    await t.tap(find.text('Netz-Gruppe ändern').first);
     await t.pumpAndSettle();
-    expect(find.text('VRF für „Werkstatt“'), findsOneWidget);
+    expect(find.text('Netz-Gruppe für „Werkstatt“'), findsOneWidget);
     expect(find.textContaining('kurz unterbrochen'), findsOneWidget);
     await t.tap(find.text('Heimnetz'));
     await t.tap(find.text('Speichern'));
@@ -758,69 +760,69 @@ void main() {
     final put = a.anfragen.lastWhere((r) => r.methode == 'PUT');
     expect(put.pfad, '/api/isp/vlan-requests/7');
     expect(put.koerper, {'vrf_id': 2});
-    expect(find.text('VRF: Heimnetz'), findsOneWidget);
+    expect(find.text('Netz-Gruppe (VRF): Heimnetz'), findsOneWidget);
 
     await t.tap(find.text('Netz beantragen'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Eigenes VRF (für sich allein)'));
+    await t.tap(find.text('Für sich allein'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Neues VRF anlegen …').last);
+    await t.tap(find.text('Neue Gruppe anlegen …').last);
     await t.pumpAndSettle();
-    await t.enterText(find.widgetWithText(TextField, 'Name des VRF'), 'Büro');
+    await t.enterText(find.widgetWithText(TextField, 'Name der Gruppe'), 'Büro');
     await t.tap(find.text('Anlegen'));
     await t.pumpAndSettle();
     expect(find.textContaining('ohne Umlaute'), findsOneWidget);
-    await t.enterText(find.widgetWithText(TextField, 'Name des VRF'), 'IoT');
+    await t.enterText(find.widgetWithText(TextField, 'Name der Gruppe'), 'IoT');
     await t.tap(find.text('Anlegen'));
     await t.pumpAndSettle();
     expect(a.anfragen.lastWhere((r) => r.methode == 'POST').koerper, {'wohnung_id': 3, 'name': 'IoT'});
     await t.enterText(find.widgetWithText(TextField, 'Zweck'), 'Sensoren');
-    await t.tap(find.text('Antrag stellen'));
+    await t.tap(find.text('Beantragen'));
     await t.pumpAndSettle();
     final post = a.anfragen.lastWhere((r) => r.methode == 'POST' && r.pfad == '/api/isp/vlan-requests');
     expect((post.koerper as Map)['vrf_id'], 3);
     expect((post.koerper as Map)['kind'], 'subnet');
-    expect(find.text('VRF: IoT'), findsOneWidget);
+    expect(find.text('Netz-Gruppe (VRF): IoT'), findsOneWidget);
   });
 
-  testWidgets('Netz im VXLAN beantragen: nur mit bestaetigtem Schleifen-Hinweis, Lage innen geprueft; kein Fachwort GBT', (t) async {
+  testWidgets('Verbundenes Netz (VXLAN) beantragen: nur mit bestaetigtem Schleifen-Hinweis, Nummer innen geprueft; kein Fachwort GBT', (t) async {
     final a = await zeigen(t, const Size(412, 5600));
     await t.tap(find.text('Netz').last);
     await t.pumpAndSettle();
     await t.tap(find.text('Netz beantragen'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Netz in einem VXLAN (für Fortgeschrittene)'));
+    await t.tap(find.text('Netz mit einer anderen Wohnung verbinden (VXLAN)'));
     await t.pumpAndSettle();
     expect(find.textContaining('GBT'), findsNothing);
     expect(find.textContaining('Schleife durch das Rosenweg-Netz'), findsOneWidget);
     await t.enterText(find.widgetWithText(TextField, 'Zweck'), 'Verbindung zum Hobbyraum');
-    await t.enterText(find.widgetWithText(TextField, 'Lage im VXLAN (innere VLAN-Nummer)'), '5000');
-    await t.tap(find.text('Antrag stellen'));
+    await t.enterText(find.widgetWithText(TextField, 'Nummer des Netzes in der Verbindung (innere VLAN-Nummer)'), '5000');
+    await t.tap(find.text('Beantragen'));
     await t.pumpAndSettle();
     expect(find.textContaining('von 1 bis 4094'), findsOneWidget);
-    await t.enterText(find.widgetWithText(TextField, 'Lage im VXLAN (innere VLAN-Nummer)'), '30');
-    await t.tap(find.text('Antrag stellen'));
+    await t.enterText(find.widgetWithText(TextField, 'Nummer des Netzes in der Verbindung (innere VLAN-Nummer)'), '30');
+    await t.tap(find.text('Beantragen'));
     await t.pumpAndSettle();
     expect(find.text('Bitte den Hinweis zur Schleife bestätigen.'), findsOneWidget);
     expect(a.anfragen.any((r) => r.methode == 'POST'), isFalse);
     await t.tap(find.textContaining('Ich habe das geprüft.'));
-    await t.tap(find.text('Antrag stellen'));
+    await t.tap(find.text('Beantragen'));
     await t.pumpAndSettle();
     final k = a.anfragen.lastWhere((r) => r.methode == 'POST').koerper as Map;
     expect([k['art'], k['kind'], k['vxlan_id'], k['vxlan_innen'], k['schleife_bestaetigt'], k.containsKey('vrf_id')], ['vxlan', 'vlan', 5, '30', true, false]);
-    expect(find.textContaining('VXLAN: Juro (VNI 1000), innen Tag 30'), findsOneWidget);
+    expect(find.textContaining('Verbunden über Juro (VNI 1000), innen Tag 30'), findsOneWidget);
   });
 
   testWidgets('VXLAN: Liste mit Rollen, Zustimmungen, Einladung annehmen, Aenderungsantrag bewilligen, einladen', (t) async {
     final a = await zeigen(t, const Size(412, 6400));
     await t.tap(find.text('Netz').last);
     await t.pumpAndSettle();
-    await t.tap(find.text('VXLAN'));
+    await t.tap(find.text('Netze verbinden (VXLAN)'));
     await t.pumpAndSettle();
     expect(find.textContaining('GBT'), findsNothing);
     expect(find.text('Juro'), findsOneWidget);
     expect(find.textContaining('VNI 1000 · Besitzerin RW9-3.OG'), findsOneWidget);
-    expect(find.text('wartet auf die Wohnung dieses Adressblocks'), findsOneWidget);
+    expect(find.text('wartet auf die Wohnung, der die Adresse gehört'), findsOneWidget);
     expect(find.text('Löschen'), findsOneWidget); // nur am eigenen VXLAN
     expect(find.text('Bearbeiten'), findsOneWidget); // Atelier-Link: Einladung noch offen
 
@@ -854,30 +856,30 @@ void main() {
     expect(find.textContaining('Wohnung nicht gefunden'), findsOneWidget); // Meldung des Servers
   });
 
-  testWidgets('VXLAN anlegen: Vorgaben vom Server, Pruefung wie der Server, Netz mit Lage innen', (t) async {
+  testWidgets('Verbindung anlegen: Vorgaben vom Server, Pruefung wie der Server, Netz mit Nummer innen', (t) async {
     final a = await zeigen(t, const Size(412, 6400));
     await t.tap(find.text('Netz').last);
     await t.pumpAndSettle();
-    await t.tap(find.text('VXLAN'));
+    await t.tap(find.text('Netze verbinden (VXLAN)'));
     await t.pumpAndSettle();
-    await t.tap(find.text('VXLAN anlegen'));
+    await t.tap(find.text('Verbindung anlegen'));
     await t.pumpAndSettle();
     expect(find.textContaining('GBT'), findsNothing);
     await t.tap(find.textContaining('Werkstatt · VLAN 907'));
     await t.pumpAndSettle();
     await t.enterText(find.widgetWithText(TextField, 'Adresse 1'), '192.168.1.1');
-    await t.tap(find.widgetWithText(FilledButton, 'VXLAN anlegen'));
+    await t.tap(find.widgetWithText(FilledButton, 'Verbindung anlegen'));
     await t.pumpAndSettle();
     expect(find.textContaining('aus dem Rosenweg-Netz (100.64.x.x)'), findsOneWidget);
     expect(find.textContaining('kein öffentlicher WireGuard-Schlüssel'), findsOneWidget);
     await t.enterText(find.widgetWithText(TextField, 'Adresse 1'), '100.64.139.101');
     await t.enterText(find.widgetWithText(TextField, 'Öffentlicher WireGuard-Schlüssel der Gegenstelle'), 'Qm1hZ2ljLWV4YW1wbGUta2V5LW5vdC1yZWFsLTAwMDA=');
-    await t.tap(find.widgetWithText(FilledButton, 'VXLAN anlegen'));
+    await t.tap(find.widgetWithText(FilledButton, 'Verbindung anlegen'));
     await t.pumpAndSettle();
     expect(find.text('Bitte den Hinweis zur Schleife bestätigen.'), findsOneWidget);
     expect(a.anfragen.any((r) => r.methode == 'POST'), isFalse);
     await t.tap(find.textContaining('Ich habe das geprüft.'));
-    await t.tap(find.widgetWithText(FilledButton, 'VXLAN anlegen'));
+    await t.tap(find.widgetWithText(FilledButton, 'Verbindung anlegen'));
     await t.pumpAndSettle();
     final post = a.anfragen.lastWhere((r) => r.methode == 'POST');
     expect(post.pfad, '/api/isp/vxlans');
@@ -903,7 +905,7 @@ void main() {
     expect(find.text('VPN'), findsWidgets);
     expect(find.text('Mail'), findsWidgets);
     expect(find.textContaining('MAC ändern'), findsWidgets);
-    expect(find.text('Adresse reservieren'), findsOneWidget);
+    expect(find.text('Gerät eintragen'), findsOneWidget);
     expect(find.byType(SwitchListTile), findsOneWidget);
     expect(find.text('Messen'), findsWidgets);
   });
@@ -959,7 +961,7 @@ void main() {
     await t.tap(find.text('Schliessen'));
     await t.pumpAndSettle();
 
-    await t.tap(find.text('Gerät anmelden'));
+    await t.tap(find.text('Gerät dort eintragen'));
     await t.pumpAndSettle();
     // leer absenden: Fehler wie der Server, nichts geht raus
     await t.tap(find.widgetWithText(FilledButton, 'Beantragen'));
@@ -983,10 +985,10 @@ void main() {
     expect(neu['ip'], isNot('100.64.99.61')); // die Adresse des aktiven Geraets wird nicht nochmals angeboten
 
     // aktive Freigabe zurueckgeben
-    await t.tap(find.text('Zurückgeben'));
+    await t.tap(find.text('Gerät entfernen').last);
     await t.pumpAndSettle();
-    expect(find.text('Freigabe zurückgeben?'), findsOneWidget);
-    await t.tap(find.text('Zurückgeben').last);
+    expect(find.text('Gerät entfernen?'), findsOneWidget);
+    await t.tap(find.text('Gerät entfernen').last);
     await t.pumpAndSettle();
     expect(a.allg.antraege.firstWhere((x) => x['id'] == 41)['status'], 'entzogen');
     expect(find.text('Beendet'), findsOneWidget);
@@ -994,7 +996,7 @@ void main() {
 
   testWidgets('Allgemeiner Anschluss: Dose nicht in der Liste -> Ort als Freitext', (t) async {
     final a = await zeigen(t, const Size(412, 5800));
-    await t.tap(find.text('Gerät anmelden'));
+    await t.tap(find.text('Gerät dort eintragen'));
     await t.pumpAndSettle();
     await t.tap(find.byType(DropdownButtonFormField<int>));
     await t.pumpAndSettle();
@@ -1047,7 +1049,7 @@ void main() {
     expect(gesendet, {'wohnung_id': 80, 'art': 'lan', 'bemerkung': 'Dose im Wohnzimmer', 'kosten_gelesen': true});
     expect(find.text('Beantragt – wartet auf die Technik'), findsOneWidget);
     expect(find.text('Gewünscht: LAN (Netzwerkkabel)'), findsOneWidget);
-    // solange der Antrag laeuft, gibt es kein waehlbares Objekt
+    // solange der Antrag laeuft, gibt es kein waehlbares Wohnung oder Raum
     expect(find.text('Erschliessung beantragen'), findsNothing);
 
     await t.tap(find.text('Zurückziehen'));
@@ -1055,20 +1057,20 @@ void main() {
     expect(find.text('Antrag zurückziehen?'), findsOneWidget);
     await t.tap(find.text('Zurückziehen').last);
     await t.pumpAndSettle();
-    // wie der Server: der Antrag bleibt als «zurückgezogen» stehen, das Objekt ist wieder wählbar
+    // wie der Server: der Antrag bleibt als «zurückgezogen» stehen, die Wohnung ist wieder wählbar
     expect(a.erschl.antraege.single['status'], 'zurueckgezogen');
     expect(find.text('Zurückgezogen'), findsOneWidget);
     expect(find.text('Erschliessung beantragen'), findsOneWidget);
-    await t.tap(find.text('Entfernen'));
+    await t.tap(find.text('Löschen'));
     await t.pumpAndSettle();
-    expect(find.text('Eintrag entfernen?'), findsOneWidget);
-    await t.tap(find.text('Entfernen').last);
+    expect(find.text('Eintrag löschen?'), findsOneWidget);
+    await t.tap(find.text('Löschen').last);
     await t.pumpAndSettle();
     expect(a.erschl.antraege, isEmpty);
     expect(find.text('Zurückgezogen'), findsNothing);
   });
 
-  testWidgets('Erschliessung: mit Anschluss (kein Objekt ohne Anschluss) kein Abschnitt', (t) async {
+  testWidgets('Erschliessung: mit Anschluss (kein Wohnung oder Raum ohne Anschluss) kein Abschnitt', (t) async {
     await zeigen(t, const Size(412, 3800));
     expect(find.text('Anschluss beantragen (Erschliessung)'), findsNothing);
   });

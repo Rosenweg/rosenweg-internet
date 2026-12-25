@@ -11,6 +11,7 @@ import '../daten_technik_vpn.dart';
 import '../dienste.dart';
 import '../qr_bild.dart';
 import 'technik_senden.dart';
+import '../texte.dart';
 
 const _rahmen = OutlineInputBorder();
 const _fest = TextStyle(fontFamily: 'monospace');
@@ -112,7 +113,7 @@ class _TkVpnSeiteState extends State<TkVpnSeite> {
     try {
       konfig = await tkSenden(context, () => widget.api.tkVpnKonfiguration(k.id));
     } catch (e) {
-      if (mounted) zeigeMeldung(context, tkFehlerText(e), fehler: true);
+      if (mounted) tkZeigeFehler(context, e);
       return;
     }
     if (!mounted) return;
@@ -168,7 +169,7 @@ class _TkVpnSeiteState extends State<TkVpnSeite> {
       });
       if (r.abgebrochen) return;
     } catch (e) {
-      if (mounted) zeigeMeldung(context, tkFehlerText(e), fehler: true);
+      if (mounted) tkZeigeFehler(context, e);
     }
     if (mounted) await _laden();
   }
@@ -177,19 +178,19 @@ class _TkVpnSeiteState extends State<TkVpnSeite> {
       titel: 'VPN-Zugang sperren?',
       konto: k,
       folgen: const [
-        'Der Peer wird vom VPN-Server entfernt – das Gerät kommt sofort nicht mehr ins Hausnetz.',
+        'Der Zugang (Peer) wird auf dem VPN-Server gelöscht – das Gerät kommt sofort nicht mehr ins Hausnetz.',
         'Der Eintrag bleibt als Nachweis stehen. Aufheben lässt sich die Sperre nicht; es braucht ein neues VPN-Konto.',
         'Die Sperre steht im ISP-Protokoll.',
       ],
-      ja: 'Sperren',
+      ja: Tun.sperren,
       grundLabel: 'Grund (z. B. kein Wohnsitz mehr)',
       aktion: (grund) => widget.api.tkVpnSperren(k.id, (grund ?? '').trim()));
 
   Future<void> _loeschen(TkVpnKonto k) => _aktion(
       titel: 'VPN-Konto löschen?',
       konto: k,
-      folgen: const ['Der Peer wird sofort vom VPN-Server entfernt.', 'Der Eintrag verschwindet ganz – auch als Nachweis.'],
-      ja: 'Löschen',
+      folgen: const ['Der Zugang (Peer) wird sofort auf dem VPN-Server gelöscht.', 'Der Eintrag verschwindet ganz – auch als Nachweis.'],
+      ja: Tun.loeschen,
       aktion: (_) => widget.api.tkVpnLoeschen(k.id));
 
   Future<void> _wohnsitzPruefen() async {
@@ -239,7 +240,8 @@ class _TkVpnSeiteState extends State<TkVpnSeite> {
     return RefreshIndicator(
       onRefresh: _laden,
       child: ListView(padding: const EdgeInsets.all(16), children: [
-        const Hinweis('WireGuard-Konten – führen ins Heim-VLAN der Person. Das Heim-VLAN wird automatisch aus der Objektverwaltung ermittelt.'),
+        const Erklaerung('Mit einem VPN-Konto (WireGuard) kommt ein Gerät von aussen ins Hausnetz der Person. '
+            'Welches Hausnetz das ist (Heim-VLAN), steht in der Objektverwaltung bei der Wohnung der Person.'),
         const SizedBox(height: 8),
         Align(alignment: Alignment.centerRight, child: FilledButton.icon(onPressed: _neu, icon: const Icon(Icons.add), label: const Text('VPN-Konto anlegen'))),
         const SizedBox(height: 8),
@@ -264,7 +266,7 @@ class _TkVpnSeiteState extends State<TkVpnSeite> {
                 else if (k.schluessel == 'server')
                   Text('Schlüssel: Rückfall – der private Schlüssel liegt auf dem Server', style: t.bodySmall?.copyWith(color: f.tertiary)),
                 if (k.gesperrt && k.gesperrtGrund != null) Text('Grund der Sperre: ${k.gesperrtGrund}', style: t.bodySmall),
-                Text('Letzter Handshake: ${k.letzterKontakt != null ? tkZeit(k.letzterKontakt) : '—'}', style: grau),
+                Text('Zuletzt verbunden (Handshake): ${k.letzterKontakt != null ? tkZeit(k.letzterKontakt) : '—'}', style: grau),
                 Align(
                   alignment: Alignment.centerRight,
                   child: Wrap(spacing: 4, alignment: WrapAlignment.end, children: [
@@ -273,8 +275,8 @@ class _TkVpnSeiteState extends State<TkVpnSeite> {
                         message: 'Konfiguration und QR-Code – bei fremden Konten wird das protokolliert',
                         child: TextButton(onPressed: () => _konfiguration(k), child: const Text('Konfiguration / QR')),
                       ),
-                    if (!k.gesperrt) Tooltip(message: 'Peer entfernen, Eintrag bleibt', child: TextButton(onPressed: () => _sperren(k), child: const Text('Sperren'))),
-                    TextButton(onPressed: () => _loeschen(k), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text('Löschen')),
+                    if (!k.gesperrt) Tooltip(message: 'Der Zugang geht nicht mehr, der Eintrag bleibt', child: TextButton(onPressed: () => _sperren(k), child: const Text(Tun.sperren))),
+                    TextButton(onPressed: () => _loeschen(k), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text(Tun.loeschen)),
                   ]),
                 ),
               ]),
@@ -314,7 +316,7 @@ class _TkVpnSeiteState extends State<TkVpnSeite> {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
                   Expanded(child: Text('ISP-Protokoll (letzte 100 Einträge)', style: t.titleSmall)),
-                  TextButton(onPressed: () => setState(() => _protokollOffen = false), child: const Text('Schliessen')),
+                  TextButton(onPressed: () => setState(() => _protokollOffen = false), child: const Text(Tun.schliessen)),
                 ]),
                 if (_protokollFehler != null)
                   Text(_protokollFehler!, style: t.bodySmall?.copyWith(color: f.error))
@@ -402,7 +404,7 @@ class _KonfigDialogState extends State<_KonfigDialog> {
           ),
         ),
       ),
-      actions: [FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Schliessen'))],
+      actions: [FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text(Tun.schliessen))],
     );
   }
 }
@@ -463,7 +465,7 @@ class _NeuFormularState extends State<_NeuFormular> {
         ),
         const SizedBox(height: 12),
         Text(
-            'Das Heim-VLAN wird automatisch aus der Objektverwaltung ermittelt (anhand der Wohnung der Person). '
+            'Das Hausnetz (Heim-VLAN) steht in der Objektverwaltung bei der Wohnung der Person und wird von selbst gewählt. '
             'Den Schlüssel erzeugt hier der Server; die Konfiguration erscheint gleich danach.',
             style: Theme.of(context).textTheme.bodySmall),
       ]);

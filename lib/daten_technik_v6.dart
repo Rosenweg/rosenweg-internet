@@ -154,7 +154,7 @@ class TkV6Antrag {
       ].join(' · ');
 
   /// «100.64.99.50 · 94:2a:6f:1c:3b:af»
-  String get geraetText => '${ip ?? 'keine Reservierung mehr!'} · $mac';
+  String get geraetText => '${ip ?? 'nicht mehr eingetragen!'} · $mac';
 }
 
 class TkV6Daten {

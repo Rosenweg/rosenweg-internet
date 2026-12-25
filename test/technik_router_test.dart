@@ -23,9 +23,9 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Technik')));
     await t.pumpAndSettle();
-    await t.ensureVisible(find.text('Router-LXCs'));
+    await t.ensureVisible(find.text('Router für eigene Netze (Usernetz-Router)'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Router-LXCs'));
+    await t.tap(find.text('Router für eigene Netze (Usernetz-Router)'));
     await t.pumpAndSettle();
     return a;
   }
@@ -51,15 +51,15 @@ void main() {
     final a = await zeigen(t);
     expect(inRouter(1, 'Client-VLAN 99 · Haus 9'), findsOneWidget);
     expect(inRouter(1, 'RouterOS r9-wohnungen'), findsOneWidget);
-    expect(inRouter(1, 'running'), findsOneWidget);
-    expect(inRouter(1, '2 Usernetz(e) eingerichtet'), findsOneWidget);
+    expect(inRouter(1, 'läuft'), findsOneWidget);
+    expect(inRouter(1, '2 eigene Netze eingerichtet'), findsOneWidget);
     expect(inRouter(1, 'Mgmt-IP 100.64.99.1 · Upstream-GW 10.0.99.1'), findsOneWidget);
     expect(inRouter(1, '1 Antrag'), findsOneWidget);
     expect(inRouter(1, 'aktiv'), findsOneWidget);
     expect(inRouter(1, 'Anlegen'), findsNothing);
     expect(inRouter(2, 'CT 213'), findsOneWidget);
     expect(inRouter(2, 'pve2'), findsOneWidget);
-    expect(inRouter(2, 'running'), findsOneWidget);
+    expect(inRouter(2, 'läuft'), findsOneWidget);
     expect(inRouter(2, '1 Antrag · PVE-Host pve2'), findsOneWidget);
     expect(inRouter(2, 'Umzug auf RouterOS geplant'), findsOneWidget);
     expect(inRouter(2, 'Anlegen'), findsNothing);
@@ -70,11 +70,11 @@ void main() {
     expect(inRouter(3, 'Anlegen'), findsOneWidget);
 
     expect(find.text('IPv6-Verzeichnis 2a02:16a:1400:f000::/52'), findsOneWidget);
-    expect(inPraefix('2a02:16a:1400:f000::/60', 'rk (RK) · — · 0 Usernetz(e)'), findsOneWidget);
+    expect(inPraefix('2a02:16a:1400:f000::/60', 'Kooperation (RK) · — · 0 eigene Netze'), findsOneWidget);
     expect(inPraefix('2a02:16a:1400:f000::/60', 'Kooperation'), findsOneWidget);
-    expect(inPraefix('2a02:16a:1400:f090::/60', 'usernetz-router · RouterOS r9-wohnungen · Haus 9 · 2 Usernetz(e)'), findsOneWidget);
+    expect(inPraefix('2a02:16a:1400:f090::/60', 'Router für eigene Netze · RouterOS r9-wohnungen · Haus 9 · 2 eigene Netze'), findsOneWidget);
     expect(inPraefix('2a02:16a:1400:f090::/60', '1.12.2026 · technik@example.org'), findsOneWidget);
-    expect(inPraefix('2a02:16a:1400:f900::/60', 'client-router · RW9-3.OG · via 2a02:16a:1400:9::1234 · 0 Usernetz(e)'), findsOneWidget);
+    expect(inPraefix('2a02:16a:1400:f900::/60', 'eigener Router · RW9-3.OG · via 2a02:16a:1400:9::1234 · 0 eigene Netze'), findsOneWidget);
     expect(schreibend(a), isEmpty);
   });
 
@@ -99,7 +99,7 @@ void main() {
     expect(find.textContaining('apt-get install -y -q dnsmasq nftables iproute2'), findsOneWidget);
     await t.tap(find.text('Schliessen'));
     await t.pumpAndSettle();
-    expect(inRouter(3, 'running'), findsOneWidget);
+    expect(inRouter(3, 'läuft'), findsOneWidget);
     expect(inRouter(3, 'Anlegen'), findsNothing);
   });
 
@@ -123,15 +123,15 @@ void main() {
     expect(find.text('✓ CT 219 auf pve1 (router-vlan119)'), findsOneWidget);
     await t.tap(find.text('Schliessen'));
     await t.pumpAndSettle();
-    expect(inRouter(9, 'running'), findsOneWidget);
+    expect(inRouter(9, 'läuft'), findsOneWidget);
     // der Router ausser Betrieb wird nicht angelegt
     expect(inRouter(3, 'fehlt'), findsOneWidget);
   });
 
   testWidgets('Router hinterlegen und aendern: Felder wie im Web, Fehler des Servers bleibt im Formular', (t) async {
     final a = await zeigen(t);
-    await tippen(t, find.text('Router-LXC'));
-    expect(find.text('Usernetz-Router anlegen'), findsOneWidget);
+    await tippen(t, find.text('Router erfassen'));
+    expect(find.text('Router für eigene Netze anlegen (Usernetz-Router)'), findsOneWidget);
     await tippen(t, find.text('Speichern'));
     expect(find.text('Client-VLAN-ID und LXC-ID sind Pflicht.'), findsOneWidget);
     expect(schreibend(a), isEmpty);
@@ -149,7 +149,7 @@ void main() {
 
     // Geraet wechseln geht nicht, solange Netze auf dem Router laufen: der Satz des Servers bleibt stehen
     await tippen(t, inRouter(2, 'Bearbeiten'));
-    expect(find.text('Usernetz-Router bearbeiten'), findsOneWidget);
+    expect(find.text('Router für eigene Netze bearbeiten (Usernetz-Router)'), findsOneWidget);
     expect(t.widget<TextField>(find.byKey(const ValueKey('cvr-lxc'))).controller!.text, '213');
     await tippen(t, find.byKey(const ValueKey('cvr-art')));
     await t.tap(find.text('MikroTik RouterOS (z. B. CRS309)').last);
@@ -195,10 +195,10 @@ void main() {
 
   testWidgets('Cluster nicht abfragbar: Hinweis, Zustand der CTs fehlt', (t) async {
     await zeigen(t, vorher: (a) => a.tk.pveFehler = 'PVE_API_TOKEN fehlt');
-    expect(find.textContaining('PVE-Cluster nicht abfragbar (PVE_API_TOKEN fehlt).'), findsOneWidget);
-    expect(inRouter(2, 'running'), findsNothing);
+    expect(find.textContaining('Der PVE-Cluster liess sich nicht abfragen (PVE_API_TOKEN fehlt).'), findsOneWidget);
+    expect(inRouter(2, 'läuft'), findsNothing);
     expect(inRouter(2, 'pve2'), findsNothing);
-    expect(inRouter(1, 'running'), findsOneWidget);
+    expect(inRouter(1, 'läuft'), findsOneWidget);
   });
 
   testWidgets('Bewohner: kein Technik-Bereich, keine Abfrage der Router', (t) async {
@@ -211,7 +211,7 @@ void main() {
     await t.pumpWidget(RosenwegRahmen(sitzung: s, inhalt: (_) => Haupt(sitzung: s, dienste: Dienste(vpn: SpeicherVpnSpeicher()))));
     await t.pumpAndSettle();
     expect(find.descendant(of: find.byType(NavigationBar), matching: find.text('Technik')), findsNothing);
-    expect(find.text('Router-LXCs'), findsNothing);
+    expect(find.text('Router für eigene Netze (Usernetz-Router)'), findsNothing);
     expect(a.anfragen.where((x) => x.pfad.startsWith('/api/isp/client-vlan-routers') || x.pfad == '/api/isp/ipv6-praefixe'), isEmpty);
   });
 
@@ -224,6 +224,6 @@ void main() {
     await t.tap(find.text('Nochmals versuchen'));
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('router-1')), findsOneWidget);
-    expect(find.text('Verzeichnis nicht ladbar.'), findsOneWidget);
+    expect(find.text('Das Verzeichnis liess sich nicht laden.'), findsOneWidget);
   });
 }

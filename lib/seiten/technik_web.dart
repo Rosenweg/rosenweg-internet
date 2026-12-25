@@ -127,7 +127,7 @@ class _TkWebSeiteState extends State<TkWebSeite> {
     final formular = GlobalKey<_RouteFormularState>();
     final ok = await zeigeFormularDialog(
       context,
-      titel: mitFach(r == null ? 'Webadresse anlegen' : 'Webadresse bearbeiten', Wort.webadresseFach),
+      titel: mitFachImmer(r == null ? 'Webadresse anlegen' : 'Webadresse bearbeiten', Wort.webadresseFach),
       onSpeichern: () async {
         final s = formular.currentState!;
         final f = s.pruefen();
@@ -147,7 +147,7 @@ class _TkWebSeiteState extends State<TkWebSeite> {
     final formular = GlobalKey<_UmleitungFormularState>();
     final ok = await zeigeFormularDialog(
       context,
-      titel: mitFach(Wort.umleitung, Wort.umleitungFach),
+      titel: mitFachImmer(Wort.umleitung, Wort.umleitungFach),
       onSpeichern: () async {
         final s = formular.currentState!;
         final f = s.pruefen();
@@ -245,7 +245,7 @@ class _TkWebSeiteState extends State<TkWebSeite> {
                 SelectableText('${u.quelle} › ${u.ziel}', style: _fest.merge(t.bodyMedium)),
                 const SizedBox(height: 4),
                 Wrap(spacing: 6, runSpacing: 4, children: [
-                  StatusSchild(mitFach('Weiterleitung', Wort.umleitungFach), art: StatusArt.info),
+                  StatusSchild(mitFachImmer('Weiterleitung', Wort.umleitungFach), art: StatusArt.info),
                   StatusSchild('${u.code}'),
                   if (u.pfadErhalten) const StatusSchild('Pfad bleibt', art: StatusArt.info),
                   if (!u.aktiv) const StatusSchild('aus', art: StatusArt.schlecht),

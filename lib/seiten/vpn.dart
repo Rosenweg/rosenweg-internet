@@ -17,7 +17,11 @@ import '../texte.dart';
 /// 23.12.2026): eigener oeffentlicher Schluessel oder Schluessel vom Server, dessen Konfiguration spaeter
 /// wieder abrufbar ist. Die App zeigt QR und Datei zum Import in die WireGuard-App; den Tunnel schaltet die WireGuard-App.
 class VpnSeite extends StatefulWidget {
-  const VpnSeite({super.key, required this.api, required this.dienste});
+  const VpnSeite({super.key, required this.api, required this.dienste, this.eingebettet = false});
+
+  /// true: ohne eigenes Rollen und ohne eigenen Rahmen, als Abschnitt einer anderen Seite
+  /// (Reiter «VPN & Mail», Welle C).
+  final bool eingebettet;
   final IspApi api;
   final Dienste dienste;
 
@@ -73,12 +77,7 @@ class _VpnSeiteState extends State<VpnSeite> {
     final konten = _konten;
     if (konten == null) return const LadeAnzeige();
     final f = Theme.of(context).colorScheme;
-    return Scaffold(
-      body: RefreshIndicator(
-        onRefresh: _laden,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
+    final kinder = <Widget>[
             const Erklaerung('Mit dem VPN bist du unterwegs im Netz deines Hauses, als wärst du zuhause. '
                 'Du brauchst dafür die WireGuard-App. Ein VPN-Konto gilt für ein Gerät: lege für jedes Gerät ein eigenes an.'),
             const SizedBox(height: 12),
@@ -113,8 +112,12 @@ class _VpnSeiteState extends State<VpnSeite> {
                   onTap: () => _oeffnen(k),
                 ),
               ),
-          ],
-        ),
+    ];
+    if (widget.eingebettet) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: kinder);
+    return Scaffold(
+      body: RefreshIndicator(
+        onRefresh: _laden,
+        child: ListView(padding: const EdgeInsets.all(16), children: kinder),
       ),
     );
   }

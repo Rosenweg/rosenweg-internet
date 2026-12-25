@@ -65,7 +65,7 @@ void main() {
   testWidgets('Fotos', (t) async {
     await zeigen(t, const Size(412, 860));
     await foto(t, 'rosenweg-internet-uebersicht.png');
-    for (final (name, datei) in [('WLAN', 'wlan'), ('VPN', 'vpn'), ('Mail', 'mail')]) {
+    for (final (name, datei) in [('Anschluss', 'anschluss'), ('WLAN', 'wlan'), ('VPN & Mail', 'vpn-mail'), ('Mehr', 'mehr')]) {
       await t.tap(find.text(name).last);
       await t.pumpAndSettle();
       await foto(t, 'rosenweg-internet-$datei.png');

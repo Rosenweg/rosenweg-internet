@@ -6,7 +6,6 @@ import 'package:rosenweg_basis/rosenweg_basis.dart';
 import '../daten.dart';
 import '../dienste.dart';
 import 'anschluss.dart' show AngabeZeile;
-import 'mail_relay.dart';
 import '../texte.dart';
 
 const webmailAdresse = 'https://webmail.rosenweg9.ch';
@@ -17,7 +16,11 @@ const quarantaeneAdresse = 'https://quarantine.rosenweg9.ch/quarantine';
 /// Meine Mailboxen (nur eigene, auch fuer Technik und Praesident): ansehen, beantragen,
 /// Anfangspasswort einmal zeigen, Passwort neu setzen. Entscheid Stefan 28.11.2026.
 class MailSeite extends StatefulWidget {
-  const MailSeite({super.key, required this.api, required this.dienste, this.name});
+  const MailSeite({super.key, required this.api, required this.dienste, this.name, this.eingebettet = false});
+
+  /// true: ohne eigenes Rollen und ohne eigenen Rahmen, als Abschnitt einer anderen Seite
+  /// (Reiter «VPN & Mail», Welle C).
+  final bool eingebettet;
   final IspApi api;
   final Dienste dienste;
 
@@ -61,12 +64,7 @@ class _MailSeiteState extends State<MailSeite> {
     if (_fehler != null) return FehlerAnzeige(text: fehlerText(_fehler!), nochmals: _laden);
     final boxen = _boxen;
     if (boxen == null) return const LadeAnzeige();
-    return Scaffold(
-      body: RefreshIndicator(
-        onRefresh: _laden,
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
+    final kinder = <Widget>[
             // Wie im Web: zuerst der Mail-Stack (isp.html), dann die Mailboxen mit dem Knopf im Kopf –
             // kein schwebender Knopf, der eine Karte verdeckt
             _MailStackKarte(laeuft: _mailLaeuft, oeffnen: widget.dienste.oeffnen),
@@ -95,22 +93,12 @@ class _MailSeiteState extends State<MailSeite> {
                 ),
               ),
             ),
-            const SizedBox(height: 8),
-            Abschnitt(
-              titel: 'Eigene Mail-Domain',
-              symbol: Icons.dns_outlined,
-              erklaerung: 'Für Fortgeschrittene: Du betreibst einen eigenen Mailserver für deine Domain. Rosenweg filtert Spam und reicht die Mails an ihn weiter (Fachwort: Mail-Relay).',
-              kind: Align(
-                alignment: Alignment.centerLeft,
-                child: OutlinedButton.icon(
-                  onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MailRelaySeite(api: widget.api))),
-                  icon: const Icon(Icons.chevron_right),
-                  label: const Text('${Wort.mailDomain} (${Wort.mailDomainFach})'),
-                ),
-              ),
-            ),
-          ],
-        ),
+    ];
+    if (widget.eingebettet) return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: kinder);
+    return Scaffold(
+      body: RefreshIndicator(
+        onRefresh: _laden,
+        child: ListView(padding: const EdgeInsets.all(16), children: kinder),
       ),
     );
   }

@@ -7,16 +7,34 @@ import '../dienste.dart';
 import 'anschluss.dart';
 import 'eigenes_netz.dart';
 import 'ipv6.dart';
-import 'vxlan.dart';
-import 'web_routing.dart';
 import '../texte.dart';
 
 /// Netz: was ueber den Anschluss hinausgeht. Eigene Netze (Netzwerk-Antraege),
 /// Portweiterleitungen (Geraet von aussen erreichbar machen) und IPv6 fuer den eigenen Router. Die Regeln prueft der Server; jede
 /// Weiterleitung bewilligt die Technik, bevor sie eingerichtet wird.
+/// Die drei Teile, die früher im Reiter «Netz» untereinander standen. Seit Welle C öffnet der Reiter
+/// «Mehr» jeden Teil als eigene Seite.
+enum NetzTeil { netze, ports, v6 }
+
 class NetzSeite extends StatefulWidget {
-  const NetzSeite({super.key, required this.api, required this.dienste});
+  const NetzSeite({super.key, required this.api, required this.dienste, required this.teil});
   final IspApi api;
+  final NetzTeil teil;
+
+  /// Öffnet einen Teil als eigene Seite mit Titel und Zurück-Pfeil.
+  static Future<void> oeffnen(BuildContext context, {required IspApi api, required Dienste dienste, required NetzTeil teil}) =>
+      Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          appBar: AppBar(
+              title: Text(switch (teil) {
+            NetzTeil.netze => Wort.eigenesNetz,
+            NetzTeil.ports => mitFach(Wort.vonAussenKurz, Wort.vonAussenFach),
+            NetzTeil.v6 => mitFach(Wort.v6Router, Wort.v6RouterFach),
+          })),
+          body: RosenwegInhalt(child: NetzSeite(api: api, dienste: dienste, teil: teil)),
+        ),
+      ));
+
   final Dienste dienste;
 
   @override
@@ -83,8 +101,8 @@ class _NetzSeiteState extends State<NetzSeite> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          EigeneNetzeTeil(api: widget.api, dienste: widget.dienste, antraege: _netze, geaendert: _laden),
-          const SizedBox(height: 16),
+          if (widget.teil == NetzTeil.netze) EigeneNetzeTeil(api: widget.api, dienste: widget.dienste, antraege: _netze, geaendert: _laden),
+          if (widget.teil == NetzTeil.ports)
           Abschnitt(
             titel: mitFach(Wort.vonAussenKurz, Wort.vonAussenFach),
             symbol: Icons.alt_route,
@@ -99,7 +117,7 @@ class _NetzSeiteState extends State<NetzSeite> {
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Text(
-                      'Zuerst in der Übersicht beim Anschluss das Gerät eintragen. '
+                      'Zuerst im Reiter «Anschluss» das Gerät eintragen. '
                       'Ohne Wohnung im Rosenweg geht das nicht.',
                       style: TextStyle(color: f.onSurfaceVariant)),
                 )
@@ -115,37 +133,11 @@ class _NetzSeiteState extends State<NetzSeite> {
               ),
             ]),
           ),
-          if (_v6.sichtbar) ...[
-            const SizedBox(height: 16),
-            V6Teil(api: widget.api, daten: _v6, geaendert: _laden),
-          ],
-          const SizedBox(height: 16),
-          Abschnitt(
-            titel: 'Für Fortgeschrittene',
-            symbol: Icons.tune,
-            erklaerung: 'Diese Funktionen braucht nur, wer eigene Server oder Router betreibt.',
-            kind: Column(children: [
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.public),
-                title: const Text(Wort.webadresse),
-                subtitle: const Text('Einen Namen im Internet auf ein Gerät in deinem Netz zeigen lassen (Reverse-Proxy) oder weiterleiten.'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => WebRoutingSeite(api: widget.api))),
-              ),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.cable),
-                title: const Text('${Wort.netzeVerbindenKurz} (${Wort.netzeVerbindenFach})'),
-                subtitle: const Text('Eigene Netze in verschiedenen Wohnungen miteinander verbinden.'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () async {
-                  await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => VxlanSeite(api: widget.api)));
-                  await _laden(); // Netze koennen ins VXLAN gewandert sein
-                },
-              ),
-            ]),
-          ),
+          if (widget.teil == NetzTeil.v6)
+            if (_v6.sichtbar)
+              V6Teil(api: widget.api, daten: _v6, geaendert: _laden)
+            else
+              const Hinweis('IPv6 für einen eigenen Router gibt es nur mit einem Anschluss im Rosenweg.'),
         ],
       ),
     );

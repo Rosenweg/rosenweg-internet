@@ -310,7 +310,7 @@ class _TkVpnSeiteState extends State<TkVpnSeite> {
             ListenSpalte(id: 'name', titel: 'Bezeichnung', text: (k) => k.bezeichnung ?? '', flex: 3, sortierbar: true),
             ListenSpalte(id: 'vlan', titel: 'Heim-VLAN', text: (k) => '${k.vlan ?? ''}', breite: 84, sortierbar: true),
             ListenSpalte(id: 'ip', titel: 'IP', text: (k) => k.ip ?? '', flex: 3),
-            ListenSpalte(id: 'zuletzt', titel: 'Zuletzt verbunden', text: (k) => k.letzterKontakt != null ? tkZeit(k.letzterKontakt) : '', flex: 3, sortierbar: true),
+            ListenSpalte(id: 'zuletzt', titel: 'Zuletzt', text: (k) => k.letzterKontakt != null ? tkZeit(k.letzterKontakt) : '', flex: 3, sortierbar: true),
             ListenSpalte(
                 id: 'stand',
                 titel: 'Stand',

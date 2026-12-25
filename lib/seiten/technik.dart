@@ -161,20 +161,20 @@ class _TechnikSeiteState extends State<TechnikSeite> {
       gruppen: [
         TkNaviGruppe(id: 'anschluesse', titel: 'Anschlüsse', symbol: Icons.home_work_outlined, seiten: [
           _seite('anschluesse', 'Anschlüsse', Icons.cable_outlined, (_) => TkErschliessungSeite(api: api, teil: TkErschlTeil.anschluesse)),
-          _seite('erschliessung', mitFach('Erschliessung', 'Anträge'), Icons.assignment_outlined, kurz: 'Anträge',
+          _seite('erschliessung', mitFachImmer('Erschliessung', 'Anträge'), Icons.assignment_outlined, kurz: 'Anträge',
               (_) => TkErschliessungSeite(api: api, teil: TkErschlTeil.antraege, offen: (n) => _setze('erschliessung', n))),
-          _seite('allgemein', mitFach('Allgemeine Anschlüsse', 'Ports'), Icons.settings_ethernet, kurz: 'Allgemeine Anschlüsse', (_) => TkAllgemeinSeite(api: api, offen: (n) => _setze('allgemein', n))),
-          _seite('ips', mitFach('Feste Adressen', 'Fix-IP'), Icons.pin_drop_outlined, kurz: 'Feste Adressen', (_) => TkFixIpSeite(api: api, fehlerAnzeige: _fehler)),
+          _seite('allgemein', mitFachImmer('Allgemeine Anschlüsse', 'Ports'), Icons.settings_ethernet, kurz: 'Allgemeine Anschlüsse', (_) => TkAllgemeinSeite(api: api, offen: (n) => _setze('allgemein', n))),
+          _seite('ips', mitFachImmer('Feste Adressen', 'Fix-IP'), Icons.pin_drop_outlined, kurz: 'Feste Adressen', (_) => TkFixIpSeite(api: api, fehlerAnzeige: _fehler)),
         ]),
         TkNaviGruppe(id: 'netze', titel: 'Netze', symbol: Icons.lan_outlined, seiten: [
           // Die Verbindungen (VXLAN) stehen auf derselben Seite wie die eigenen Netze
           _seite('vlan', Wort.eigeneNetze, Icons.lan_outlined, (_) => TkNetzSeite(api: api, dienste: dienste, offen: (n) => _setze('vlan', n), fehlerAnzeige: _fehler)),
-          _seite('routers', mitFach('Router für eigene Netze', 'Usernetz-Router'), Icons.dns_outlined, kurz: 'Router für eigene Netze', (_) => TkRouterSeite(api: api, fehlerAnzeige: _fehler)),
-          _seite('clientrouter', mitFach('IPv6 für eigene Router', '/60'), Icons.router_outlined, kurz: 'IPv6 für eigene Router',
+          _seite('routers', mitFachImmer('Router für eigene Netze', 'Usernetz-Router'), Icons.dns_outlined, kurz: 'Router für eigene Netze', (_) => TkRouterSeite(api: api, fehlerAnzeige: _fehler)),
+          _seite('clientrouter', mitFachImmer('IPv6 für eigene Router', '/60'), Icons.router_outlined, kurz: 'IPv6 für eigene Router',
               (_) => TkV6Seite(api: api, offen: (n) => _setze('clientrouter', n), fehlerAnzeige: _fehler)),
-          _seite('portfreigaben', mitFach(Wort.vonAussenKurz, Wort.vonAussenFach), Icons.swap_horiz, kurz: Wort.vonAussenKurz,
+          _seite('portfreigaben', mitFachImmer(Wort.vonAussenKurz, Wort.vonAussenFach), Icons.swap_horiz, kurz: Wort.vonAussenKurz,
               (_) => TkPortSeite(api: api, offen: (n) => _setze('portfreigaben', n), fehlerAnzeige: _fehler)),
-          _seite('rp', mitFach(Wort.webadresse, Wort.webadresseFach), Icons.alt_route, kurz: Wort.webadresse, (_) => TkWebSeite(api: api, fehlerAnzeige: _fehler)),
+          _seite('rp', mitFachImmer(Wort.webadresse, Wort.webadresseFach), Icons.alt_route, kurz: Wort.webadresse, (_) => TkWebSeite(api: api, fehlerAnzeige: _fehler)),
         ]),
         TkNaviGruppe(id: 'dienste', titel: 'Dienste', symbol: Icons.widgets_outlined, seiten: [
           _seite('vpn', 'VPN-Konten', Icons.vpn_key_outlined, (_) => TkVpnSeite(api: api, dienste: dienste, fehlerAnzeige: _fehler)),
@@ -186,7 +186,7 @@ class _TechnikSeiteState extends State<TechnikSeite> {
         ]),
         TkNaviGruppe(id: 'betrieb', titel: 'Betrieb', symbol: Icons.monitor_heart_outlined, seiten: [
           // Das Lagebild aus isp-admin.html (js/noc-cockpit.js)
-          _seite('noc', mitFach('Lagebild', 'NOC'), Icons.monitor_heart_outlined, kurz: 'Lagebild', (_) => TkNocReiter(api: api, dienste: dienste)),
+          _seite('noc', mitFachImmer('Lagebild', 'NOC'), Icons.monitor_heart_outlined, kurz: 'Lagebild', (_) => TkNocReiter(api: api, dienste: dienste)),
           _seite('maint', 'Wartungen', Icons.campaign_outlined, (_) => TkWartungSeite(api: api, laufend: (n) => _setze('maint', n), fehlerAnzeige: _fehler)),
           _seite('pvemsg', 'Host-Meldungen', Icons.dvr_outlined, (_) => TkHostMeldungenSeite(api: api, ungelesen: (n) => _setze('pvemsg', n), fehlerAnzeige: _fehler)),
           _seite('appstand', 'App-Versionen', Icons.system_update_outlined, (_) => TkAppStandSeite(api: api, veraltet: (n) => _setze('appstand', n), fehlerAnzeige: _fehler)),
@@ -198,7 +198,7 @@ class _TechnikSeiteState extends State<TechnikSeite> {
         TkNaviGruppe(id: 'nachweise', titel: 'Nachweise', symbol: Icons.fact_check_outlined, seiten: [
           _seite('zugriffe', 'Zugriffsprotokoll', Icons.manage_search, (_) => TkZugriffeSeite(api: api, dienste: dienste), sichtbar: _nurTechnik),
           _seite('verbindungen', 'Verbindungsnachweis', Icons.receipt_long_outlined, (_) => TkVerbindungenSeite(api: api, dienste: dienste)),
-          _seite('dmarc', mitFach('Mail-Berichte', 'DMARC'), Icons.verified_user_outlined, kurz: 'Mail-Berichte', (_) => TkDmarcSeite(api: api)),
+          _seite('dmarc', mitFachImmer('Mail-Berichte', 'DMARC'), Icons.verified_user_outlined, kurz: 'Mail-Berichte', (_) => TkDmarcSeite(api: api)),
         ]),
       ],
     );

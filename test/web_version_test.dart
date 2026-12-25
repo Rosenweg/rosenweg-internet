@@ -59,7 +59,7 @@ void main() {
     testWidgets('neues Konto: Schluessel entsteht hier, Konfiguration einmal gezeigt, nichts gespeichert, Nachfrage beim Verlassen', (t) async {
       final vpn = _ZaehlenderEinmalSpeicher();
       final a = await zeigen(t, vpn: vpn);
-      await t.tap(find.text('VPN').last);
+      await t.tap(find.text('VPN & Mail').last);
       await t.pumpAndSettle();
       // Bestehendes Konto mit Schluessel beim Geraet: im Browser nie «auf diesem Gerät»
       expect(find.textContaining('Schlüssel beim Gerät, nicht im Browser'), findsOneWidget);
@@ -135,8 +135,15 @@ void main() {
       expect(find.textContaining('Vorführung mit erfundenen Daten'), findsOneWidget);
       expect(find.widgetWithText(NavigationDestination, 'Technik'), findsNothing);
       expect(find.text('Lage in Rosenweg 9'), findsOneWidget);
+      Future<void> reiter(String name) async {
+        await t.tap(find.widgetWithText(NavigationDestination, name));
+        await t.pumpAndSettle();
+      }
+
+      await reiter('Anschluss');
       expect(find.text('Anschluss RW9-3.OG'), findsOneWidget); // Name der Erschliessung, nie «Mein Anschluss»
       expect(find.textContaining('Mein Anschluss'), findsNothing);
+      await reiter('Start');
 
       await t.tap(find.byKey(const Key('vorfuehr-technik')));
       await t.pumpAndSettle();
@@ -145,6 +152,7 @@ void main() {
       await t.tap(find.byKey(const Key('vorfuehr-ohneWohnung')));
       await t.pumpAndSettle();
       expect(find.widgetWithText(NavigationDestination, 'Technik'), findsNothing);
+      await reiter('Anschluss');
       expect(find.textContaining('Für dich ist kein Anschluss erfasst'), findsOneWidget);
     });
 

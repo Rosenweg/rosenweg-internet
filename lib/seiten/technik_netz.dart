@@ -352,7 +352,7 @@ class _TkDmarcSeiteState extends State<TkDmarcSeite> {
     final t = Theme.of(context).textTheme;
     final s = _stand;
     return ListView(padding: const EdgeInsets.all(16), children: [
-      Text(mitFach('Mail-Berichte anderer Server', 'DMARC'), style: t.titleMedium),
+      Text(mitFachImmer('Mail-Berichte anderer Server', 'DMARC'), style: t.titleMedium),
       const SizedBox(height: 4),
       Text('Kommen unsere E-Mails bei anderen als echt an? Geprüft werden SPF, DKIM und DMARC.', style: t.bodySmall),
       const SizedBox(height: 10),

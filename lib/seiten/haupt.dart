@@ -8,13 +8,20 @@ import 'package:rosenweg_basis/rosenweg_basis.dart';
 import '../attrappe.dart' show vorfuehrPerson;
 import '../daten.dart';
 import '../dienste.dart';
-import 'mail.dart';
+import '../modus.dart';
+import 'anschluss_seite.dart';
+import 'mehr.dart';
 import 'netz.dart';
+import 'start.dart';
 import 'technik.dart';
-import 'uebersicht.dart';
 import 'vorfuehr_person.dart';
-import 'vpn.dart';
+import 'vpn_mail.dart';
 import 'wlan.dart';
+
+/// Reihenfolge der Reiter (Welle C, Stefan 24.12.2026: fünf Reiter; Technik als sechster, 25.12.2026).
+abstract final class Reiter {
+  static const start = 0, anschluss = 1, wlan = 2, vpnMail = 3, mehr = 4, technik = 5;
+}
 
 /// Die App nach der Anmeldung. Das Geruest aus rosenweg_basis legt die Bereiche auf dem
 /// Handy unten und am Desktop (ab 840 px, Stationen, Laptops) links ab.
@@ -23,8 +30,12 @@ import 'wlan.dart';
 /// zusaetzlich den Bereich «Technik» – am eigenen Geraet und auf geteilten Telefonen gleich. Ob
 /// jemand darf, entscheidet allein der Server; die App blendet den Bereich nur ein oder aus.
 class Haupt extends StatefulWidget {
-  const Haupt({super.key, required this.sitzung, this.dienste, this.hintergrund, this.textLaden, this.personenWahl = false, this.bisherigeAnsicht});
+  const Haupt({super.key, required this.sitzung, this.dienste, this.hintergrund, this.textLaden, this.personenWahl = false, this.bisherigeAnsicht, this.modusLesen = false});
   final RosenwegSitzung sitzung;
+
+  /// Gemerkte Wahl Einfach/Experte beim Start aus dem Speicher des Geräts lesen (main.dart). In Tests
+  /// aus: dort setzt der Test die Ansicht selbst.
+  final bool modusLesen;
 
   /// Vorfuehrung (Web-Version): Band ueber der Uebersicht, mit dem man die Person wechselt
   /// (Bewohnerin, Technik, Praesident, ohne Wohnung). Nur mit der Attrappe sinnvoll.
@@ -55,6 +66,37 @@ class _HauptState extends State<Haupt> with WidgetsBindingObserver {
 
   void Function()? _abmeldenAbmelden;
 
+  /// Geteiltes Telefon: die nächste Person beginnt wieder mit «Einfach» (Stefan 25.12.2026). Die
+  /// Basis zählt dort jeden Personenwechsel.
+  void _personGewechselt() {
+    if (widget.sitzung.geteiltesTelefon) unawaited(modusSetzen(false));
+  }
+
+  /// Reiter, den ein Knopf auf «Start» gewählt hat, und ein Zähler dazu: das Gerüst der Basis kennt
+  /// keinen Befehl «wechsle den Reiter», darum baut es sich mit dem neuen Anfangs-Reiter neu auf.
+  int _reiter = Reiter.start;
+  int _sprung = 0;
+
+  void _zuReiter(int n) => setState(() {
+        _reiter = n;
+        _sprung++;
+      });
+
+  void _gehe(StartZiel ziel) {
+    switch (ziel) {
+      case StartZiel.geraet:
+        _zuReiter(Reiter.anschluss);
+      case StartZiel.wlan:
+        _zuReiter(Reiter.wlan);
+      case StartZiel.vpn || StartZiel.mail:
+        _zuReiter(Reiter.vpnMail);
+      case StartZiel.vonAussen:
+        unawaited(NetzSeite.oeffnen(context, api: _api, dienste: _dienste, teil: NetzTeil.ports));
+      case StartZiel.netz:
+        unawaited(NetzSeite.oeffnen(context, api: _api, dienste: _dienste, teil: NetzTeil.netze));
+    }
+  }
+
   /// Neuer Versuch, wenn die Rechte nicht geladen werden konnten.
   Timer? _rechteNochmals;
   int _rechteFehler = 0;
@@ -72,6 +114,10 @@ class _HauptState extends State<Haupt> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) unawaited(_rechteLaden());
     });
+    // Einfach/Experte: gemerkte Wahl lesen; auf dem geteilten Telefon gilt für die nächste Person
+    // wieder «Einfach» (Stefan 25.12.2026).
+    if (widget.modusLesen) unawaited(modusLaden());
+    widget.sitzung.personStand.addListener(_personGewechselt);
     if (widget.hintergrund == null) return;
     _abmeldenAbmelden = widget.sitzung.vorAbmelden(() => HintergrundAbfrage.abmelden(widget.sitzung.app));
     WidgetsBinding.instance.addPostFrameCallback((_) => _benachrichtigungen());
@@ -127,6 +173,7 @@ class _HauptState extends State<Haupt> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _rechteNochmals?.cancel();
     _abmeldenAbmelden?.call();
+    widget.sitzung.personStand.removeListener(_personGewechselt);
     super.dispose();
   }
 
@@ -135,20 +182,22 @@ class _HauptState extends State<Haupt> with WidgetsBindingObserver {
     final sitzung = widget.sitzung;
     // Die Rechte kommen nach dem Start und nach jedem Personenwechsel neu: der Bereich «Technik»
     // erscheint und verschwindet damit, samt seinem Inhalt.
+    // Auch beim Umschalten Einfach/Experte neu aufbauen: die Wortliste gibt dann andere Texte.
     if (!widget.personenWahl) {
-      return ListenableBuilder(listenable: sitzung.rechte, builder: (context, _) => _geruest(context, technik: sitzung.rechte.stand?.verwalter == true));
+      return ListenableBuilder(listenable: Listenable.merge([sitzung.rechte, experte]), builder: (context, _) => _geruest(context, technik: sitzung.rechte.stand?.verwalter == true));
     }
     // Vorfuehrung: nach einem Wechsel der Person alle Seiten neu aufbauen (sie halten geladene Daten).
     return ListenableBuilder(
-      listenable: Listenable.merge([sitzung.rechte, vorfuehrPerson]),
+      listenable: Listenable.merge([sitzung.rechte, vorfuehrPerson, experte]),
       builder: (context, _) => KeyedSubtree(key: ValueKey(vorfuehrPerson.value), child: _geruest(context, technik: sitzung.rechte.stand?.verwalter == true)),
     );
   }
 
-  Widget _uebersicht() {
-    final seite = UebersichtSeite(
+  Widget _start() {
+    final seite = StartSeite(
       api: _api,
       dienste: _dienste,
+      gehe: _gehe,
       meldungen: widget.hintergrund != null && !widget.sitzung.geteiltesTelefon,
       name: _name,
       bisherigeAnsicht: widget.bisherigeAnsicht,
@@ -170,6 +219,8 @@ class _HauptState extends State<Haupt> with WidgetsBindingObserver {
   Widget _geruest(BuildContext context, {required bool technik}) {
     final sitzung = widget.sitzung;
     return RosenwegGeruest(
+      key: ValueKey('geruest-$_sprung'),
+      anfangsZiel: _reiter,
       titel: Text(sitzung.app.name),
       logo: Padding(
         padding: const EdgeInsets.all(10),
@@ -182,10 +233,15 @@ class _HauptState extends State<Haupt> with WidgetsBindingObserver {
       einstellungen: (_) => const [IspEinstellungen()],
       ziele: [
         GeruestZiel(
-          titel: 'Übersicht',
+          titel: 'Start',
           symbol: Icons.home_outlined,
           gewaehltSymbol: Icons.home,
-          seite: (_) => RosenwegInhalt(child: _uebersicht()),
+          seite: (_) => RosenwegInhalt(child: _start()),
+        ),
+        GeruestZiel(
+          titel: 'Anschluss',
+          symbol: Icons.settings_ethernet,
+          seite: (_) => RosenwegInhalt(child: AnschlussSeite(api: _api)),
         ),
         GeruestZiel(
           titel: 'WLAN',
@@ -194,25 +250,17 @@ class _HauptState extends State<Haupt> with WidgetsBindingObserver {
           seite: (_) => RosenwegInhalt(child: WlanSeite(api: _api, dienste: _dienste)),
         ),
         GeruestZiel(
-          titel: 'Netz',
-          symbol: Icons.lan_outlined,
-          gewaehltSymbol: Icons.lan,
-          seite: (_) => RosenwegInhalt(child: NetzSeite(api: _api, dienste: _dienste)),
+          titel: 'VPN & Mail',
+          symbol: Icons.vpn_key_outlined,
+          gewaehltSymbol: Icons.vpn_key,
+          // am Desktop zwei Abschnitte nebeneinander: breiter als die Lesebreite
+          seite: (_) => RosenwegInhalt(maxBreite: 1240, child: VpnMailSeite(api: _api, dienste: _dienste, name: _name)),
         ),
-        ...[
-          GeruestZiel(
-            titel: 'VPN',
-            symbol: Icons.vpn_key_outlined,
-            gewaehltSymbol: Icons.vpn_key,
-            seite: (_) => RosenwegInhalt(child: VpnSeite(api: _api, dienste: _dienste)),
-          ),
-          GeruestZiel(
-            titel: 'Mail',
-            symbol: Icons.mail_outline,
-            gewaehltSymbol: Icons.mail,
-            seite: (_) => RosenwegInhalt(child: MailSeite(api: _api, dienste: _dienste, name: _name)),
-          ),
-        ],
+        GeruestZiel(
+          titel: 'Mehr',
+          symbol: Icons.more_horiz,
+          seite: (_) => RosenwegInhalt(child: MehrSeite(api: _api, dienste: _dienste)),
+        ),
         if (technik)
           GeruestZiel(
             titel: 'Technik',
@@ -225,18 +273,21 @@ class _HauptState extends State<Haupt> with WidgetsBindingObserver {
   }
 }
 
-/// Eigene Einstellungen der App. Bisher nur in der Play-Fassung auf Android: ob die App eine
-/// eigene Verbindung für Meldungen aufbauen darf, wenn Google ausfällt (Entscheid Stefan
-/// 23.12.2026; einmal nach der Anmeldung gefragt, hier jederzeit änderbar). Überall sonst
-/// (APK-Fassung, iOS, Desktop) gibt es nichts zu wählen und der Abschnitt bleibt weg.
+/// Eigene Einstellungen der App: der Schalter Einfach/Experte (Welle C) und – nur in der
+/// Play-Fassung auf Android – ob die App eine eigene Verbindung für Meldungen aufbauen darf, wenn
+/// Google ausfällt (Entscheid Stefan 23.12.2026; einmal nach der Anmeldung gefragt, hier jederzeit
+/// änderbar).
 class IspEinstellungen extends StatelessWidget {
   const IspEinstellungen({super.key});
 
   @override
-  Widget build(BuildContext context) => ValueListenableBuilder<PushEinwilligung?>(
-        valueListenable: RosenwegPush.einwilligung,
-        builder: (context, e, _) => e == null
-            ? const SizedBox.shrink()
-            : const Abschnitt(titel: 'Meldungen', symbol: Icons.notifications_outlined, kind: PushEinwilligungSchalter()),
-      );
+  Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Abschnitt(titel: 'Ansicht', symbol: Icons.tune, kind: ModusSchalter()),
+        ValueListenableBuilder<PushEinwilligung?>(
+          valueListenable: RosenwegPush.einwilligung,
+          builder: (context, e, _) => e == null
+              ? const SizedBox.shrink()
+              : const Abschnitt(titel: 'Meldungen', symbol: Icons.notifications_outlined, kind: PushEinwilligungSchalter()),
+        ),
+      ]);
 }

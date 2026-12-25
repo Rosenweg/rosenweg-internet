@@ -56,7 +56,7 @@ void main() {
       await zeigen(t, const Size(2000, 3000), 'vpn');
       expect(tabelle('vpn'), findsOneWidget);
       expect(karte(21), findsNothing, reason: 'erst nach dem Antippen der Zeile');
-      for (final kopf in ['Nr.', 'Person', 'Bezeichnung', 'Heim-VLAN', 'IP', 'Zuletzt verbunden', 'Stand']) {
+      for (final kopf in ['Nr.', 'Person', 'Bezeichnung', 'Heim-VLAN', 'IP', 'Zuletzt', 'Stand']) {
         expect(zeile('vpn', kopf), findsOneWidget, reason: kopf);
       }
       // Stand als deutsches Wort, nichts vom Schluessel in der Tabelle

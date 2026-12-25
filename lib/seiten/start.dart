@@ -10,14 +10,20 @@ import '../daten.dart';
 import '../dienste.dart';
 import '../speedtest.dart';
 import '../stoerung.dart';
-import 'allgemein.dart';
-import 'anschluss.dart';
-import 'erschliessung.dart';
+import '../texte.dart';
+import 'anschluss.dart' show AngabeZeile;
 
-/// Zustand des eigenen Anschlusses, bekannte Stoerungen im Haus, "Stoerung melden"
-/// (Rosenweg Reparatur) und der Speedtest ins Haus.
-class UebersichtSeite extends StatefulWidget {
-  const UebersichtSeite({super.key, required this.api, required this.dienste, this.meldungen = false, this.name, this.bisherigeAnsicht});
+/// Wohin die Knöpfe «Was möchtest du tun?» führen. Welle C1: in den passenden Reiter oder auf die
+/// heutige Seite; die geführten Wege selbst kommen mit C2.
+enum StartZiel { geraet, vonAussen, vpn, netz, mail, wlan }
+
+/// Reiter «Start»: Lage im Haus, die drei Lampen, «Was möchtest du tun?», "Stoerung melden"
+/// (Rosenweg Reparatur) und der Speedtest ins Haus. Der Anschluss selbst steht im Reiter «Anschluss».
+class StartSeite extends StatefulWidget {
+  const StartSeite({super.key, required this.api, required this.dienste, required this.gehe, this.meldungen = false, this.name, this.bisherigeAnsicht});
+
+  /// Ein Knopf wurde gewählt.
+  final void Function(StartZiel) gehe;
 
   /// Web-Version im Parallelbetrieb: Verweis zu den bisherigen Seiten ganz unten; null = keiner.
   final VoidCallback? bisherigeAnsicht;
@@ -32,10 +38,10 @@ class UebersichtSeite extends StatefulWidget {
   final bool meldungen;
 
   @override
-  State<UebersichtSeite> createState() => _UebersichtSeiteState();
+  State<StartSeite> createState() => _StartSeiteState();
 }
 
-class _UebersichtSeiteState extends State<UebersichtSeite> {
+class _StartSeiteState extends State<StartSeite> {
   List<Anschluss>? _anschluesse;
   Lage? _lage;
   Object? _fehler;
@@ -112,21 +118,8 @@ class _UebersichtSeiteState extends State<UebersichtSeite> {
           const SizedBox(height: 8),
           LageKarte(lage: lage),
           const SizedBox(height: 8),
-          if (anschluesse.isEmpty)
-            const Abschnitt(
-              titel: 'Anschluss',
-              symbol: Icons.router_outlined,
-              kind: Text('Für dich ist kein Anschluss erfasst. Den gibt es für Bewohner ab dem Einzug. '
-                  'Fehlt er trotzdem, melde dich bei der Technik.'),
-            ),
-          for (final a in anschluesse) ...[
-            AnschlussKarte(anschluss: a, api: widget.api, geaendert: _laden),
-            const SizedBox(height: 8),
-          ],
-          // Anschluss-Thema (kein Netzwerk-Antrag): Objekt ohne Anschluss -> Antrag auf Erschliessung.
-          // Erscheint nur, wenn der Server ein solches Objekt oder einen eigenen Antrag meldet.
-          if (anschluesse.isEmpty) const SizedBox(height: 8),
-          ErschliessungTeil(api: widget.api),
+          _Wege(gehe: widget.gehe),
+          const SizedBox(height: 8),
           Abschnitt(
             titel: 'Störung melden',
             symbol: Icons.report_problem_outlined,
@@ -142,14 +135,6 @@ class _UebersichtSeiteState extends State<UebersichtSeite> {
           ),
           const SizedBox(height: 8),
           _SpeedtestKarte(dienste: widget.dienste),
-          // Anschluss-Thema (kein Netzwerk-Antrag): eigenes Geraet an einer Dose, die zu keiner Wohnung gehoert.
-          // Selten gebraucht, darum ganz unten; ohne Anschluss oder ohne Server-Funktion erscheint nichts.
-          if (anschluesse.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            AllgemeinTeil(api: widget.api, anschluesse: anschluesse, geaendert: _laden),
-          ],
-          const SizedBox(height: 8),
-          const _AnbieterKarte(),
           if (widget.bisherigeAnsicht != null)
             Align(
               alignment: Alignment.centerLeft,
@@ -216,6 +201,66 @@ class LageKarte extends StatelessWidget {
   }
 }
 
+/// «Was möchtest du tun?» – die häufigen Anliegen als grosse Knöpfe (Konzept 4.1; sechster Knopf
+/// «WLAN-Passwort zeigen»: Stefan 25.12.2026).
+class _Wege extends StatelessWidget {
+  const _Wege({required this.gehe});
+  final void Function(StartZiel) gehe;
+
+  static const _knoepfe = <(StartZiel, IconData, String, String)>[
+    (StartZiel.geraet, Icons.devices_other_outlined, 'Gerät anschliessen', 'Ein Gerät an deiner Dose eintragen'),
+    (StartZiel.wlan, Icons.wifi_password_outlined, 'WLAN-Passwort zeigen', 'Für dich und für Gäste'),
+    (StartZiel.vpn, Icons.vpn_key_outlined, 'Von unterwegs ins Heimnetz', 'VPN für ein Gerät einrichten'),
+    (StartZiel.mail, Icons.mail_outline, 'Mailadresse', 'Eine Mailbox beim Rosenweg'),
+    (StartZiel.vonAussen, Icons.swap_horiz, Wort.vonAussen, 'Für Nachbarn oder aus dem Internet'),
+    (StartZiel.netz, Icons.lan_outlined, 'Eigenes WLAN oder eigenes Netz', 'Getrennt vom Hausnetz'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final f = Theme.of(context).colorScheme;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
+        child: Text('Was möchtest du tun?', style: t.titleMedium),
+      ),
+      LayoutBuilder(builder: (context, c) {
+        const abstand = 8.0;
+        final spalten = c.maxWidth >= 620 ? 3 : (c.maxWidth >= 300 ? 2 : 1);
+        final breite = (c.maxWidth - abstand * (spalten - 1)) / spalten;
+        return Wrap(spacing: abstand, runSpacing: abstand, children: [
+          for (final (ziel, symbol, titel, zusatz) in _knoepfe)
+            SizedBox(
+              width: breite,
+              child: Card(
+                margin: EdgeInsets.zero,
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  key: ValueKey('start-${ziel.name}'),
+                  onTap: () => gehe(ziel),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 112),
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Icon(symbol, color: f.primary),
+                        const SizedBox(height: 8),
+                        Text(titel, style: t.titleSmall),
+                        const SizedBox(height: 2),
+                        Text(zusatz, style: t.bodySmall?.copyWith(color: f.onSurfaceVariant)),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ]);
+      }),
+    ]);
+  }
+}
+
 /// Begruessung und die drei Lampen der Dienste samt Gesamtstatus (wie Kopf und Fusszeile der Webseite).
 class _Kopf extends StatelessWidget {
   const _Kopf({required this.name, required this.lage});
@@ -270,8 +315,8 @@ class DiensteLampen extends StatelessWidget {
 }
 
 /// Feste Angaben zum Internet-Anschluss der Siedlung (wie auf der Webseite).
-class _AnbieterKarte extends StatelessWidget {
-  const _AnbieterKarte();
+class AnbieterKarte extends StatelessWidget {
+  const AnbieterKarte({super.key});
 
   @override
   Widget build(BuildContext context) => Abschnitt(

@@ -53,12 +53,13 @@ void _bisherigeAnsicht() => unawaited(launchUrl(Uri.base.resolve('/'), webOnlyWi
 /// Anmeldung, mit Wahl der Person (Bewohnerin, Technik, Praesident, ohne Wohnung).
 final _vorfuehrung = RosenwegVorfuehrung(
   transport: Attrappe.vorfuehrung,
-  inhalt: (sitzung) => Haupt(sitzung: sitzung, dienste: attrappeDienste(), personenWahl: _web),
+  inhalt: (sitzung) => Haupt(sitzung: sitzung, dienste: attrappeDienste(), personenWahl: _web, modusLesen: true),
   text: 'Beispiel-Anschluss mit erfundenen Daten',
 );
 
 Widget _haupt(RosenwegSitzung sitzung) => Haupt(
       sitzung: sitzung,
+      modusLesen: true,
       dienste: attrappe ? attrappeDienste() : null,
       hintergrund: attrappe || _web ? null : () => HintergrundAbfrage.anmelden(appAngaben, hintergrund),
       personenWahl: attrappe && _web,

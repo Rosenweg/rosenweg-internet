@@ -218,7 +218,7 @@ class _TkMailSeiteState extends State<TkMailSeite> {
     String? smarthostFehler;
     final ok = await zeigeFormularDialog(
       context,
-      titel: mitFach(r == null ? 'Eigene Mail-Domain erfassen' : 'Eigene Mail-Domain bearbeiten', Wort.mailDomainFach),
+      titel: mitFachImmer(r == null ? 'Eigene Mail-Domain erfassen' : 'Eigene Mail-Domain bearbeiten', Wort.mailDomainFach),
       onSpeichern: () async {
         final s = formular.currentState!;
         final f = s.pruefen();
@@ -509,7 +509,7 @@ class _TkMailSeiteState extends State<TkMailSeite> {
         Row(children: [
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(mitFach('Eigene Mail-Domains', Wort.mailDomainFach), style: t.titleMedium),
+              Text(mitFachImmer('Eigene Mail-Domains', Wort.mailDomainFach), style: t.titleMedium),
               Text('Domains mit eigenem Mailserver. Der Mailfilter nimmt die Mails an, filtert sie und leitet sie weiter.', style: grau),
             ]),
           ),
@@ -546,15 +546,14 @@ class _TkMailSeiteState extends State<TkMailSeite> {
           karte: (context, r) => _relayKarte(r),
         ),
         const SizedBox(height: 24),
-        Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('Mailbox-Anträge & Mailboxen${offen > 0 ? ' ($offen offen)' : ''}', style: t.titleMedium),
-              Text('Anträge der Bewohner und von der Technik direkt angelegte Mailboxen (vom Rosenweg verwaltete Domains).', style: grau),
-            ]),
-          ),
-          FilledButton.tonalIcon(onPressed: _boxErstellen, icon: const Icon(Icons.add), label: const Text('Mailbox direkt erstellen')),
-        ]),
+        // Titel über dem Knopf: nebeneinander lief es am Handy über den Rand
+        Text('Mailbox-Anträge & Mailboxen${offen > 0 ? ' ($offen offen)' : ''}', style: t.titleMedium),
+        Text('Anträge der Bewohner und von der Technik direkt angelegte Mailboxen (vom Rosenweg verwaltete Domains).', style: grau),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerRight,
+          child: FilledButton.tonalIcon(onPressed: _boxErstellen, icon: const Icon(Icons.add), label: const Text('Mailbox direkt erstellen')),
+        ),
         const SizedBox(height: 8),
         TkListe<TkMailbox>(
           name: 'mailbox',

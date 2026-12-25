@@ -8,6 +8,7 @@ import '../daten_vxlan.dart';
 import '../dienste.dart';
 import '../qr_bild.dart';
 import 'anschluss.dart';
+import '../texte.dart';
 
 /// Eigene Netze: die Netzwerk-Antraege der Person und was daraus geworden ist. Ein eigenes Netz
 /// ist vom Hausnetz getrennt (eigenes VLAN, auf Wunsch mit Router/DHCP von Rosenweg und eigenem
@@ -24,7 +25,7 @@ class EigeneNetzeTeil extends StatelessWidget {
     final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => NetzAntragSeite(api: api, alt: alt)));
     if (ok != true) return;
     await geaendert();
-    if (context.mounted) zeigeMeldung(context, alt == null ? 'Dein Antrag ist bei der Technik. Sie genehmigt ihn und teilt das VLAN zu.' : 'Der Antrag ist geändert.');
+    if (context.mounted) zeigeMeldung(context, alt == null ? 'Dein Antrag ist bei der Technik. Sie bewilligt ihn und richtet das Netz ein.' : 'Der Antrag ist geändert.');
   }
 
   @override
@@ -34,10 +35,10 @@ class EigeneNetzeTeil extends StatelessWidget {
       titel: 'Eigene Netze',
       symbol: Icons.hub_outlined,
       erklaerung: 'Ein eigenes Netz ist vom Hausnetz getrennt und nur für deine Geräte da, z. B. für Smart-Home-Geräte oder ein Büro. '
-          'Du beantragst es hier, die Technik genehmigt es und richtet es ein. '
-          'Eine einzelne feste Adresse für ein Gerät brauchst du dafür nicht: die reservierst du in der Übersicht beim Anschluss deiner Wohnung.',
+          'Du beantragst es hier, die Technik bewilligt es und richtet es ein. '
+          'Eine einzelne feste Adresse für ein Gerät brauchst du dafür nicht: dafür trägst du das Gerät in der Übersicht beim Anschluss ein.',
       kind: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        if (antraege.isEmpty) Text('Keine Netzwerk-Anträge.', style: TextStyle(color: f.onSurfaceVariant)),
+        if (antraege.isEmpty) Text('Noch kein eigenes Netz.', style: TextStyle(color: f.onSurfaceVariant)),
         for (final a in antraege) NetzKarte(antrag: a, api: api, dienste: dienste, geaendert: geaendert, aendern: () => _formular(context, a)),
         const SizedBox(height: 8),
         FilledButton.icon(onPressed: () => _formular(context), icon: const Icon(Icons.add), label: const Text('Netz beantragen')),
@@ -65,7 +66,7 @@ class _NetzKarteState extends State<NetzKarte> {
   Future<void> _loeschen() async {
     final a = widget.antrag;
     final (titel, text, ja) = !a.eigentuemer
-        ? ('Aus dem Netz austragen?', 'Du nutzt „${a.titel}“ dann nicht mehr mit. Das Netz selbst bleibt bestehen.', 'Austragen')
+        ? ('Netz nicht mehr mitnutzen?', 'Du nutzt „${a.titel}“ dann nicht mehr mit. Das Netz selbst bleibt bestehen.', 'Nicht mehr mitnutzen')
         : a.laeuft
             ? ('Netz löschen?', '„${a.titel}“ wird abgebaut. Alle Geräte in diesem Netz verlieren die Verbindung, auch die der Mitnutzer.', 'Netz löschen')
             : ('Antrag zurückziehen?', '„${a.titel}“ wird gelöscht.', 'Zurückziehen');
@@ -74,7 +75,7 @@ class _NetzKarteState extends State<NetzKarte> {
     try {
       await widget.api.netzLoeschen(a.id);
     } catch (e) {
-      if (mounted) zeigeMeldung(context, fehlerText(e), fehler: true);
+      if (mounted) zeigeFehler(context, e);
     }
     await widget.geaendert();
   }
@@ -95,9 +96,9 @@ class _NetzKarteState extends State<NetzKarte> {
     if (wahl == null || !mounted || wahl.vrf == a.vrfId) return;
     try {
       final meldung = await widget.api.netzVrfSetzen(a.id, wahl.vrf);
-      if (mounted) zeigeMeldung(context, meldung == null ? 'Das VRF ist geändert.' : 'Gespeichert, aber der Router meldet: $meldung', fehler: meldung != null);
+      if (mounted) zeigeMeldung(context, meldung == null ? 'Die Netz-Gruppe ist geändert.' : 'Gespeichert, aber der Router meldet: $meldung', fehler: meldung != null);
     } catch (e) {
-      if (mounted) zeigeMeldung(context, fehlerText(e), fehler: true);
+      if (mounted) zeigeFehler(context, e);
     }
     await widget.geaendert();
   }
@@ -122,7 +123,7 @@ class _NetzKarteState extends State<NetzKarte> {
         title: const Text('Werte deines Netzes'),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Per DHCP (IPv4) und SLAAC (IPv6) bekommen die Geräte diese Werte automatisch.'),
+            const Text('Die Geräte bekommen diese Werte von selbst (DHCP und SLAAC).'),
             const SizedBox(height: 12),
             for (final (n, w) in zeilen)
               if (w != null && '$w'.isNotEmpty) AngabeZeile(n, '$w'),
@@ -166,11 +167,11 @@ class _NetzKarteState extends State<NetzKarte> {
         if (a.zweck.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(a.zweck)),
         if (a.ablehnungGrund != null) Text('Ablehnung: ${a.ablehnungGrund}', style: TextStyle(color: f.error)),
         if (a.mitnutzerEmails.isNotEmpty) Text('Mitnutzer: ${a.mitnutzerEmails.join(', ')}', style: t.bodySmall),
-        if (a.vxlanText != null) Text('VXLAN: ${a.vxlanText}. Der Router macht hier kein Gateway und kein DHCP.', style: t.bodySmall),
+        if (a.vxlanText != null) Text('Verbunden über ${a.vxlanText} (VXLAN). Rosenweg stellt hier keinen Router und vergibt keine Adressen.', style: t.bodySmall),
         if (a.vrfZeigen)
           Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
-            Text('VRF: ${a.vrfName ?? 'eigenes (für sich allein)'}', style: t.bodySmall),
-            if (a.vrfWaehlbar) TextButton(onPressed: _vrf, child: const Text('VRF ändern')),
+            Text('Netz-Gruppe (VRF): ${a.vrfName ?? 'für sich allein'}', style: t.bodySmall),
+            if (a.vrfWaehlbar) TextButton(onPressed: _vrf, child: const Text('Netz-Gruppe ändern')),
             if (a.status == 'deployed' && !a.routerNeu) Text('(wirkt, sobald dein Haus auf den neuen Router umgestellt ist)', style: t.bodySmall?.copyWith(color: f.onSurfaceVariant)),
           ]),
         if (a.wlanSichtbar) ...[
@@ -217,7 +218,7 @@ class _NetzKarteState extends State<NetzKarte> {
             TextButton.icon(
               onPressed: _loeschen,
               icon: const Icon(Icons.delete_outline),
-              label: Text(!a.eigentuemer ? 'Austragen' : (a.laeuft ? 'Netz löschen' : 'Zurückziehen')),
+              label: Text(!a.eigentuemer ? 'Nicht mehr mitnutzen' : (a.laeuft ? 'Netz löschen' : 'Zurückziehen')),
             ),
         ]),
         if (a.eigentuemer && a.status != 'pending' && a.status != 'rejected')
@@ -267,7 +268,7 @@ class _WlanPasswortDialogState extends State<WlanPasswortDialog> {
       if (mounted) {
         setState(() {
           _arbeitet = false;
-          _fehler = fehlerText(e);
+          _fehler = fehlerSatz(e).satz;
         });
       }
     }
@@ -399,7 +400,7 @@ class _NetzAntragSeiteState extends State<NetzAntragSeite> {
         if (_vxlans.isEmpty && _art == 'vxlan') _art = 'subnet';
       });
     } catch (e) {
-      if (mounted) setState(() => _fehler = fehlerText(e));
+      if (mounted) setState(() => _fehler = fehlerSatz(e).satz);
     }
   }
 
@@ -415,7 +416,7 @@ class _NetzAntragSeiteState extends State<NetzAntragSeite> {
         });
       }
     } catch (e) {
-      if (mounted) zeigeMeldung(context, fehlerText(e), fehler: true);
+      if (mounted) zeigeFehler(context, e);
     }
   }
 
@@ -429,7 +430,7 @@ class _NetzAntragSeiteState extends State<NetzAntragSeite> {
       _zweckFehler = zweck.isEmpty ? 'Bitte kurz sagen, wofür das Netz gebraucht wird.' : (zweck.length > 2000 ? 'Höchstens 2000 Zeichen.' : null);
       _mitFehler = falsch.isEmpty ? null : 'Keine E-Mail-Adresse: ${falsch.join(', ')}';
       _fehler = null;
-      _innenFehler = _art == 'vxlan' && vxlanInnenWert(_innen.text) == null ? 'Leer für ungetaggt oder eine VLAN-Nummer von 1 bis 4094.' : null;
+      _innenFehler = _art == 'vxlan' && vxlanInnenWert(_innen.text) == null ? 'Leer lassen (ungetaggt) oder eine VLAN-Nummer von 1 bis 4094.' : null;
     });
     if (_nameFehler != null || _zweckFehler != null || _mitFehler != null || _innenFehler != null) return;
     if (_art == 'vxlan' && !_schleifeOk) return setState(() => _fehler = 'Bitte den Hinweis zur Schleife bestätigen.');
@@ -457,7 +458,7 @@ class _NetzAntragSeiteState extends State<NetzAntragSeite> {
       if (mounted) {
         setState(() {
           _arbeitet = false;
-          _fehler = fehlerText(e);
+          _fehler = fehlerSatz(e).satz;
         });
       }
     }
@@ -478,16 +479,16 @@ class _NetzAntragSeiteState extends State<NetzAntragSeite> {
               : RosenwegInhalt(
                   child: ListView(padding: const EdgeInsets.all(16), children: [
                     if (neu && e.isEmpty)
-                      const Hinweis('Für dich ist keine Einheit im Rosenweg erfasst, zu der ein Netz gehören könnte. Bitte bei der Verwaltung melden.')
+                      const Erklaerung('Für dich ist keine Wohnung im Rosenweg erfasst, zu der ein Netz gehören könnte. Bitte bei der Verwaltung melden.')
                     else ...[
-                      const Hinweis('Die Technik genehmigt den Antrag und teilt die VLAN-Nummer zu (nach Haus, z. B. 901–999 für Rosenweg 9). '
+                      const Erklaerung('Die Technik bewilligt den Antrag und teilt die Nummer des Netzes zu (VLAN, nach Haus, z. B. 901–999 für Rosenweg 9). '
                           'Bis dahin kannst du ihn ändern oder zurückziehen.'),
                       const SizedBox(height: 12),
                       if (neu) ...[
                         DropdownButtonFormField<int>(
                           initialValue: _wohnung,
                           isExpanded: true,
-                          decoration: const InputDecoration(labelText: 'Gehört zu', border: rahmen),
+                          decoration: const InputDecoration(labelText: Wort.wohnung, border: rahmen),
                           items: [for (final x in e) DropdownMenuItem(value: x.wohnungId, child: Text(x.name, overflow: TextOverflow.ellipsis))],
                           onChanged: _arbeitet
                               ? null
@@ -506,21 +507,21 @@ class _NetzAntragSeiteState extends State<NetzAntragSeite> {
                           const RadioListTile<String>(
                             contentPadding: EdgeInsets.zero,
                             value: 'subnet',
-                            title: Text('Netz mit Router und DHCP'),
-                            subtitle: Text('Rosenweg betreibt Router und Adressvergabe. Du steckst nur Geräte ein.'),
+                            title: Text('Fertiges Netz (empfohlen)'),
+                            subtitle: Text('Rosenweg stellt Router und Adressvergabe (DHCP). Du steckst nur Geräte ein.'),
                           ),
                           const RadioListTile<String>(
                             contentPadding: EdgeInsets.zero,
                             value: 'vlan',
-                            title: Text('Nur VLAN'),
+                            title: Text('Nur das abgetrennte Netz (nur VLAN)'),
                             subtitle: Text('Du bekommst nur das abgetrennte Netz. Router und Adressvergabe machst du selbst.'),
                           ),
                           if (neu && _vxlans.isNotEmpty)
                             const RadioListTile<String>(
                               contentPadding: EdgeInsets.zero,
                               value: 'vxlan',
-                              title: Text('Netz in einem VXLAN (für Fortgeschrittene)'),
-                              subtitle: Text('Das Netz wird über ein VXLAN mit anderen Standorten verbunden. Der Router macht hier kein Gateway und kein DHCP.'),
+                              title: Text('Netz mit einer anderen Wohnung verbinden (VXLAN)'),
+                              subtitle: Text('Das Netz wird mit Netzen an anderen Orten verbunden. Rosenweg stellt hier keinen Router und vergibt keine Adressen.'),
                             ),
                         ]),
                       ),
@@ -531,15 +532,15 @@ class _NetzAntragSeiteState extends State<NetzAntragSeite> {
                           initialValue: _vrf ?? 0,
                           isExpanded: true,
                           decoration: const InputDecoration(
-                            labelText: 'VRF (welche Netze sich sehen)',
-                            helperText: 'Netze im selben VRF erreichen sich gegenseitig, Netze in verschiedenen VRFs nicht. „Eigenes“ = dieses Netz ist für sich allein.',
+                            labelText: '${Wort.netzeReden} (${Wort.netzeRedenFach})',
+                            helperText: 'Netze in derselben Gruppe erreichen sich gegenseitig, Netze in verschiedenen Gruppen nicht. „Für sich allein“ = dieses Netz sieht keine anderen.',
                             helperMaxLines: 3,
                             border: rahmen,
                           ),
                           items: [
-                            const DropdownMenuItem(value: 0, child: Text('Eigenes VRF (für sich allein)')),
+                            const DropdownMenuItem(value: 0, child: Text('Für sich allein')),
                             for (final v in _vrfs) DropdownMenuItem(value: v.id, child: Text('${v.name} · ${v.netze} ${v.netze == 1 ? 'Netz' : 'Netze'}', overflow: TextOverflow.ellipsis)),
-                            const DropdownMenuItem(value: -1, child: Text('Neues VRF anlegen …')),
+                            const DropdownMenuItem(value: -1, child: Text('Neue Gruppe anlegen …')),
                           ],
                           onChanged: _arbeitet
                               ? null
@@ -559,7 +560,7 @@ class _NetzAntragSeiteState extends State<NetzAntragSeite> {
                         DropdownButtonFormField<int>(
                           initialValue: _vxlan,
                           isExpanded: true,
-                          decoration: const InputDecoration(labelText: 'VXLAN', border: rahmen),
+                          decoration: const InputDecoration(labelText: 'Verbindung (VXLAN)', border: rahmen),
                           items: [for (final v in _vxlans) DropdownMenuItem(value: v.id, child: Text('${v.titel} (VNI ${v.vni})', overflow: TextOverflow.ellipsis))],
                           onChanged: _arbeitet ? null : (v) => setState(() => _vxlan = v),
                         ),
@@ -568,8 +569,8 @@ class _NetzAntragSeiteState extends State<NetzAntragSeite> {
                           controller: _innen,
                           keyboardType: TextInputType.number,
                           decoration: InputDecoration(
-                            labelText: 'Lage im VXLAN (innere VLAN-Nummer)',
-                            helperText: 'Leer = ungetaggt. Sonst 1–4094; jede Lage gibt es im VXLAN nur einmal.',
+                            labelText: 'Nummer des Netzes in der Verbindung (innere VLAN-Nummer)',
+                            helperText: 'Leer = ohne Nummer (ungetaggt). Sonst 1–4094; jede Nummer gibt es in der Verbindung nur einmal.',
                             errorText: _innenFehler,
                             border: rahmen,
                           ),
@@ -641,7 +642,7 @@ class _NetzAntragSeiteState extends State<NetzAntragSeite> {
                         decoration: InputDecoration(
                           labelText: 'Mitnutzer (freiwillig)',
                           hintText: 'name@beispiel.ch, …',
-                          helperText: 'E-Mail-Adressen anderer Bewohner, mit Komma getrennt. Mitnutzer sehen das Netz samt WLAN-Passwort und können sich austragen.',
+                          helperText: 'E-Mail-Adressen anderer Bewohner, mit Komma getrennt. Mitnutzer sehen das Netz samt WLAN-Passwort und können das Mitnutzen selbst beenden.',
                           helperMaxLines: 3,
                           errorText: _mitFehler,
                           errorMaxLines: 3,
@@ -650,7 +651,7 @@ class _NetzAntragSeiteState extends State<NetzAntragSeite> {
                       ),
                       if (_fehler != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_fehler!, style: TextStyle(color: f.error))),
                       const SizedBox(height: 16),
-                      FilledButton(onPressed: _arbeitet || (neu && _wohnung == null) ? null : _senden, child: Text(_arbeitet ? 'Sende …' : (neu ? 'Antrag stellen' : 'Speichern'))),
+                      FilledButton(onPressed: _arbeitet || (neu && _wohnung == null) ? null : _senden, child: Text(_arbeitet ? 'Sende …' : (neu ? Tun.beantragen : Tun.speichern))),
                     ],
                   ]),
                 ),
@@ -689,7 +690,7 @@ class _VrfDialogState extends State<VrfDialog> {
       if (mounted) {
         setState(() {
           _vrfs = const [];
-          _fehler = fehlerText(e);
+          _fehler = fehlerSatz(e).satz;
         });
       }
     }
@@ -709,7 +710,7 @@ class _VrfDialogState extends State<VrfDialog> {
         });
       }
     } catch (e) {
-      if (mounted) setState(() => _fehler = fehlerText(e));
+      if (mounted) setState(() => _fehler = fehlerSatz(e).satz);
     }
     if (mounted) setState(() => _arbeitet = false);
   }
@@ -719,10 +720,10 @@ class _VrfDialogState extends State<VrfDialog> {
     final f = Theme.of(context).colorScheme;
     final v = _vrfs;
     return AlertDialog(
-      title: Text('VRF für „${widget.antrag.titel}“'),
+      title: Text('Netz-Gruppe für „${widget.antrag.titel}“'),
       content: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Netze im selben VRF erreichen sich gegenseitig, Netze in verschiedenen VRFs nicht. „Eigenes“ = dieses Netz ist für sich allein.'),
+          const Text('Netze in derselben Gruppe erreichen sich gegenseitig, Netze in verschiedenen Gruppen nicht. „Für sich allein“ = dieses Netz sieht keine anderen.'),
           if (widget.antrag.status == 'deployed')
             Padding(
               padding: const EdgeInsets.only(top: 8),
@@ -736,12 +737,12 @@ class _VrfDialogState extends State<VrfDialog> {
               groupValue: _wahl ?? 0,
               onChanged: (x) => setState(() => _wahl = x == 0 ? null : x),
               child: Column(children: [
-                const RadioListTile<int>(contentPadding: EdgeInsets.zero, value: 0, title: Text('Eigenes VRF (für sich allein)')),
+                const RadioListTile<int>(contentPadding: EdgeInsets.zero, value: 0, title: Text('Für sich allein')),
                 for (final x in v)
                   RadioListTile<int>(contentPadding: EdgeInsets.zero, value: x.id, title: Text(x.name), subtitle: Text('${x.netze} ${x.netze == 1 ? 'Netz' : 'Netze'}')),
               ]),
             ),
-          TextButton.icon(onPressed: _arbeitet || v == null ? null : _neu, icon: const Icon(Icons.add), label: const Text('Neues VRF anlegen')),
+          TextButton.icon(onPressed: _arbeitet || v == null ? null : _neu, icon: const Icon(Icons.add), label: const Text('Neue Gruppe anlegen')),
           if (_fehler != null) Text(_fehler!, style: TextStyle(color: f.error)),
         ]),
       ),
@@ -773,12 +774,12 @@ class _VrfNameDialogState extends State<VrfNameDialog> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        title: const Text('Neues VRF'),
+        title: const Text('Neue Netz-Gruppe'),
         content: TextField(
           controller: _c,
           autofocus: true,
           maxLength: 32,
-          decoration: InputDecoration(labelText: 'Name des VRF', hintText: 'z. B. Heimnetz oder IoT', errorText: _fehler, errorMaxLines: 2, border: const OutlineInputBorder()),
+          decoration: InputDecoration(labelText: 'Name der Gruppe', hintText: 'z. B. Heimnetz oder IoT', errorText: _fehler, errorMaxLines: 2, border: const OutlineInputBorder()),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Abbrechen')),

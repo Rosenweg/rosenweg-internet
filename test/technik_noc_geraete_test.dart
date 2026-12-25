@@ -30,9 +30,9 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Technik')));
     await t.pumpAndSettle();
-    await t.ensureVisible(find.text('NOC'));
+    await t.ensureVisible(find.text('Lagebild (NOC)'));
     await t.pumpAndSettle();
-    await t.tap(find.text('NOC'));
+    await t.tap(find.text('Lagebild (NOC)'));
     await t.pumpAndSettle();
     return a;
   }
@@ -115,7 +115,7 @@ void main() {
     expect(karte(t, 'noc-fw-2').etiketten, isEmpty);
 
     a.tk.nocFernwartung['eingerichtet'] = false;
-    await tippen(t, find.text('↻ NOW'));
+    await tippen(t, find.text('↻ JETZT'));
     expect(inKey('noc-fernwartung', 'adb-zentrale noch nicht eingerichtet'), findsOneWidget);
     expect(find.byKey(const ValueKey('noc-fw-0')), findsNothing);
     expect(a.anfragen.where((x) => x.pfad == '/api/isp/noc/fernwartung'), hasLength(2));
@@ -157,7 +157,7 @@ void main() {
     expect(dienste.schutz.offen, 0);
 
     a.tk.nocApps['apps'] = <Map<String, dynamic>>[];
-    await tippen(t, find.text('↻ NOW'));
+    await tippen(t, find.text('↻ JETZT'));
     expect(inKey('noc-apps', 'noch kein Lauf'), findsOneWidget);
   });
 
@@ -168,7 +168,7 @@ void main() {
     expect(find.byKey(const ValueKey('noc-st-0')), findsNothing);
     expect(inKey('noc-fw-0', '2103'), findsOneWidget);
     expect(inKey('noc-app-salz', 'Rosenweg Salz'), findsOneWidget);
-    await tippen(t, find.text('↻ NOW'));
+    await tippen(t, find.text('↻ JETZT'));
     expect(inKey('noc-st-0', 'kiosk-rw9'), findsOneWidget);
   });
 

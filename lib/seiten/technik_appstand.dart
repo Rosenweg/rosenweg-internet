@@ -101,7 +101,7 @@ class _TkAppStandSeiteState extends State<TkAppStandSeite> {
                   alignment: Alignment.centerRight,
                   child: TextButton(
                     onPressed: () => setState(() => _offen.contains('${a.paket}/${a.plattform}') ? _offen.remove('${a.paket}/${a.plattform}') : _offen.add('${a.paket}/${a.plattform}')),
-                    child: Text(_offen.contains('${a.paket}/${a.plattform}') ? 'Geräte zu' : 'Geräte zeigen (${a.liste.length})'),
+                    child: Text(_offen.contains('${a.paket}/${a.plattform}') ? 'Geräte schliessen' : 'Geräte zeigen (${a.liste.length})'),
                   ),
                 ),
               ]),

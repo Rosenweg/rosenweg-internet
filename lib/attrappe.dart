@@ -444,7 +444,7 @@ class Attrappe implements Transport {
         if (k['subscriber_id'] != 1) return (status: 403, json: {'error': 'Das ist nicht dein Anschluss'});
         final g = _v6Geraete.where((g) => g['mac'] == k['mac']).firstOrNull;
         if (g == null) {
-          return (status: 400, json: {'error': 'Das Gerät hat keine Reservierung an diesem Anschluss — zuerst unter «Mein Anschluss» eine Adresse reservieren'});
+          return (status: 400, json: {'error': 'Das Gerät hat keine Reservierung an diesem Anschluss — zuerst beim Anschluss deiner Wohnung eine Adresse für das Gerät reservieren'});
         }
         if (_v6.any((a) => a['geraet_mac'] == k['mac'] && (a['status'] == 'beantragt' || a['status'] == 'aktiv'))) {
           return (status: 409, json: {'error': 'Für dieses Gerät gibt es schon einen offenen oder aktiven Antrag'});

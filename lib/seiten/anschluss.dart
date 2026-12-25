@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rosenweg_basis/rosenweg_basis.dart';
 
 import '../daten.dart';
+import '../texte.dart';
 
 /// Der Anschluss (Titel: Name der Erschliessung): die Netzwerkdose der Wohnung. Zustand, Angaben, Gastnetz an der Dose
 /// und der Adressblock der Einheit (Adresse fuer ein Geraet reservieren oder loesen).
@@ -27,7 +28,7 @@ class _AnschlussKarteState extends State<AnschlussKarte> {
       if (mounted && danach != null) zeigeMeldung(context, danach);
       await widget.geaendert();
     } catch (e) {
-      if (mounted) zeigeMeldung(context, fehlerText(e), fehler: true);
+      if (mounted) zeigeFehler(context, e);
     } finally {
       if (mounted) setState(() => _arbeitet = false);
     }
@@ -41,13 +42,13 @@ class _AnschlussKarteState extends State<AnschlussKarte> {
 
   Future<void> _gastnetz(bool an) async {
     if (an) {
-      final ja = await frage(context, 'Gastnetz an deiner Dose zuschalten?',
-          'Das Gastnetz „Rosenweg-Guest“ kommt dann zusätzlich an deiner Netzwerkdose an (getaggt als VLAN 8). '
-              'Dein Router oder Access Point muss es einem eigenen WLAN zuordnen.',
-          ja: 'Zuschalten');
+      final ja = await frage(context, 'Gast-WLAN über deinen eigenen WLAN-Sender ausstrahlen?',
+          'Das Gast-WLAN „Rosenweg-Guest“ kommt dann zusätzlich an deiner Netzwerkdose an. '
+              'Dein eigener WLAN-Sender (Router oder Access Point) muss es ausstrahlen können (Fachwort: VLAN 8, getaggt).',
+          ja: 'Einschalten');
       if (!ja || !mounted) return;
     }
-    await _tun(() => widget.api.gastnetzSetzen(widget.anschluss.id, an), danach: an ? 'Das Gastnetz liegt jetzt an deiner Dose an.' : 'Das Gastnetz ist an deiner Dose abgeschaltet.');
+    await _tun(() => widget.api.gastnetzSetzen(widget.anschluss.id, an), danach: an ? 'Das Gast-WLAN liegt jetzt an deiner Dose an.' : 'Das Gast-WLAN ist an deiner Dose ausgeschaltet.');
   }
 
   Future<void> _reservieren({BlockAdresse? adresse, String? mac}) async {
@@ -56,17 +57,17 @@ class _AnschlussKarteState extends State<AnschlussKarte> {
       builder: (_) => ReservierenDialog(api: widget.api, anschluss: widget.anschluss, adresse: adresse, mac: mac),
     );
     if (ok != true || !mounted) return;
-    zeigeMeldung(context, 'Die Adresse ist reserviert. Das Gerät ist auch an deiner Netzwerkdose freigeschaltet.');
+    zeigeMeldung(context, 'Das Gerät ist eingetragen. Es bekommt immer diese Adresse und darf an deine Netzwerkdose.');
     await widget.geaendert();
   }
 
   Future<void> _loesen(BlockAdresse a) async {
-    final ja = await frage(context, 'Reservierung lösen?',
+    final ja = await frage(context, 'Gerät entfernen?',
         '${a.ip}${a.name != null ? ' (${a.name})' : ''}: Das Gerät bekommt danach wieder eine beliebige Adresse '
-            'und ist an deiner Netzwerkdose nicht mehr freigeschaltet.',
-        ja: 'Lösen', gefaehrlich: true);
+            'und darf nicht mehr an deine Netzwerkdose.',
+        ja: Tun.geraetEntfernen, gefaehrlich: true);
     if (!ja || !mounted) return;
-    await _tun(() => widget.api.reservierungLoesen(widget.anschluss.id, a.eigeneReservierung!), danach: 'Die Reservierung ist gelöst.');
+    await _tun(() => widget.api.reservierungLoesen(widget.anschluss.id, a.eigeneReservierung!), danach: 'Das Gerät ist entfernt.');
   }
 
   @override
@@ -93,7 +94,7 @@ class _AnschlussKarteState extends State<AnschlussKarte> {
           subtitle: a.grund == null ? null : Text(a.grund!),
         ),
         AngabeZeile('Wohnung', a.name),
-        if (a.stweg != null) AngabeZeile('STWEG', a.stweg!),
+        if (a.stweg != null) AngabeZeile('Eigentümergemeinschaft (STWEG)', a.stweg!),
         if (a.typ != null) AngabeZeile('Art', a.typ!),
         if (a.bandbreite != null) AngabeZeile('Geschwindigkeit', a.bandbreite!),
         if (a.netz != null || a.vlan != null) AngabeZeile('Netz', [?a.netz, if (a.vlan != null) 'VLAN ${a.vlan}'].join(' · ')),
@@ -133,19 +134,19 @@ class _AnschlussKarteState extends State<AnschlussKarte> {
           ),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: const Text('Gastnetz an der Dose'),
+          title: const Text(Wort.gastUeberEigenenSender),
           subtitle: Text(!a.hatPort
-              ? 'Dein Anschluss hat noch keinen Switch-Port. Bitte bei der Technik melden.'
+              ? 'Dein Anschluss ist noch nicht fertig eingerichtet. Bitte bei der Technik melden.'
               : a.gastnetz
-                  ? '„Rosenweg-Guest“ liegt an deiner Dose an (VLAN 8, getaggt).'
-                  : 'Aus. Zuschalten, wenn dein eigener Access Point das Gast-WLAN ausstrahlen soll.'),
+                  ? 'Ein. „Rosenweg-Guest“ liegt an deiner Dose an (VLAN 8, getaggt).'
+                  : 'Aus. Einschalten, wenn dein eigener WLAN-Sender das Gast-WLAN ausstrahlen soll.'),
           value: a.gastnetz,
           onChanged: a.hatPort && !_arbeitet ? _gastnetz : null,
         ),
         if (block == null)
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: Text('${a.adressblockHinweis ?? 'Adressblock noch nicht zugeteilt'}. Adressen reservieren geht erst danach.',
+            child: Text('${a.adressblockHinweis ?? 'Deine Wohnung hat noch keine festen Adressen'}. Geräte eintragen geht erst danach.',
                 style: TextStyle(color: f.onSurfaceVariant)),
           )
         else
@@ -177,18 +178,18 @@ class _BlockTeil extends StatelessWidget {
       tilePadding: EdgeInsets.zero,
       childrenPadding: const EdgeInsets.only(bottom: 8),
       initiallyExpanded: eigene,
-      title: const Text('Adressblock'),
+      title: Text(mitFach(Wort.meineGeraete, Wort.meineGeraeteFach)),
       subtitle: Text([
         block.bereich,
-        if (block.einheitNr != null) 'Einheit ${block.einheitNr}',
+        if (block.einheitNr != null) 'Wohnung ${block.einheitNr}',
         ?block.netz,
       ].join(' · ')),
       expandedCrossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-            'Das sind die festen Adressen deiner Wohnung im Rosenweg-Netz. Eine freie Adresse kannst du für ein Gerät reservieren '
-            '(MAC-Adresse und Bezeichnung): Es bekommt dann immer diese Adresse und wird an deiner Netzwerkdose freigeschaltet. '
-            'Lösen nimmt beides zurück. Die erste Adresse gibt die Technik vor.',
+            'Hier trägst du Geräte ein, die immer dieselbe Adresse haben sollen, zum Beispiel einen Drucker. '
+            'Ein eingetragenes Gerät darf auch an deine Netzwerkdose. '
+            '«Gerät entfernen» nimmt beides zurück. Die erste Adresse gibt die Technik vor.',
             style: t.bodySmall?.copyWith(color: f.onSurfaceVariant)),
         const SizedBox(height: 8),
         for (final a in block.adressen) _AdressZeile(block: block, adresse: a, gesperrt: gesperrt, reservieren: reservieren, loesen: loesen),
@@ -196,12 +197,12 @@ class _BlockTeil extends StatelessWidget {
         FilledButton.tonalIcon(
           onPressed: gesperrt || block.freie.isEmpty ? null : () => reservieren(),
           icon: const Icon(Icons.add),
-          label: const Text('Adresse reservieren'),
+          label: const Text(Tun.geraetEintragen),
         ),
         if (block.freie.isEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 4),
-            child: Text('Im Block ist keine Adresse mehr frei.', style: t.bodySmall?.copyWith(color: f.onSurfaceVariant)),
+            child: Text('Es ist keine Adresse mehr frei.', style: t.bodySmall?.copyWith(color: f.onSurfaceVariant)),
           ),
       ],
     );
@@ -228,13 +229,13 @@ class _AdressZeile extends StatelessWidget {
     final fest = block.festhaltbar(a);
     Widget? aktion;
     if (a.eigeneReservierung != null) {
-      aktion = TextButton(onPressed: gesperrt ? null : () => loesen(a), child: const Text('Lösen'));
+      aktion = TextButton(onPressed: gesperrt ? null : () => loesen(a), child: const Text(Tun.geraetEntfernen));
     } else if (a.frei) {
-      aktion = TextButton(onPressed: gesperrt ? null : () => reservieren(adresse: a), child: const Text('Reservieren'));
+      aktion = TextButton(onPressed: gesperrt ? null : () => reservieren(adresse: a), child: const Text('Eintragen'));
     } else if (fest != null) {
       aktion = Tooltip(
-        message: 'Das Gerät, das die Adresse gerade benutzt, fest reservieren',
-        child: TextButton(onPressed: gesperrt ? null : () => reservieren(adresse: a, mac: fest), child: const Text('Reservieren')),
+        message: 'Das Gerät, das die Adresse gerade benutzt, fest eintragen',
+        child: TextButton(onPressed: gesperrt ? null : () => reservieren(adresse: a, mac: fest), child: const Text('Eintragen')),
       );
     }
     return Container(
@@ -325,7 +326,7 @@ class _ReservierenDialogState extends State<ReservierenDialog> {
       if (mounted) {
         setState(() {
           _arbeitet = false;
-          _fehler = fehlerText(e);
+          _fehler = fehlerSatz(e).satz;
         });
       }
     }
@@ -336,7 +337,7 @@ class _ReservierenDialogState extends State<ReservierenDialog> {
     final f = Theme.of(context).colorScheme;
     final freie = widget.anschluss.adressblock?.freie ?? const <BlockAdresse>[];
     return AlertDialog(
-      title: const Text('Adresse reservieren'),
+      title: const Text(Tun.geraetEintragen),
       content: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (widget.adresse != null)
@@ -379,7 +380,7 @@ class _ReservierenDialogState extends State<ReservierenDialog> {
       ),
       actions: [
         TextButton(onPressed: _arbeitet ? null : () => Navigator.pop(context), child: const Text('Abbrechen')),
-        FilledButton(onPressed: _arbeitet || _ip == null ? null : _senden, child: Text(_arbeitet ? 'Reserviere …' : 'Reservieren')),
+        FilledButton(onPressed: _arbeitet || _ip == null ? null : _senden, child: Text(_arbeitet ? 'Trage ein …' : 'Eintragen')),
       ],
     );
   }

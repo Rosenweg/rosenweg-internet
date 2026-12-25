@@ -27,6 +27,7 @@ import 'technik_v6.dart';
 import 'technik_vpn.dart';
 import 'technik_web.dart';
 import 'technik_senden.dart';
+import '../texte.dart';
 
 /// Technik-Sicht (wie isp-admin.html): Reiter wie im Web, je mit Zaehler der offenen Antraege.
 /// Der Reiter erscheint nur fuer Technik und Praesident (Haupt); die Rechte prueft allein der
@@ -110,32 +111,32 @@ class _TechnikSeiteState extends State<TechnikSeite> {
           seite: (_) => TkErschliessungSeite(api: widget.api, offen: (n) => _zaehler(() => _erschl = n)),
         ),
         ReiterSeite(
-          reiter: ReiterEintrag(id: 'vlan', titel: 'Netzwerk-Anträge', symbol: Icons.lan_outlined, zaehler: _netze),
+          reiter: ReiterEintrag(id: 'vlan', titel: Wort.eigeneNetze, symbol: Icons.lan_outlined, zaehler: _netze),
           seite: (_) => TkNetzSeite(
               api: widget.api, dienste: widget.dienste, offen: (n) => _zaehler(() => _netze = n), fehlerAnzeige: (f, nochmals) => TkFehler(fehler: f, nochmals: nochmals)),
         ),
         ReiterSeite(
-          reiter: ReiterEintrag(id: 'portfreigaben', titel: 'Portweiterleitungen', symbol: Icons.swap_horiz, zaehler: _pf),
+          reiter: ReiterEintrag(id: 'portfreigaben', titel: mitFach(Wort.vonAussenKurz, Wort.vonAussenFach), symbol: Icons.swap_horiz, zaehler: _pf),
           seite: (_) => TkPortSeite(api: widget.api, offen: (n) => _zaehler(() => _pf = n), fehlerAnzeige: (f, nochmals) => TkFehler(fehler: f, nochmals: nochmals)),
         ),
         ReiterSeite(
-          reiter: ReiterEintrag(id: 'clientrouter', titel: 'IPv6 Client-Router', symbol: Icons.router_outlined, zaehler: _v6),
+          reiter: ReiterEintrag(id: 'clientrouter', titel: mitFach('IPv6 für eigene Router', '/60'), symbol: Icons.router_outlined, zaehler: _v6),
           seite: (_) => TkV6Seite(api: widget.api, offen: (n) => _zaehler(() => _v6 = n), fehlerAnzeige: (f, nochmals) => TkFehler(fehler: f, nochmals: nochmals)),
         ),
         ReiterSeite(
-          reiter: ReiterEintrag(id: 'allgemein', titel: 'Allgemeine Ports', symbol: Icons.settings_ethernet, zaehler: _allg),
+          reiter: ReiterEintrag(id: 'allgemein', titel: mitFach('Allgemeine Anschlüsse', 'Ports'), symbol: Icons.settings_ethernet, zaehler: _allg),
           seite: (_) => TkAllgemeinSeite(api: widget.api, offen: (n) => _zaehler(() => _allg = n)),
         ),
         ReiterSeite(
-          reiter: const ReiterEintrag(id: 'ips', titel: 'Fix-IPs', symbol: Icons.pin_drop_outlined),
+          reiter: ReiterEintrag(id: 'ips', titel: mitFach('Feste Adressen', 'Fix-IP'), symbol: Icons.pin_drop_outlined),
           seite: (_) => TkFixIpSeite(api: widget.api, fehlerAnzeige: (f, nochmals) => TkFehler(fehler: f, nochmals: nochmals)),
         ),
         ReiterSeite(
-          reiter: const ReiterEintrag(id: 'rp', titel: 'Routing', symbol: Icons.alt_route),
+          reiter: ReiterEintrag(id: 'rp', titel: mitFach(Wort.webadresse, Wort.webadresseFach), symbol: Icons.alt_route),
           seite: (_) => TkWebSeite(api: widget.api, fehlerAnzeige: (f, nochmals) => TkFehler(fehler: f, nochmals: nochmals)),
         ),
         ReiterSeite(
-          reiter: const ReiterEintrag(id: 'routers', titel: 'Router-LXCs', symbol: Icons.dns_outlined),
+          reiter: ReiterEintrag(id: 'routers', titel: mitFach('Router für eigene Netze', 'Usernetz-Router'), symbol: Icons.dns_outlined),
           seite: (_) => TkRouterSeite(api: widget.api, fehlerAnzeige: (f, nochmals) => TkFehler(fehler: f, nochmals: nochmals)),
         ),
         ReiterSeite(
@@ -143,7 +144,7 @@ class _TechnikSeiteState extends State<TechnikSeite> {
           seite: (_) => TkVpnSeite(api: widget.api, dienste: widget.dienste, fehlerAnzeige: (f, nochmals) => TkFehler(fehler: f, nochmals: nochmals)),
         ),
         ReiterSeite(
-          reiter: const ReiterEintrag(id: 'mail', titel: 'Mailserver/PMG', symbol: Icons.mark_email_read_outlined),
+          reiter: ReiterEintrag(id: 'mail', titel: 'Mail (Server und Domains)', symbol: Icons.mark_email_read_outlined),
           seite: (_) => TkMailSeite(api: widget.api, dienste: widget.dienste, fehlerAnzeige: (f, nochmals) => TkFehler(fehler: f, nochmals: nochmals)),
         ),
         ReiterSeite(
@@ -183,7 +184,7 @@ class _TechnikSeiteState extends State<TechnikSeite> {
           seite: (_) => TkVerbindungenSeite(api: widget.api, dienste: widget.dienste),
         ),
         ReiterSeite(
-          reiter: const ReiterEintrag(id: 'dmarc', titel: 'DMARC', symbol: Icons.verified_user_outlined),
+          reiter: ReiterEintrag(id: 'dmarc', titel: mitFach('Mail-Berichte', 'DMARC'), symbol: Icons.verified_user_outlined),
           seite: (_) => TkDmarcSeite(api: widget.api),
         ),
         ReiterSeite(
@@ -192,7 +193,7 @@ class _TechnikSeiteState extends State<TechnikSeite> {
         ),
         // Das Lagebild aus isp-admin.html (js/noc-cockpit.js); im Web steht es über den Reitern
         ReiterSeite(
-          reiter: const ReiterEintrag(id: 'noc', titel: 'NOC', symbol: Icons.monitor_heart_outlined),
+          reiter: ReiterEintrag(id: 'noc', titel: mitFach('Lagebild', 'NOC'), symbol: Icons.monitor_heart_outlined),
           seite: (_) => TkNocReiter(api: widget.api, dienste: widget.dienste),
         ),
       ]);
@@ -209,7 +210,7 @@ class TkFehler extends StatelessWidget {
   Widget build(BuildContext context) {
     if (fehler is KeineBerechtigung) {
       return ListView(padding: const EdgeInsets.all(16), children: [
-        Hinweis('Keine Berechtigung: Dieser Bereich ist nur für Technik und Präsident. (${fehlerText(fehler)})'),
+        const Hinweis('Keine Berechtigung: Dieser Bereich ist nur für Technik und Präsident.', art: HinweisArt.fehler),
         const SizedBox(height: 8),
         Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: nochmals, child: const Text('Nochmals versuchen'))),
       ]);
@@ -246,7 +247,7 @@ Future<bool> _tkAktion(
         });
     return r.erledigt;
   } catch (e) {
-    if (context.mounted) zeigeMeldung(context, fehlerText(e), fehler: true);
+    if (context.mounted) zeigeFehler(context, e);
     return false;
   }
 }
@@ -323,7 +324,7 @@ class _TkErschliessungSeiteState extends State<TkErschliessungSeite> {
           'Reservierungen und weitere Einträge des Anschlusses fallen mit weg.',
           'Geht nicht, solange aktive IPv6-Präfixe für eigene Router oder Geräte an allgemeinen Ports daran hängen.',
         ],
-        ja: 'Löschen',
+        ja: Tun.loeschen,
         aktion: (_) => widget.api.tkAnschlussLoeschen(s.id!));
     if (ok) await _laden();
   }
@@ -333,7 +334,7 @@ class _TkErschliessungSeiteState extends State<TkErschliessungSeite> {
         titel: 'Antrag abschliessen?',
         zusammenfassung: 'Erschliessung ${a.wohnung ?? '#${a.id}'} als erledigt markieren.',
         folgen: const [
-          'Geht nur, wenn der Anschluss für das Objekt angelegt und aktiv ist.',
+          'Geht nur, wenn der Anschluss für die Wohnung angelegt und aktiv ist.',
           'Die Person sieht den Antrag danach als erledigt.',
         ],
         ja: 'Erledigt',
@@ -348,7 +349,7 @@ class _TkErschliessungSeiteState extends State<TkErschliessungSeite> {
         zusammenfassung: 'Erschliessung ${a.wohnung ?? '#${a.id}'} von ${a.email ?? 'unbekannt'} ablehnen.',
         folgen: const ['Die Person sieht die Ablehnung und den Grund.'],
         grundLabel: 'Grund der Ablehnung (sieht die Person)',
-        ja: 'Ablehnen',
+        ja: Tun.ablehnen,
         aktion: (grund) => widget.api.tkErschlAblehnen(a.id, grund ?? ''));
     if (ok) await _laden();
   }
@@ -363,8 +364,8 @@ class _TkErschliessungSeiteState extends State<TkErschliessungSeite> {
     return RefreshIndicator(
       onRefresh: _laden,
       child: ListView(padding: const EdgeInsets.all(16), children: [
-        const Hinweis('Anträge von Personen, deren Objekt noch keinen Anschluss hat. Den Anschluss legt die Technik an und setzt ihn aktiv; '
-            'danach wird der Antrag hier abgeschlossen.'),
+        const Erklaerung('Hier stehen Anträge von Personen, deren Wohnung noch keinen Anschluss hat. '
+            'Lege zuerst den Anschluss an und setze ihn aktiv. Schliesse danach den Antrag hier ab.'),
         const SizedBox(height: 12),
         if (antraege.isEmpty) Text('Keine Anträge.', style: TextStyle(color: f.onSurfaceVariant)),
         for (final a in antraege)
@@ -389,7 +390,7 @@ class _TkErschliessungSeiteState extends State<TkErschliessungSeite> {
                 if (a.kontaktUngueltig)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
-                    child: Text('Kontakt nicht mehr gültig: Der Antragsteller hat heute keinen gültigen Kontakt mehr zu diesem Objekt.', style: t.bodySmall?.copyWith(color: f.error)),
+                    child: Text('Kontakt nicht mehr gültig: Der Antragsteller hat heute keinen gültigen Kontakt mehr zu dieser Wohnung.', style: t.bodySmall?.copyWith(color: f.error)),
                   ),
                 const SizedBox(height: 4),
                 Text('Gewünscht: ${a.artText ?? a.art ?? '–'}'),
@@ -413,7 +414,7 @@ class _TkErschliessungSeiteState extends State<TkErschliessungSeite> {
                           child: const Text('Anschluss anlegen …'),
                         ),
                       TextButton(onPressed: () => _erledigen(a), child: const Text('Erledigt')),
-                      TextButton(onPressed: () => _ablehnen(a), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text('Ablehnen')),
+                      TextButton(onPressed: () => _ablehnen(a), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text(Tun.ablehnen)),
                     ]),
                   ),
                 ],
@@ -427,7 +428,7 @@ class _TkErschliessungSeiteState extends State<TkErschliessungSeite> {
         ]),
         const SizedBox(height: 4),
         if (_anschlussFehler != null) ...[
-          Text('Anschlüsse nicht ladbar: ${fehlerText(_anschlussFehler!)}', style: TextStyle(color: f.error)),
+          Text('Die Anschlüsse liessen sich nicht laden (${fehlerText(_anschlussFehler!)}).', style: TextStyle(color: f.error)),
           Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: _anschluesseLaden, child: const Text('Nochmals versuchen'))),
         ] else if (_anschluesse == null)
           const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()))
@@ -486,23 +487,23 @@ class _TkAllgemeinSeiteState extends State<TkAllgemeinSeite> {
         zusammenfassung: '${a.bezeichnung} (${a.mac}) für ${a.fuer} ablehnen.',
         folgen: const ['Der Bewohner sieht die Ablehnung und den Grund.', 'Am Netz ändert sich nichts.'],
         grundLabel: 'Grund der Ablehnung (sieht der Bewohner)',
-        ja: 'Ablehnen',
+        ja: Tun.ablehnen,
         aktion: (grund) => widget.api.tkAllgAblehnen(a.id, grund ?? ''));
     if (ok) await _laden();
   }
 
   Future<void> _entziehen(TkAllgAntrag a) async {
     final ok = await _tkAktion(context,
-        titel: 'Freigabe entziehen?',
+        titel: 'Bewilligung entziehen?',
         zusammenfassung: '${a.bezeichnung} (${a.mac}, ${a.ip}) für ${a.fuer}.',
         folgen: const [
-          'Die Reservierung der Adresse wird gelöst (UniFi); das Gerät verliert seine feste Adresse.',
-          'Die MAC verschwindet aus der Liste des Ports.',
-          'Zeigt noch eine Portweiterleitung oder ein IPv6-Präfix auf das Gerät, geht das erst, wenn diese entfernt sind.',
+          'Die feste Adresse wird gelöscht (UniFi); das Gerät verliert sie.',
+          'Die MAC verschwindet aus der Liste des allgemeinen Anschlusses.',
+          'Zeigt noch eine Portweiterleitung oder ein IPv6-Präfix auf das Gerät, geht das erst, wenn diese gelöscht sind.',
           'Der Bewohner sieht den Grund.',
         ],
         grundLabel: 'Grund (sieht der Bewohner)',
-        ja: 'Entziehen',
+        ja: Tun.entziehen,
         aktion: (grund) => widget.api.tkAllgEntziehen(a.id, grund ?? ''));
     if (ok) await _laden();
   }
@@ -511,7 +512,7 @@ class _TkAllgemeinSeiteState extends State<TkAllgemeinSeite> {
     final formular = GlobalKey<_PortFormularState>();
     final ok = await zeigeFormularDialog(
       context,
-      titel: p == null ? 'Allgemeinen Port erfassen' : 'Allgemeinen Port bearbeiten',
+      titel: p == null ? 'Neuer allgemeiner Anschluss' : 'Allgemeinen Anschluss bearbeiten',
       onSpeichern: () async {
         try {
           await tkSenden(context, () => widget.api.tkAllgPortSpeichern(p?.id, formular.currentState!.felder));
@@ -527,13 +528,13 @@ class _TkAllgemeinSeiteState extends State<TkAllgemeinSeite> {
 
   Future<void> _portLoeschen(TkAllgPort p) async {
     final ok = await _tkAktion(context,
-        titel: 'Port löschen?',
-        zusammenfassung: '„${p.bezeichnung}“ aus der Liste der allgemeinen Ports löschen.',
+        titel: 'Allgemeinen Anschluss löschen?',
+        zusammenfassung: '„${p.bezeichnung}“ aus der Liste der allgemeinen Anschlüsse löschen.',
         folgen: const [
           'Geht nur ohne Anträge. Sonst unter „Bearbeiten“ stilllegen, damit die Liste der Geräte bleibt.',
           'Am Switch wird nichts umgestellt.',
         ],
-        ja: 'Löschen',
+        ja: Tun.loeschen,
         aktion: (_) => widget.api.tkAllgPortLoeschen(p.id));
     if (ok) await _laden();
   }
@@ -549,9 +550,10 @@ class _TkAllgemeinSeiteState extends State<TkAllgemeinSeite> {
     return RefreshIndicator(
       onRefresh: _laden,
       child: ListView(padding: const EdgeInsets.all(16), children: [
-        const Hinweis('Netzwerkdosen, die zu keiner Wohnung gehören (z. B. Zivilschutz, Veloraum). Bewohner melden eigene Geräte daran an; '
-            'Freigeben reserviert die Adresse im Block ihrer Wohnung und führt die MAC in der Liste des Ports. '
-            'Am Switch wird dabei nichts umgestellt: die Dose stellt die Technik von Hand ins Hausnetz der Wohnung.'),
+        const Erklaerung('Allgemeine Anschlüsse sind Netzwerkdosen, die zu keiner Wohnung gehören (z. B. Zivilschutz, Veloraum). '
+            'Bewohner melden dort eigene Geräte an. '
+            'Wenn du bewilligst, bekommt das Gerät eine feste Adresse aus dem Bereich der Wohnung und darf an diesen Anschluss. '
+            'Am Switch ändert sich dabei nichts: Die Dose stellst du von Hand ins Hausnetz der Wohnung.'),
         const SizedBox(height: 12),
         Text('Anträge', style: t.titleSmall),
         const SizedBox(height: 4),
@@ -579,10 +581,10 @@ class _TkAllgemeinSeiteState extends State<TkAllgemeinSeite> {
                     alignment: Alignment.centerRight,
                     child: Wrap(spacing: 4, alignment: WrapAlignment.end, children: [
                       if (a.status == 'beantragt') ...[
-                        TextButton(onPressed: () => _freigeben(a), child: const Text('Freigeben')),
-                        TextButton(onPressed: () => _ablehnen(a), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text('Ablehnen')),
+                        TextButton(onPressed: () => _freigeben(a), child: const Text(Tun.bewilligen)),
+                        TextButton(onPressed: () => _ablehnen(a), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text(Tun.ablehnen)),
                       ] else
-                        TextButton(onPressed: () => _entziehen(a), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text('Entziehen')),
+                        TextButton(onPressed: () => _entziehen(a), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text(Tun.entziehen)),
                     ]),
                   ),
               ]),
@@ -590,11 +592,11 @@ class _TkAllgemeinSeiteState extends State<TkAllgemeinSeite> {
           ),
         const SizedBox(height: 16),
         Row(children: [
-          Expanded(child: Text('Ports und genehmigte Geräte', style: t.titleSmall)),
-          FilledButton.icon(onPressed: _portDialog, icon: const Icon(Icons.add), label: const Text('Port erfassen')),
+          Expanded(child: Text('Allgemeine Anschlüsse und bewilligte Geräte', style: t.titleSmall)),
+          FilledButton.icon(onPressed: _portDialog, icon: const Icon(Icons.add), label: const Text('Allgemeinen Anschluss erfassen')),
         ]),
         const SizedBox(height: 4),
-        if (d.ports.isEmpty) Text('Noch keine allgemeinen Ports erfasst.', style: TextStyle(color: f.onSurfaceVariant)),
+        if (d.ports.isEmpty) Text('Noch keine allgemeinen Anschlüsse erfasst.', style: TextStyle(color: f.onSurfaceVariant)),
         for (final p in d.ports)
           Opacity(
             key: ValueKey('allg-port-${p.id}'),
@@ -608,7 +610,7 @@ class _TkAllgemeinSeiteState extends State<TkAllgemeinSeite> {
                   if (p.notiz != null) Text(p.notiz!, style: t.bodySmall),
                   const SizedBox(height: 4),
                   if (p.geraete.isEmpty)
-                    Text('Keine genehmigten Geräte.', style: t.bodySmall?.copyWith(color: f.onSurfaceVariant, fontStyle: FontStyle.italic))
+                    Text('Keine bewilligten Geräte.', style: t.bodySmall?.copyWith(color: f.onSurfaceVariant, fontStyle: FontStyle.italic))
                   else
                     for (final g in p.geraete)
                       Padding(
@@ -619,7 +621,7 @@ class _TkAllgemeinSeiteState extends State<TkAllgemeinSeite> {
                     alignment: Alignment.centerRight,
                     child: Wrap(spacing: 4, alignment: WrapAlignment.end, children: [
                       TextButton(onPressed: () => _portDialog(p), child: const Text('Bearbeiten')),
-                      TextButton(onPressed: () => _portLoeschen(p), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text('Löschen')),
+                      TextButton(onPressed: () => _portLoeschen(p), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text(Tun.loeschen)),
                     ]),
                   ),
                 ]),
@@ -688,7 +690,7 @@ class _FreigebenDialogState extends State<_FreigebenDialog> {
     } catch (e) {
       if (!mounted || runde != _runde) return;
       setState(() {
-        _gesehenFehler = 'Vergleich mit UniFi nicht möglich: ${fehlerText(e)}';
+        _gesehenFehler = 'UniFi liess sich nicht fragen, wo das Gerät hängt (${fehlerText(e)}).';
         _fragt = false;
       });
     }
@@ -696,7 +698,7 @@ class _FreigebenDialogState extends State<_FreigebenDialog> {
 
   Future<void> _senden() async {
     final port = _port;
-    if (port == null) return setState(() => _fehler = 'Bitte den allgemeinen Port wählen.');
+    if (port == null) return setState(() => _fehler = 'Bitte den allgemeinen Anschluss wählen.');
     setState(() {
       _arbeitet = true;
       _fehler = null;
@@ -715,7 +717,7 @@ class _FreigebenDialogState extends State<_FreigebenDialog> {
         _arbeitet = false;
         // Der Server hat beim Freigeben frisch nachgesehen: Abweichung zeigen und bestaetigen lassen.
         if (tkAbweichungVerlangt(e)) _abweichungZeigen = true;
-        _fehler = fehlerText(e);
+        _fehler = fehlerSatz(e).satz;
       });
     }
   }
@@ -743,23 +745,23 @@ class _FreigebenDialogState extends State<_FreigebenDialog> {
                     ? RosenwegFarben.gut
                     : f.onSurfaceVariant;
     return AlertDialog(
-      title: const Text('Gerät freigeben'),
+      title: const Text('Gerät bewilligen'),
       content: SizedBox(
         width: 480,
         child: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${a.bezeichnung} (${a.mac}) für ${a.fuer}. Freigeben reserviert die Adresse im Block der Wohnung (UniFi) und trägt die MAC in die Liste des Ports ein. '
-                'Am Switch wird nichts umgestellt, auch nicht an der Dose der Wohnung.', style: t.bodySmall),
+            Text('${a.bezeichnung} (${a.mac}) für ${a.fuer}. Wenn du bewilligst, bekommt das Gerät eine feste Adresse aus dem Bereich der Wohnung (UniFi) und darf an diesen Anschluss. '
+                'Am Switch ändert sich nichts, auch nicht an der Dose der Wohnung.', style: t.bodySmall),
             if (a.portId == null)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Text('Ort laut Antrag: ${a.ort ?? '—'}. Fehlt der Port in der Liste, zuerst „Port erfassen“.', style: t.bodySmall?.copyWith(color: RosenwegFarben.warnung)),
+                child: Text('Ort laut Antrag: ${a.ort ?? '—'}. Fehlt der Anschluss in der Liste, zuerst „Allgemeinen Anschluss erfassen“.', style: t.bodySmall?.copyWith(color: RosenwegFarben.warnung)),
               ),
             const SizedBox(height: 12),
             DropdownButtonFormField<int>(
               initialValue: _port,
               isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Allgemeiner Port', border: rahmen),
+              decoration: const InputDecoration(labelText: 'Allgemeiner Anschluss', border: rahmen),
               items: [for (final p in ports) DropdownMenuItem(value: p.id, child: Text(p.bezeichnung, overflow: TextOverflow.ellipsis))],
               onChanged: _arbeitet
                   ? null
@@ -778,19 +780,19 @@ class _FreigebenDialogState extends State<_FreigebenDialog> {
             const SizedBox(height: 12),
             Text(
                 'Die Dose von Hand ins Hausnetz der Wohnung stellen${g?.blockVlan != null ? ' (VLAN ${g!.blockVlan})' : ''}. Nur dort wirkt die feste Adresse. Darum: nur eine Wohnung je Dose.'
-                '${andere.isEmpty ? '' : ' Achtung: an dieser Dose ist schon ein Gerät von ${andere.join(', ')} freigegeben.'}',
+                '${andere.isEmpty ? '' : ' Achtung: an dieser Dose ist schon ein Gerät von ${andere.join(', ')} bewilligt.'}',
                 style: t.bodySmall?.copyWith(color: andere.isEmpty ? null : RosenwegFarben.warnung)),
             const SizedBox(height: 8),
             Text(
                 _fragt
                     ? 'UniFi wird gefragt, wo das Gerät hängt …'
-                    : _gesehenFehler ?? '${g?.text ?? ''}${g?.fremd == true ? ' Freigeben ist so nicht möglich.' : ''}',
+                    : _gesehenFehler ?? '${g?.text ?? ''}${g?.fremd == true ? ' Bewilligen ist so nicht möglich.' : ''}',
                 style: t.bodySmall?.copyWith(color: gesehenFarbe, fontWeight: g?.fremd == true ? FontWeight.w600 : null)),
             if (_abweichungZeigen)
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
                 controlAffinity: ListTileControlAffinity.leading,
-                title: Text('Trotzdem freigeben – ich habe geprüft, dass das Gerät an diesen Port gehört.', style: t.bodySmall),
+                title: Text('Trotzdem bewilligen – ich habe geprüft, dass das Gerät an diesen Anschluss gehört.', style: t.bodySmall),
                 value: _abweichungOk,
                 onChanged: _arbeitet ? null : (v) => setState(() => _abweichungOk = v ?? false),
               ),
@@ -799,8 +801,8 @@ class _FreigebenDialogState extends State<_FreigebenDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: _arbeitet ? null : () => Navigator.of(context).pop(false), child: const Text('Abbrechen')),
-        FilledButton(onPressed: _arbeitet ? null : _senden, child: Text(_arbeitet ? 'Gebe frei …' : 'Freigeben')),
+        TextButton(onPressed: _arbeitet ? null : () => Navigator.of(context).pop(false), child: const Text(Tun.abbrechen)),
+        FilledButton(onPressed: _arbeitet ? null : _senden, child: Text(_arbeitet ? 'Bewillige …' : Tun.bewilligen)),
       ],
     );
   }

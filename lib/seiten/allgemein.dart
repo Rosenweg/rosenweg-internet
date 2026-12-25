@@ -5,6 +5,7 @@ import 'package:rosenweg_basis/rosenweg_basis.dart';
 import '../daten.dart';
 import '../daten_allgemein.dart';
 import 'anschluss.dart' show zeigeEinrichtungsAngaben;
+import '../texte.dart';
 
 /// Abschnitt «Gerät an einem allgemeinen Anschluss» am Ende der Übersicht (Thema Anschluss).
 /// Laedt selbst. Kennt der Server die Funktion noch nicht (oder gibt es weder Anschluss noch
@@ -46,21 +47,21 @@ class _AllgemeinTeilState extends State<AllgemeinTeil> {
         MaterialPageRoute(builder: (_) => AllgemeinAntragSeite(api: widget.api, daten: d, anschluesse: widget.anschluesse)));
     if (ok != true) return;
     await _laden();
-    if (mounted) zeigeMeldung(context, 'Dein Antrag ist bei der Technik. Erst nach der Freigabe ist die Adresse reserviert.');
+    if (mounted) zeigeMeldung(context, 'Dein Antrag ist bei der Technik. Erst wenn sie ihn bewilligt, ist das Gerät eingetragen.');
   }
 
   Future<void> _entfernen(AllgAntrag a) async {
     final (titel, text, ja) = switch (a.status) {
-      'aktiv' => ('Freigabe zurückgeben?', 'Die Adresse ${a.ip} von „${a.bezeichnung}“ wird wieder frei.', 'Zurückgeben'),
+      'aktiv' => ('Gerät entfernen?', 'Die Adresse ${a.ip} von „${a.bezeichnung}“ wird wieder frei.', Tun.geraetEntfernen),
       'beantragt' => ('Antrag zurückziehen?', 'Der Antrag für „${a.bezeichnung}“ wird gelöscht.', 'Zurückziehen'),
-      _ => ('Eintrag entfernen?', '„${a.bezeichnung}“ verschwindet aus der Liste.', 'Entfernen'),
+      _ => ('Eintrag löschen?', '„${a.bezeichnung}“ verschwindet aus der Liste.', Tun.loeschen),
     };
     final ok = await frage(context, titel, text, ja: ja, gefaehrlich: true);
     if (!ok || !mounted) return;
     try {
       await widget.api.allgEntfernen(a.id);
     } catch (e) {
-      if (mounted) zeigeMeldung(context, fehlerText(e), fehler: true);
+      if (mounted) zeigeFehler(context, e);
     }
     await _laden();
     if (a.status == 'aktiv') await widget.geaendert();
@@ -76,12 +77,12 @@ class _AllgemeinTeilState extends State<AllgemeinTeil> {
       symbol: Icons.settings_ethernet,
       erklaerung: 'Steht ein eigenes Gerät an einer Netzwerkdose, die nicht zu deiner Wohnung gehört '
           '(zum Beispiel ein Access Point im Keller)? Melde es hier an. Es bekommt eine feste Adresse aus dem '
-          'Block deiner Wohnung, sobald die Technik es freigegeben hat.',
+          'Bereich deiner Wohnung, sobald die Technik den Antrag bewilligt hat.',
       kind: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        if (d.antraege.isEmpty) Text('Kein Gerät angemeldet.', style: TextStyle(color: f.onSurfaceVariant)),
+        if (d.antraege.isEmpty) Text('Kein Gerät eingetragen.', style: TextStyle(color: f.onSurfaceVariant)),
         for (final a in d.antraege) _AllgKarte(antrag: a, entfernen: () => _entfernen(a)),
         const SizedBox(height: 8),
-        FilledButton.icon(onPressed: d.anschluesse.isEmpty ? null : _neu, icon: const Icon(Icons.add), label: const Text('Gerät anmelden')),
+        FilledButton.icon(onPressed: d.anschluesse.isEmpty ? null : _neu, icon: const Icon(Icons.add), label: const Text('Gerät dort eintragen')),
       ]),
     );
   }
@@ -98,7 +99,7 @@ class _AllgKarte extends StatelessWidget {
     final f = Theme.of(context).colorScheme;
     final t = Theme.of(context).textTheme;
     final farbe = switch (a.status) { 'aktiv' => Colors.green.shade700, 'abgelehnt' => f.error, 'entzogen' => f.onSurfaceVariant, _ => f.tertiary };
-    final knopf = switch (a.status) { 'aktiv' => 'Zurückgeben', 'beantragt' => 'Zurückziehen', _ => 'Entfernen' };
+    final knopf = switch (a.status) { 'aktiv' => Tun.geraetEntfernen, 'beantragt' => Tun.zurueckziehen, _ => Tun.loeschen };
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
@@ -123,7 +124,7 @@ class _AllgKarte extends StatelessWidget {
   }
 }
 
-/// Gerät anmelden. Ergebnis true, wenn der Antrag gestellt ist.
+/// Gerät eintragen. Ergebnis true, wenn der Antrag gestellt ist.
 class AllgemeinAntragSeite extends StatefulWidget {
   const AllgemeinAntragSeite({super.key, required this.api, required this.daten, required this.anschluesse});
   final IspApi api;
@@ -178,7 +179,7 @@ class _AllgemeinAntragSeiteState extends State<AllgemeinAntragSeite> {
       if (mounted) {
         setState(() {
           _arbeitet = false;
-          _fehler = fehlerText(e);
+          _fehler = fehlerSatz(e).satz;
         });
       }
     }
@@ -193,10 +194,10 @@ class _AllgemeinAntragSeiteState extends State<AllgemeinAntragSeite> {
     const rahmen = OutlineInputBorder();
     const abstand = SizedBox(height: 12);
     return Scaffold(
-      appBar: AppBar(title: const Text('Gerät anmelden')),
+      appBar: AppBar(title: const Text('Gerät eintragen')),
       body: RosenwegInhalt(
         child: ListView(padding: const EdgeInsets.all(16), children: [
-          const Hinweis('Die Technik prüft den Antrag. Erst nach der Freigabe ist die Adresse für das Gerät reserviert.'),
+          const Erklaerung('Die Technik prüft den Antrag. Erst wenn sie ihn bewilligt, bekommt das Gerät seine feste Adresse.'),
           abstand,
           if (d.anschluesse.length > 1) ...[
             DropdownButtonFormField<int>(
@@ -268,15 +269,15 @@ class _AllgemeinAntragSeiteState extends State<AllgemeinAntragSeite> {
           ),
           abstand,
           if (frei.isEmpty)
-            Text('Im Block dieser Wohnung ist keine Adresse frei. Löse zuerst in der Übersicht eine Reservierung.', style: TextStyle(color: f.error))
+            Text('Für diese Wohnung ist keine Adresse mehr frei. Entferne zuerst in der Übersicht ein anderes Gerät.', style: TextStyle(color: f.error))
           else
             DropdownButtonFormField<String>(
               key: ValueKey(_anschluss),
               initialValue: _ip,
               isExpanded: true,
               decoration: const InputDecoration(
-                labelText: 'Adresse aus dem Block deiner Wohnung',
-                helperText: 'Die Technik kann beim Freigeben eine andere wählen.',
+                labelText: 'Adresse aus dem Bereich deiner Wohnung',
+                helperText: 'Die Technik kann beim Bewilligen eine andere wählen.',
                 border: rahmen,
               ),
               items: [for (final ip in frei) DropdownMenuItem(value: ip, child: Text(ip))],

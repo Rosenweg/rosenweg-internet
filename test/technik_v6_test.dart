@@ -28,9 +28,9 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Technik')));
     await t.pumpAndSettle();
-    await t.ensureVisible(find.text('IPv6 Client-Router'));
+    await t.ensureVisible(find.text('IPv6 für eigene Router (/60)'));
     await t.pumpAndSettle();
-    await t.tap(find.text('IPv6 Client-Router'));
+    await t.tap(find.text('IPv6 für eigene Router (/60)'));
     await t.pumpAndSettle();
     return a;
   }
@@ -102,7 +102,7 @@ void main() {
     expect(d.antraege[1].vorschlag, isNull);
     expect(d.antraege[2].titel, '02:cc:00:00:00:09');
     expect(d.antraege[2].ortText, 'Anschluss #9 · Hobbyraum 9-U2 · Haus 9 · Anschluss geplant');
-    expect(d.antraege[2].geraetText, 'keine Reservierung mehr! · 02:cc:00:00:00:09');
+    expect(d.antraege[2].geraetText, 'nicht mehr eingetragen! · 02:cc:00:00:00:09');
     expect(d.antraege[3].praefix, '2a02:16a:1400:f920::/60'); // bleibt nach dem Entziehen sichtbar
 
     final g = await api.tkV6Geraete(1);
@@ -130,19 +130,19 @@ void main() {
   testWidgets('Liste: offener Antrag mit Vorschlag, aktive und erledigte mit den passenden Knoepfen', (t) async {
     await zeigen(t);
     expect(inKarte(61, '#61 Fritzbox Büro'), findsOneWidget);
-    expect(inKarte(61, 'beantragt'), findsOneWidget);
+    expect(inKarte(61, 'wartet'), findsOneWidget);
     expect(inKarte(61, 'Anschluss #1 · RW9-3.OG · Haus 9'), findsOneWidget);
-    expect(inKarte(61, 'Vergabe: 2a02:16a:1400:f940::/60 (nächstes freies, wird beim Bestätigen festgelegt)'), findsOneWidget);
+    expect(inKarte(61, 'Vergabe: 2a02:16a:1400:f940::/60 (nächstes freies, wird beim Bewilligen festgelegt)'), findsOneWidget);
     expect(t.widget<TextField>(find.byKey(const ValueKey('v6c-nh-61'))).controller!.text, fritz);
     expect(inKarte(61, 'von UniFi gesehen (EUI-64)'), findsOneWidget);
     expect(inKarte(61, 'Hausnetz: 2a02:16a:1400:9::/64'), findsOneWidget);
-    expect(inKarte(61, 'Bestätigen'), findsOneWidget);
+    expect(inKarte(61, 'Bewilligen'), findsOneWidget);
     expect(inKarte(61, 'Ablehnen'), findsOneWidget);
     expect(inKarte(61, 'Entziehen'), findsNothing);
-    expect(inKarte(60, 'aktiv'), findsOneWidget);
+    expect(inKarte(60, 'läuft'), findsOneWidget);
     expect(inKarte(60, 'Next Hop ändern'), findsOneWidget);
     expect(inKarte(60, 'Entziehen'), findsOneWidget);
-    expect(inKarte(60, 'Bestätigen'), findsNothing);
+    expect(inKarte(60, 'Bewilligen'), findsNothing);
     expect(inKarte(58, 'abgelehnt'), findsOneWidget);
     expect(inKarte(58, 'Ablehnung: Anschluss ist noch nicht in Betrieb'), findsOneWidget);
     expect(inKarte(58, 'Anschluss #9 · Hobbyraum 9-U2 · Haus 9 · Anschluss geplant'), findsOneWidget);
@@ -159,7 +159,7 @@ void main() {
     // Die Rolle wurde eben entzogen: /auth/me nennt die Gruppe noch, der Endpunkt antwortet schon 403.
     final a = await zeigen(t);
     a.erzwungen['GET /api/isp/ipv6-client'] = (status: 403, json: {'error': 'Nur Technik/Präsident'});
-    for (final reiter in ['Erschliessung', 'IPv6 Client-Router']) {
+    for (final reiter in ['Erschliessung', 'IPv6 für eigene Router (/60)']) {
       await t.ensureVisible(find.text(reiter));
       await t.pumpAndSettle();
       await t.tap(find.text(reiter));
@@ -177,32 +177,32 @@ void main() {
     final a = await zeigen(t);
     await t.enterText(find.byKey(const ValueKey('v6c-nh-61')), ' ');
     await t.pump();
-    await t.tap(inKarte(61, 'Bestätigen'));
+    await t.tap(inKarte(61, 'Bewilligen'));
     await t.pumpAndSettle();
     expect(find.text('Next Hop fehlt.'), findsOneWidget);
-    expect(find.text('Antrag #61 bestätigen?'), findsNothing);
+    expect(find.text('Antrag #61 bewilligen?'), findsNothing);
     expect(schreibend(a), isEmpty);
 
     await t.enterText(find.byKey(const ValueKey('v6c-nh-61')), fritz);
     await t.pump();
-    await t.tap(inKarte(61, 'Bestätigen'));
+    await t.tap(inKarte(61, 'Bewilligen'));
     await t.pumpAndSettle();
-    expect(find.text('Antrag #61 bestätigen?'), findsOneWidget);
+    expect(find.text('Antrag #61 bewilligen?'), findsOneWidget);
     expect(find.textContaining('(voraussichtlich 2a02:16a:1400:f940::/60)'), findsOneWidget);
     expect(find.textContaining('Auf der UDM wird die Route dafür an $fritz angelegt.'), findsOneWidget);
     await t.tap(find.text('Abbrechen'));
     await t.pumpAndSettle();
     expect(schreibend(a), isEmpty);
 
-    await t.tap(inKarte(61, 'Bestätigen'));
+    await t.tap(inKarte(61, 'Bewilligen'));
     await t.pumpAndSettle();
-    await t.tap(find.widgetWithText(FilledButton, 'Bestätigen'));
+    await t.tap(find.widgetWithText(FilledButton, 'Bewilligen'));
     await t.pumpAndSettle();
     expect(schreibend(a).single.pfad, '/api/isp/ipv6-client/61/bestaetigen');
     expect(schreibend(a).single.koerper, {'next_hop': fritz});
     expect(find.text('Vergeben: 2a02:16a:1400:f940::/60 via $fritz (UDM: anlegen)'), findsOneWidget);
-    expect(inKarte(61, 'aktiv'), findsOneWidget);
-    expect(inKarte(61, 'Bestätigen'), findsNothing);
+    expect(inKarte(61, 'läuft'), findsOneWidget);
+    expect(inKarte(61, 'Bewilligen'), findsNothing);
     expect(inKarte(61, 'Entziehen'), findsOneWidget);
     expect(find.byKey(const ValueKey('v6c-nh-61')), findsNothing);
   });
@@ -210,13 +210,13 @@ void main() {
   testWidgets('Bestaetigen: nimmt die UDM die Route nicht an, bleibt der Antrag offen', (t) async {
     final a = await zeigen(t);
     a.tk.routeFehler = true;
-    await t.tap(inKarte(61, 'Bestätigen'));
+    await t.tap(inKarte(61, 'Bewilligen'));
     await t.pumpAndSettle();
-    await t.tap(find.widgetWithText(FilledButton, 'Bestätigen'));
+    await t.tap(find.widgetWithText(FilledButton, 'Bewilligen'));
     await t.pumpAndSettle();
     expect(find.text('UDM-Route nicht angelegt: Zeit abgelaufen — nichts vergeben'), findsOneWidget);
     expect(eintrag(a, 61)['status'], 'beantragt');
-    expect(inKarte(61, 'Bestätigen'), findsOneWidget);
+    expect(inKarte(61, 'Bewilligen'), findsOneWidget);
   });
 
   testWidgets('Ablehnen verlangt den Grund; Entziehen sagt, was passiert', (t) async {
@@ -300,7 +300,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('#9 Hobbyraum 9-U2').last);
     await t.pumpAndSettle();
-    expect(find.text('Gerät: keine Reservierung, kein Router am Anschluss.'), findsOneWidget);
+    expect(find.text('Gerät: Am Anschluss ist kein Gerät eingetragen und kein Router.'), findsOneWidget);
 
     await t.tap(find.byKey(const ValueKey('v6cd-anschluss')));
     await t.pumpAndSettle();
@@ -334,7 +334,7 @@ void main() {
     expect(schreibend(a).last.koerper, {'subscriber_id': 1, 'mac': 'd8:3a:dd:10:20:32', 'next_hop': '2a02:16a:1400:9:da3a:ddff:fe10:2032'});
     expect(find.text('IPv6-/60 direkt vergeben'), findsNothing);
     expect(find.text('Vergeben: 2a02:16a:1400:f940::/60 via 2a02:16a:1400:9:da3a:ddff:fe10:2032 (UDM: anlegen)'), findsOneWidget);
-    expect(inKarte(63, 'aktiv'), findsOneWidget);
+    expect(inKarte(63, 'läuft'), findsOneWidget);
   });
 
   testWidgets('Anmeldung mit der Karte: Bestaetigung per E-Mail wird gezeigt, nichts ist passiert', (t) async {

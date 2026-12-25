@@ -96,9 +96,9 @@ void main() {
     expect(s.last.eigenleistung, 450.0);
     expect(s.last.eigenleistungDatum, '2026-03-01');
     expect(s.last.live!.text, 'aktiv');
-    expect(s.last.live!.details, 'Port up · MAC 94:2a:6f:1c:3b:af ✓ · IP 100.64.99.50 ✓ · MAC-Filter aktiv');
+    expect(s.last.live!.details, 'Port verbunden · MAC 94:2a:6f:1c:3b:af ✓ · IP 100.64.99.50 ✓ · MAC-Filter aktiv');
     expect(s.first.live!.text, 'falsche MAC');
-    expect(s.first.live!.details, 'Port up · MAC 02:bb:00:00:00:01 (≠Soll) · MAC-Filter aktiv');
+    expect(s.first.live!.details, 'Port verbunden · MAC 02:bb:00:00:00:01 (≠Soll) · MAC-Filter aktiv');
     expect(s.first.mac, '02:aa:00:00:00:06');
     expect(s[1].live, isNull);
     expect(s[1].ort, '—');
@@ -123,7 +123,7 @@ void main() {
     expect(ohne.adressblockHinweis, 'Kein Adressblock zugeteilt');
 
     final f = await api.tkFixIps();
-    expect(f.first.zugeordnet, 'Service: pmg');
+    expect(f.first.zugeordnet, 'Dienst: pmg');
     expect(f.last.zugeordnet, 'RW9-3.OG (STWEG RW9)');
     expect(const TkUnifiSync().ok, isTrue);
     expect(TkUnifiSync.aus({'ok': false, 'errors': [{'step': 'port_config', 'error': 'x'}]}).fehler, ['port_config: x']);
@@ -135,7 +135,7 @@ void main() {
     expect(inKarte('anschluss-1', 'RW9-3.OG'), findsOneWidget);
     expect(inKarte('anschluss-1', '#1 · STWEG RW9'), findsOneWidget);
     expect(inKarte('anschluss-1', 'aktiv'), findsNWidgets(2)); // Soll und Live
-    expect(inKarte('anschluss-1', 'Port up · MAC 94:2a:6f:1c:3b:af ✓ · IP 100.64.99.50 ✓ · MAC-Filter aktiv'), findsOneWidget);
+    expect(inKarte('anschluss-1', 'Port verbunden · MAC 94:2a:6f:1c:3b:af ✓ · IP 100.64.99.50 ✓ · MAC-Filter aktiv'), findsOneWidget);
     expect(inKarte('anschluss-1', 'sw-haus9 :12'), findsOneWidget);
     expect(inKarte('anschluss-1', '1000↓ 1000↑'), findsOneWidget);
     expect(inKarte('anschluss-1', 'CHF 450.00'), findsOneWidget);
@@ -147,7 +147,7 @@ void main() {
   testWidgets('Anschluesse nicht ladbar: die Antraege bleiben stehen', (t) async {
     final a = await zeigen(t, vorher: (a) => a.erzwungen['GET /api/isp/subscribers'] = (status: 502, json: {'error': 'UniFi antwortet nicht'}));
     expect(find.byKey(const ValueKey('erschl-71')), findsOneWidget);
-    expect(find.text('Anschlüsse nicht ladbar: UniFi antwortet nicht'), findsOneWidget);
+    expect(find.text('Die Anschlüsse liessen sich nicht laden (UniFi antwortet nicht).'), findsOneWidget);
     await t.tap(find.text('Nochmals versuchen'));
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('anschluss-1')), findsOneWidget);
@@ -216,7 +216,7 @@ void main() {
     expect(find.text('Ohne Switch und Port wird am Netz nichts umgestellt.'), findsOneWidget);
     await t.tap(find.widgetWithText(FilledButton, 'Anlegen'));
     await t.pumpAndSettle();
-    expect(find.text('Gespeichert, aber UniFi-Sync nicht vollständig'), findsOneWidget);
+    expect(find.text('Gespeichert, aber der Abgleich mit UniFi ist nicht vollständig'), findsOneWidget);
     expect(find.textContaining('• port_config: Switch nicht erreichbar'), findsOneWidget);
     await t.tap(find.text('Verstanden'));
     await t.pumpAndSettle();
@@ -239,32 +239,32 @@ void main() {
     expect(find.text('Anschluss bearbeiten'), findsOneWidget);
     expect(find.text('Adressen · 100.64.99.48/28 (VLAN 99)'), findsOneWidget);
     expect(find.text('MAC (alt, sperrt die Dose)'), findsNothing);
-    expect(find.text('Das Objekt eines bestehenden Anschlusses bleibt, wie es ist.'), findsOneWidget);
+    expect(find.text('Die Wohnung eines bestehenden Anschlusses bleibt, wie sie ist.'), findsOneWidget);
     Finder zeile(String ip, String knopf) => find.descendant(of: find.byKey(ValueKey('tk-adresse-$ip')), matching: find.text(knopf));
-    expect(zeile('100.64.99.49', 'reservieren'), findsNothing); // Technik
-    expect(zeile('100.64.99.50', 'reservieren'), findsOneWidget); // laufendes Geraet festhalten
-    expect(zeile('100.64.99.51', 'lösen'), findsOneWidget);
+    expect(zeile('100.64.99.49', 'eintragen'), findsNothing); // Technik
+    expect(zeile('100.64.99.50', 'eintragen'), findsOneWidget); // laufendes Geraet festhalten
+    expect(zeile('100.64.99.51', 'entfernen'), findsOneWidget);
 
-    await t.tap(zeile('100.64.99.52', 'reservieren'));
+    await t.tap(zeile('100.64.99.52', 'eintragen'));
     await t.pumpAndSettle();
-    expect(find.text('Adresse reservieren'), findsOneWidget);
+    expect(find.text('Gerät eintragen'), findsOneWidget);
     await t.enterText(find.widgetWithText(TextField, 'MAC-Adresse des Geräts'), '02-AA-00-00-00-99');
     await t.enterText(find.widgetWithText(TextField, 'Bezeichnung'), 'Kamera');
-    await t.tap(find.widgetWithText(FilledButton, 'Reservieren'));
+    await t.tap(find.widgetWithText(FilledButton, 'Eintragen'));
     await t.pumpAndSettle();
     final p = letzte(a, 'POST');
     expect(p.pfad, '/api/isp/subscribers/1/reservierungen');
     expect(p.koerper, {'ip': '100.64.99.52', 'mac': '02:aa:00:00:00:99', 'bezeichnung': 'Kamera'});
-    expect(zeile('100.64.99.52', 'lösen'), findsOneWidget);
+    expect(zeile('100.64.99.52', 'entfernen'), findsOneWidget);
 
-    await t.tap(zeile('100.64.99.51', 'lösen'));
+    await t.tap(zeile('100.64.99.51', 'entfernen'));
     await t.pumpAndSettle();
-    expect(find.text('Reservierung lösen?'), findsOneWidget);
+    expect(find.text('Gerät entfernen?'), findsOneWidget);
     expect(find.text('Das Gerät verliert seine feste Adresse (UniFi).'), findsOneWidget);
-    await t.tap(find.widgetWithText(FilledButton, 'Lösen'));
+    await t.tap(find.widgetWithText(FilledButton, 'Gerät entfernen'));
     await t.pumpAndSettle();
     expect(letzte(a, 'DELETE').pfad, '/api/isp/subscribers/1/reservierungen/21');
-    expect(zeile('100.64.99.51', 'reservieren'), findsOneWidget);
+    expect(zeile('100.64.99.51', 'eintragen'), findsOneWidget);
 
     // Gastnetz zuschalten und speichern: die alten Felder bleiben unberuehrt
     await t.tap(find.byKey(const ValueKey('tk-gastnetz')));
@@ -292,7 +292,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Kein Adressblock zugeteilt — feste Adresse unten (alt).'), findsOneWidget);
     expect(t.widget<TextField>(find.widgetWithText(TextField, 'MAC (alt, sperrt die Dose)')).controller!.text, '02:aa:00:00:00:06');
-    expect(t.widget<TextField>(find.widgetWithText(TextField, 'Fixe IP (optional)')).controller!.text, '100.64.139.200');
+    expect(t.widget<TextField>(find.widgetWithText(TextField, 'Feste Adresse (optional)')).controller!.text, '100.64.139.200');
     await t.tap(find.text('Abbrechen'));
     await t.pumpAndSettle();
   });
@@ -322,31 +322,31 @@ void main() {
   });
 
   testWidgets('Fix-IPs: Liste, erfassen (Wohnung oder Dienst), loeschen; 403 als Hinweis', (t) async {
-    final a = await zeigen(t, reiter: 'Fix-IPs');
+    final a = await zeigen(t, reiter: 'Feste Adressen (Fix-IP)');
     expect(inKarte('fixip-5', '100.64.2.50'), findsOneWidget);
-    expect(inKarte('fixip-5', 'Service: pmg'), findsOneWidget);
+    expect(inKarte('fixip-5', 'Dienst: pmg'), findsOneWidget);
     expect(inKarte('fixip-5', 'pmg.beispiel.example'), findsOneWidget);
     expect(inKarte('fixip-6', 'RW9-3.OG (STWEG RW9)'), findsOneWidget);
     expect(inKarte('fixip-6', 'public_v4'), findsOneWidget);
 
-    await t.tap(find.text('Fix-IP erfassen'));
+    await t.tap(find.text('Feste Adresse erfassen'));
     await t.pumpAndSettle();
-    expect(find.text('Eines von beiden — entweder Wohnung wählen oder Service-Name eintragen.'), findsOneWidget);
+    expect(find.text('Eines von beiden: Wohnung wählen oder den Namen des Dienstes eintragen.'), findsOneWidget);
     await t.tap(find.text('Speichern'));
     await t.pumpAndSettle();
     expect(find.text('ip_address + ip_typ Pflicht'), findsOneWidget);
     await t.enterText(find.widgetWithText(TextField, 'IP-Adresse *'), '100.64.2.60');
-    await t.enterText(find.widgetWithText(TextField, 'ODER Service-Name (pmg, traefik, ...)'), 'traefik');
+    await t.enterText(find.widgetWithText(TextField, 'ODER Name des Dienstes (pmg, traefik …)'), 'traefik');
     await t.tap(find.text('Speichern'));
     await t.pumpAndSettle();
     final p = letzte(a, 'POST');
     expect(p.pfad, '/api/isp/fixed-ips');
     expect(p.koerper, {'ip_address': '100.64.2.60', 'ip_typ': 'lan', 'wohnung_id': null, 'service_name': 'traefik', 'hostname': null, 'mac_address': null, 'zweck': null});
-    expect(inKarte('fixip-7', 'Service: traefik'), findsOneWidget);
+    expect(inKarte('fixip-7', 'Dienst: traefik'), findsOneWidget);
 
     await t.tap(inKarte('fixip-6', 'Löschen'));
     await t.pumpAndSettle();
-    expect(find.text('Fix-IP löschen?'), findsOneWidget);
+    expect(find.text('Feste Adresse löschen?'), findsOneWidget);
     expect(find.text('203.0.113.9 (public_v4) · RW9-3.OG (STWEG RW9)'), findsOneWidget);
     await t.tap(find.widgetWithText(FilledButton, 'Löschen'));
     await t.pumpAndSettle();
@@ -355,8 +355,8 @@ void main() {
   });
 
   testWidgets('Fix-IPs: 403 vom Server als ruhiger Hinweis', (t) async {
-    await zeigen(t, vorher: (a) => a.erzwungen['GET /api/isp/fixed-ips'] = (status: 403, json: {'error': 'Nur Technik/Präsident'}), reiter: 'Fix-IPs');
+    await zeigen(t, vorher: (a) => a.erzwungen['GET /api/isp/fixed-ips'] = (status: 403, json: {'error': 'Nur Technik/Präsident'}), reiter: 'Feste Adressen (Fix-IP)');
     expect(find.textContaining('Keine Berechtigung'), findsOneWidget);
-    expect(find.text('Fix-IP erfassen'), findsNothing);
+    expect(find.text('Feste Adresse erfassen'), findsNothing);
   });
 }

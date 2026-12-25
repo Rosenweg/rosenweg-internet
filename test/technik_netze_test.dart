@@ -27,9 +27,9 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Technik')));
     await t.pumpAndSettle();
-    await t.ensureVisible(find.text('Netzwerk-Anträge'));
+    await t.ensureVisible(find.text('Eigene Netze'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Netzwerk-Anträge'));
+    await t.tap(find.text('Eigene Netze'));
     await t.pumpAndSettle();
     return (a, d);
   }
@@ -149,40 +149,40 @@ void main() {
   testWidgets('Liste: Stand, Marken und Angaben; je nach Stand die passenden Knoepfe', (t) async {
     final (a, _) = await zeigen(t);
     expect(inKarte(13, '#13 labor'), findsOneWidget);
-    expect(inKarte(13, 'pending'), findsOneWidget);
+    expect(inKarte(13, 'wartet'), findsOneWidget);
     expect(inKarte(13, 'von nora.neu@example.org'), findsOneWidget);
     expect(inKarte(13, 'SUBNET'), findsOneWidget);
     expect(inKarte(13, 'WLAN'), findsOneWidget);
     expect(inKarte(13, 'Zweck: Messgeräte getrennt vom Hausnetz'), findsOneWidget);
     expect(inKarte(13, 'Wohnung: 13.EG.2 (STWEG RW13)'), findsOneWidget);
-    expect(inKarte(13, 'Genehmigen'), findsOneWidget);
+    expect(inKarte(13, 'Bewilligen'), findsOneWidget);
     expect(inKarte(13, 'Ablehnen'), findsOneWidget);
     expect(inKarte(13, 'Router zuweisen …'), findsOneWidget);
-    expect(inKarte(13, 'Provisionieren'), findsNothing);
+    expect(inKarte(13, 'Einrichten'), findsNothing);
     expect(inKarte(13, 'Mitnutzer'), findsOneWidget);
 
-    expect(inKarte(14, 'approved'), findsOneWidget);
+    expect(inKarte(14, 'bewilligt'), findsOneWidget);
     expect(inKarte(14, 'von nora.neu@example.org · +1 Mitnutzer'), findsOneWidget);
     expect(inKarte(14, 'Router: Haus 13'), findsOneWidget);
-    expect(inKarte(14, 'VRF eigenes'), findsOneWidget);
+    expect(inKarte(14, 'Netz-Gruppe eigene (VRF)'), findsOneWidget);
     expect(inKarte(14, 'Mitnutzer: max@beispiel.example'), findsOneWidget);
     expect(inKarte(14, 'Notizen Technik: Router-CT 213 war im Wartungsfenster'), findsOneWidget);
-    expect(inKarte(14, 'Provisionieren'), findsOneWidget);
-    expect(inKarte(14, 'Manuell deployed'), findsOneWidget);
-    expect(inKarte(14, 'Genehmigen'), findsNothing);
+    expect(inKarte(14, 'Einrichten'), findsOneWidget);
+    expect(inKarte(14, 'Von Hand eingerichtet'), findsOneWidget);
+    expect(inKarte(14, 'Bewilligen'), findsNothing);
 
-    expect(inKarte(12, 'deployed'), findsOneWidget);
-    expect(inKarte(12, 'Provisionieren'), findsOneWidget);
-    expect(inKarte(12, 'Manuell deployed'), findsNothing);
+    expect(inKarte(12, 'läuft'), findsOneWidget);
+    expect(inKarte(12, 'Einrichten'), findsOneWidget);
+    expect(inKarte(12, 'Von Hand eingerichtet'), findsNothing);
     expect(inKarte(12, 'Router zuweisen …'), findsNothing);
     expect(inKarte(12, 'WLAN-Passwort: hinterlegt'), findsOneWidget);
     expect(inKarte(14, 'WLAN-Passwort: hinterlegt'), findsNothing);
 
     expect(inKarte(11, '#11 unbenannt'), findsOneWidget);
-    expect(inKarte(11, 'rejected'), findsOneWidget);
+    expect(inKarte(11, 'abgelehnt'), findsOneWidget);
     expect(inKarte(11, 'VLAN'), findsOneWidget);
     expect(inKarte(11, 'Ablehnung: Dafür gibt es das Gastnetz'), findsOneWidget);
-    expect(inKarte(11, 'Provisionieren'), findsNothing);
+    expect(inKarte(11, 'Einrichten'), findsNothing);
     expect(a.anfragen.where((x) => x.pfad.contains('wlan-passwort')), isEmpty, reason: 'kein Passwort ohne ausdruecklichen Tipp');
   });
 
@@ -190,7 +190,7 @@ void main() {
     // Die Rolle wurde eben entzogen: /auth/me nennt die Gruppe noch, der Endpunkt antwortet schon 403.
     final (a, _) = await zeigen(t);
     a.erzwungen['GET /api/isp/vlan-requests'] = (status: 403, json: {'error': 'Nur Technik/Präsident'});
-    for (final reiter in ['Erschliessung', 'Netzwerk-Anträge']) {
+    for (final reiter in ['Erschliessung', 'Eigene Netze']) {
       await t.ensureVisible(find.text(reiter));
       await t.pumpAndSettle();
       await t.tap(find.text(reiter));
@@ -205,9 +205,9 @@ void main() {
 
   testWidgets('Genehmigen: Vorschlag des Servers vorbelegt; Rueckfrage sagt, was passiert; Ergebnis des Einrichtens', (t) async {
     final (a, _) = await zeigen(t);
-    await t.tap(inKarte(13, 'Genehmigen'));
+    await t.tap(inKarte(13, 'Bewilligen'));
     await t.pumpAndSettle();
-    expect(find.text('Antrag #13 genehmigen'), findsOneWidget);
+    expect(find.text('Antrag #13 bewilligen'), findsOneWidget);
     expect(feld(t, 'ap-vlan'), '1306');
     expect(feld(t, 'ap-subnet'), '192.168.113.32/28');
     expect(feld(t, 'ap-gw'), '192.168.113.33');
@@ -215,12 +215,12 @@ void main() {
     expect(feld(t, 'ap-bis'), '192.168.113.46');
     expect(find.text('Schema <HausNr><NN> — Vorschlag: 1306'), findsOneWidget);
     expect(find.text('Client-VLAN 139 / CT 213 — Haus 13'), findsOneWidget);
-    expect(find.textContaining('werden beim Genehmigen automatisch eingerichtet'), findsOneWidget);
+    expect(find.textContaining('werden beim Bewilligen automatisch eingerichtet'), findsOneWidget);
 
     // Ohne VLAN-ID geht nichts an den Server
     await t.enterText(find.byKey(const ValueKey('ap-vlan')), '');
     await t.pump();
-    await t.tap(find.text('Genehmigen & einrichten'));
+    await t.tap(find.text('Bewilligen & einrichten'));
     await t.pumpAndSettle();
     expect(find.text('VLAN-ID ist Pflicht (1 bis 4094).'), findsOneWidget);
     expect(schreibend(a), isEmpty);
@@ -228,20 +228,20 @@ void main() {
     // VLAN schon vergeben: der Server lehnt ab, der Dialog bleibt offen
     await t.enterText(find.byKey(const ValueKey('ap-vlan')), '912');
     await t.pump();
-    await t.tap(find.text('Genehmigen & einrichten'));
+    await t.tap(find.text('Bewilligen & einrichten'));
     await t.pumpAndSettle();
-    expect(find.text('Netzwerk-Antrag #13 genehmigen?'), findsOneWidget);
-    await t.tap(find.widgetWithText(FilledButton, 'Genehmigen'));
+    expect(find.text('Eigenes Netz #13 bewilligen?'), findsOneWidget);
+    await t.tap(find.widgetWithText(FilledButton, 'Bewilligen'));
     await t.pumpAndSettle();
     expect(find.text('VLAN-ID 912 ist bereits an Antrag #12 vergeben'), findsOneWidget);
     expect(eintrag(a, 13)['status'], 'pending');
 
     await t.enterText(find.byKey(const ValueKey('ap-vlan')), '1306');
     await t.pump();
-    await t.tap(find.text('Genehmigen & einrichten'));
+    await t.tap(find.text('Bewilligen & einrichten'));
     await t.pumpAndSettle();
-    expect(find.textContaining('werden beim Genehmigen automatisch eingerichtet'), findsWidgets);
-    await t.tap(find.widgetWithText(FilledButton, 'Genehmigen'));
+    expect(find.textContaining('werden beim Bewilligen automatisch eingerichtet'), findsWidgets);
+    await t.tap(find.widgetWithText(FilledButton, 'Bewilligen'));
     await t.pumpAndSettle();
     expect(schreibend(a).last.methode, 'PUT');
     expect(schreibend(a).last.pfad, '/api/isp/vlan-requests/13');
@@ -255,14 +255,14 @@ void main() {
       'dhcp_range_from': '192.168.113.34',
       'dhcp_range_to': '192.168.113.46',
     });
-    expect(find.text('Antrag #13 genehmigen'), findsNothing);
-    expect(find.text('Genehmigt und eingerichtet'), findsOneWidget);
+    expect(find.text('Antrag #13 bewilligen'), findsNothing);
+    expect(find.text('Bewilligt und eingerichtet'), findsOneWidget);
     expect(find.text('✓ ppsk'), findsOneWidget);
     expect(find.text('✓ router_lxc'), findsOneWidget);
     expect(find.textContaining('WLAN-Passwort ist gesetzt'), findsOneWidget);
     await t.tap(find.text('Schliessen'));
     await t.pumpAndSettle();
-    expect(inKarte(13, 'deployed'), findsOneWidget);
+    expect(inKarte(13, 'läuft'), findsOneWidget);
     expect(inKarte(13, 'Router: Haus 13'), findsOneWidget);
     expect(inKarte(13, 'VLAN-ID: 1306'), findsOneWidget);
     expect(inKarte(13, 'WLAN-Passwort: hinterlegt'), findsOneWidget);
@@ -270,7 +270,7 @@ void main() {
 
   testWidgets('Genehmigen: gelingt das Einrichten nur zum Teil, sagt die App es; Abbrechen schickt nichts', (t) async {
     final (a, _) = await zeigen(t);
-    await t.tap(inKarte(13, 'Genehmigen'));
+    await t.tap(inKarte(13, 'Bewilligen'));
     await t.pumpAndSettle();
     await t.tap(find.text('Abbrechen'));
     await t.pumpAndSettle();
@@ -278,7 +278,7 @@ void main() {
 
     a.tk.vorschauFehler = true;
     a.tk.provFehler = true;
-    await t.tap(inKarte(13, 'Genehmigen'));
+    await t.tap(inKarte(13, 'Bewilligen'));
     await t.pumpAndSettle();
     expect(find.text('⚠ Subnet-Zuteilung: Pool des Routers ist erschöpft'), findsOneWidget);
     expect(feld(t, 'ap-subnet'), '');
@@ -288,12 +288,12 @@ void main() {
     await t.enterText(find.byKey(const ValueKey('ap-bis')), '192.168.113.62');
     await t.enterText(find.byKey(const ValueKey('ap-notizen')), 'Pool von Hand gewählt');
     await t.pump();
-    await t.tap(find.text('Genehmigen & einrichten'));
+    await t.tap(find.text('Bewilligen & einrichten'));
     await t.pumpAndSettle();
-    await t.tap(find.widgetWithText(FilledButton, 'Genehmigen'));
+    await t.tap(find.widgetWithText(FilledButton, 'Bewilligen'));
     await t.pumpAndSettle();
     expect((schreibend(a).single.koerper as Map)['notizen_technik'], 'Pool von Hand gewählt');
-    expect(find.text('Genehmigt, Einrichten nur teilweise gelungen'), findsOneWidget);
+    expect(find.text('Bewilligt, Einrichten nur teilweise gelungen'), findsOneWidget);
     expect(find.text('✗ router_lxc: Router nicht erreichbar'), findsOneWidget);
     // Das Script steht zugeklappt da
     expect(find.textContaining('Router-CT: Script'), findsOneWidget);
@@ -303,41 +303,41 @@ void main() {
     expect(find.textContaining('pct exec 213'), findsOneWidget);
     await t.tap(find.text('Schliessen'));
     await t.pumpAndSettle();
-    expect(inKarte(13, 'approved'), findsOneWidget);
-    expect(inKarte(13, 'Provisionieren'), findsOneWidget);
+    expect(inKarte(13, 'bewilligt'), findsOneWidget);
+    expect(inKarte(13, 'Einrichten'), findsOneWidget);
   });
 
   testWidgets('Ablehnen mit Grund; von Hand als eingerichtet markieren', (t) async {
     final (a, _) = await zeigen(t);
     await t.tap(inKarte(13, 'Ablehnen'));
     await t.pumpAndSettle();
-    expect(find.text('Netzwerk-Antrag #13 ablehnen?'), findsOneWidget);
+    expect(find.text('Eigenes Netz #13 ablehnen?'), findsOneWidget);
     expect(find.textContaining('Der Antragsteller sieht die Ablehnung und den Grund.'), findsOneWidget);
     await t.enterText(find.byType(TextField).last, 'Bitte das Gastnetz nehmen');
     await t.pump();
     await t.tap(find.widgetWithText(FilledButton, 'Ablehnen'));
     await t.pumpAndSettle();
     expect(schreibend(a).single.koerper, {'status': 'rejected', 'ablehnung_grund': 'Bitte das Gastnetz nehmen'});
-    expect(inKarte(13, 'rejected'), findsOneWidget);
+    expect(inKarte(13, 'abgelehnt'), findsOneWidget);
     expect(inKarte(13, 'Ablehnung: Bitte das Gastnetz nehmen'), findsOneWidget);
-    expect(inKarte(13, 'Genehmigen'), findsNothing);
+    expect(inKarte(13, 'Bewilligen'), findsNothing);
 
-    await t.tap(inKarte(14, 'Manuell deployed'));
+    await t.tap(inKarte(14, 'Von Hand eingerichtet'));
     await t.pumpAndSettle();
     expect(find.text('Antrag #14 von Hand als eingerichtet markieren?'), findsOneWidget);
     expect(find.textContaining('Am Netz wird dabei nichts umgestellt'), findsOneWidget);
     await t.tap(find.text('Abbrechen'));
     await t.pumpAndSettle();
     expect(schreibend(a).length, 1);
-    await t.tap(inKarte(14, 'Manuell deployed'));
+    await t.tap(inKarte(14, 'Von Hand eingerichtet'));
     await t.pumpAndSettle();
     await t.tap(find.widgetWithText(FilledButton, 'Markieren'));
     await t.pumpAndSettle();
     final k = schreibend(a).last.koerper as Map;
     expect(k['status'], 'deployed');
     expect(DateTime.tryParse('${k['deployed_at']}'), isNotNull);
-    expect(inKarte(14, 'deployed'), findsOneWidget);
-    expect(inKarte(14, 'Manuell deployed'), findsNothing);
+    expect(inKarte(14, 'läuft'), findsOneWidget);
+    expect(inKarte(14, 'Von Hand eingerichtet'), findsNothing);
   });
 
   testWidgets('Router zuweisen und Mitnutzer aendern; Fehler des Servers bleibt im Dialog', (t) async {
@@ -358,7 +358,7 @@ void main() {
     expect(inKarte(14, '⚠ kein Router'), findsOneWidget);
 
     // Ohne Router fehlt eine Voraussetzung: der Plan sagt es, einrichten geht nicht
-    await t.tap(inKarte(14, 'Provisionieren'));
+    await t.tap(inKarte(14, 'Einrichten'));
     await t.pumpAndSettle();
     expect(find.text('⚠ Voraussetzungen fehlen:'), findsOneWidget);
     expect(find.text('• assigned_router_id fehlt (Tab "Router zuweisen")'), findsOneWidget);
@@ -409,9 +409,9 @@ void main() {
 
   testWidgets('Provisionieren: erst der Plan, dann auf ausdruecklichen Knopf einrichten', (t) async {
     final (a, _) = await zeigen(t);
-    await t.tap(inKarte(14, 'Provisionieren'));
+    await t.tap(inKarte(14, 'Einrichten'));
     await t.pumpAndSettle();
-    expect(find.text('Provisionierung Antrag #14'), findsOneWidget);
+    expect(find.text('Antrag #14 einrichten'), findsOneWidget);
     expect(find.text('Alle Voraussetzungen erfüllt.'), findsOneWidget);
     expect(find.text('UniFi-Netz: → wird angelegt'), findsOneWidget);
     expect(find.text('WLAN-Passwort (PPSK): → wird hinzugefügt'), findsOneWidget);
@@ -423,21 +423,21 @@ void main() {
     expect(eintrag(a, 14)['status'], 'approved');
 
     a.tk.provFehler = true;
-    await t.tap(inKarte(14, 'Provisionieren'));
+    await t.tap(inKarte(14, 'Einrichten'));
     await t.pumpAndSettle();
     await t.tap(find.text('Jetzt einrichten'));
     await t.pumpAndSettle();
     expect(schreibend(a).single.pfad, '/api/isp/vlan-requests/14/provision');
-    expect(find.text('⚠ Teilweise erfolgreich'), findsOneWidget);
+    expect(find.text('⚠ Nur teilweise eingerichtet'), findsOneWidget);
     expect(find.text('✗ router_lxc: Router nicht erreichbar'), findsOneWidget);
     await t.tap(find.text('Erneut laufen lassen'));
     await t.pumpAndSettle();
-    expect(find.text('✓ Provisionierung erfolgreich'), findsOneWidget);
+    expect(find.text('✓ Eingerichtet'), findsOneWidget);
     expect(find.text('✓ unifi_network (already_exists) — net=dd44ee14'), findsOneWidget);
     expect(find.text('✓ ppsk (already_set)'), findsOneWidget);
     await t.tap(find.text('Schliessen'));
     await t.pumpAndSettle();
-    expect(inKarte(14, 'deployed'), findsOneWidget);
+    expect(inKarte(14, 'läuft'), findsOneWidget);
     expect(inKarte(14, 'WLAN-Passwort: hinterlegt'), findsOneWidget);
   });
 
@@ -466,9 +466,9 @@ void main() {
     await t.tap(find.text('Erschliessung'));
     await t.pumpAndSettle();
     expect(d.schutz.offen, 0);
-    await t.ensureVisible(find.text('Netzwerk-Anträge'));
+    await t.ensureVisible(find.text('Eigene Netze'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Netzwerk-Anträge'));
+    await t.tap(find.text('Eigene Netze'));
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('netz-pw-12')), findsNothing);
     expect(inKarte(12, 'WLAN-Passwort: hinterlegt'), findsOneWidget);
@@ -487,14 +487,14 @@ void main() {
     expect(eintrag(a, 13)['status'], 'pending');
 
     a.tk.perEmail = true;
-    await t.tap(inKarte(14, 'Provisionieren'));
+    await t.tap(inKarte(14, 'Einrichten'));
     await t.pumpAndSettle();
     await t.tap(find.text('Jetzt einrichten'));
     await t.pumpAndSettle();
     expect(find.text('Bestätigung per E-Mail nötig'), findsOneWidget);
     await t.tap(find.text('Verstanden'));
     await t.pumpAndSettle();
-    expect(find.text('Provisionierung Antrag #14'), findsNothing);
+    expect(find.text('Antrag #14 einrichten'), findsNothing);
     expect(eintrag(a, 14)['status'], 'approved');
   });
 }

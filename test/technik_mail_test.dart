@@ -37,9 +37,9 @@ void main() {
     if (!technik) return a;
     await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Technik')));
     await t.pumpAndSettle();
-    await t.ensureVisible(find.text('Mailserver/PMG'));
+    await t.ensureVisible(find.text('Mail (Server und Domains)'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Mailserver/PMG'));
+    await t.tap(find.text('Mail (Server und Domains)'));
     await t.pumpAndSettle();
     return a;
   }
@@ -65,7 +65,7 @@ void main() {
     expect(geoeffnet.single.toString(), 'https://mailcow.rosenweg9.ch/SOGo');
 
     expect(inRelay(1, 'beispiel.example'), findsOneWidget);
-    expect(inRelay(1, 'freigegeben'), findsOneWidget);
+    expect(inRelay(1, 'bewilligt'), findsOneWidget);
     expect(inRelay(1, 'aktiv'), findsOneWidget);
     expect(inRelay(1, 'Rosenweg-managed'), findsOneWidget);
     expect(inRelay(1, 'Smarthost'), findsOneWidget);
@@ -77,18 +77,18 @@ void main() {
     expect(inRelay(1, 'SMTPS smtp.beispiel.example → 100.64.2.33:465'), findsOneWidget);
     expect(inRelay(1, 'Erlaubte Gruppen: r9-eigentuemer'), findsOneWidget);
     expect(inRelay(1, 'Ausgang über SMTP2GO · DKIM: ✓ · Return-Path: ✓'), findsOneWidget);
-    expect(inRelay(1, 'Letzter Check: ${tkZeit('2026-12-20T08:00:00Z')}'), findsOneWidget);
-    expect(inRelay(1, 'Genehmigen'), findsNothing);
+    expect(inRelay(1, 'Zuletzt geprüft: ${tkZeit('2026-12-20T08:00:00Z')}'), findsOneWidget);
+    expect(inRelay(1, 'Bewilligen'), findsNothing);
     expect(inRelay(1, 'MX prüfen'), findsNothing);
     // wartet auf die Freigabe
-    expect(inRelay(3, 'Admin-Prüfung'), findsOneWidget);
+    expect(inRelay(3, 'wartet'), findsOneWidget);
     expect(inRelay(3, 'inaktiv'), findsOneWidget);
     expect(inRelay(3, '→ mail.verein.example:2525'), findsOneWidget);
     expect(inRelay(3, 'DNS ok — Ziel wartet auf Admin-Freigabe'), findsOneWidget);
-    expect(inRelay(3, 'Genehmigen'), findsOneWidget);
+    expect(inRelay(3, 'Bewilligen'), findsOneWidget);
     expect(inRelay(3, 'MX prüfen'), findsNothing);
     // MX noch offen, Smarthost noch nicht bestaetigt: die Eintraege stehen da
-    expect(inRelay(4, 'MX prüft'), findsOneWidget);
+    expect(inRelay(4, 'MX wird geprüft'), findsOneWidget);
     expect(inRelay(4, '→ neu.example:25 · MX-Lookup'), findsOneWidget);
     expect(inRelay(4, 'Ausgang über SMTP2GO · DKIM: offen · Return-Path: offen'), findsOneWidget);
     expect(inRelay(4, 'DKIM · CNAME · s1._domainkey.neu.example → dkim.smtp2go.example'), findsOneWidget);
@@ -96,14 +96,14 @@ void main() {
 
     expect(find.text('Mailbox-Anträge & Mailboxen (1 offen)'), findsOneWidget);
     expect(inBox(61, 'anna@beispiel.example'), findsOneWidget);
-    expect(inBox(61, 'offen'), findsOneWidget);
+    expect(inBox(61, 'wartet'), findsOneWidget);
     expect(inBox(61, 'Antragsteller: anna@example.org'), findsOneWidget);
     expect(inBox(61, 'Name: Anna Beispiel · Quota: 2048 MB'), findsOneWidget);
     expect(inBox(61, 'für die Arbeit'), findsOneWidget);
     expect(inBox(61, 'Bewilligen'), findsOneWidget);
     expect(inBox(61, 'Passwort neu'), findsNothing);
     // geteilte Mailbox: das Passwort ist da, aber verdeckt
-    expect(inBox(62, 'Shared'), findsOneWidget);
+    expect(inBox(62, 'geteilt'), findsOneWidget);
     expect(inBox(62, 'Anfangspasswort (geteilte Mailbox): ••••••••'), findsOneWidget);
     expect(find.textContaining('Beispiel-Shared-1234'), findsNothing);
     expect(inBox(62, 'Passwort neu'), findsOneWidget);
@@ -119,29 +119,29 @@ void main() {
 
   testWidgets('Relay genehmigen sagt, wohin danach verbunden wird; MX und Smarthost pruefen; loeschen fragt nach', (t) async {
     final a = await zeigen(t);
-    await tippen(t, inRelay(3, 'Genehmigen'));
-    expect(find.text('Mail-Relay genehmigen?'), findsOneWidget);
+    await tippen(t, inRelay(3, 'Bewilligen'));
+    expect(find.text('Eigene Mail-Domain bewilligen?'), findsOneWidget);
     expect(find.text('Mailfilter und TCP-Relay verbinden danach zu: mail.verein.example:2525, IMAPS 100.64.99.40:993'), findsOneWidget);
     await t.tap(find.text('Abbrechen'));
     await t.pumpAndSettle();
     expect(schreibend(a), isEmpty);
-    await tippen(t, inRelay(3, 'Genehmigen'));
-    await t.tap(find.widgetWithText(FilledButton, 'Genehmigen'));
+    await tippen(t, inRelay(3, 'Bewilligen'));
+    await t.tap(find.widgetWithText(FilledButton, 'Bewilligen'));
     await t.pumpAndSettle();
     expect(schreibend(a).single.methode, 'PUT');
     expect(schreibend(a).single.pfad, '/api/isp/mail-relays/3');
     expect(schreibend(a).single.koerper, {'approval_status': 'approved', 'active': true});
-    expect(inRelay(3, 'freigegeben'), findsOneWidget);
+    expect(inRelay(3, 'bewilligt'), findsOneWidget);
     expect(inRelay(3, 'aktiv'), findsOneWidget);
-    expect(inRelay(3, 'Genehmigen'), findsNothing);
+    expect(inRelay(3, 'Bewilligen'), findsNothing);
 
     await tippen(t, inRelay(4, 'MX prüfen'));
     expect(find.text('MX zeigt nicht auf pmg.rosenweg4303.ch. Gefunden: 10 mx.fremd.example'), findsOneWidget);
-    expect(inRelay(4, 'MX prüft'), findsOneWidget);
+    expect(inRelay(4, 'MX wird geprüft'), findsOneWidget);
     a.tk.mailMxStimmt = true;
     await tippen(t, inRelay(4, 'MX prüfen'));
-    expect(find.text('MX stimmt – wartet auf die Freigabe.'), findsOneWidget);
-    expect(inRelay(4, 'Admin-Prüfung'), findsOneWidget);
+    expect(find.text('MX stimmt – wartet auf die Bewilligung.'), findsOneWidget);
+    expect(inRelay(4, 'wartet'), findsOneWidget);
 
     a.tk.smarthostFehler = 'SMTP2GO-Abfrage fehlgeschlagen';
     await tippen(t, inRelay(4, 'Neu prüfen'));
@@ -152,7 +152,7 @@ void main() {
     expect(inRelay(4, 'Ausgang über SMTP2GO · DKIM: ✓ · Return-Path: ✓'), findsOneWidget);
 
     await tippen(t, inRelay(2, 'Löschen'));
-    expect(find.text('Mail-Relay löschen?'), findsOneWidget);
+    expect(find.text('Eigene Mail-Domain löschen?'), findsOneWidget);
     await t.tap(find.widgetWithText(FilledButton, 'Löschen'));
     await t.pumpAndSettle();
     expect(schreibend(a).last.methode, 'DELETE');
@@ -162,10 +162,10 @@ void main() {
 
   testWidgets('Relay erfassen und bearbeiten: Felder wie im Web, Smarthost als eigener Schritt', (t) async {
     final a = await zeigen(t);
-    await tippen(t, find.text('Mail-Relay erfassen'));
-    expect(find.textContaining('DNS der Domain: MX 10 → pmg.rosenweg4303.ch.'), findsOneWidget);
+    await tippen(t, find.text('Mail-Domain erfassen'));
+    expect(find.textContaining('Im DNS der Domain muss stehen: MX 10 → pmg.rosenweg4303.ch.'), findsOneWidget);
     await tippen(t, find.text('Speichern'));
-    expect(find.text('Domain + Ziel-Host Pflicht.'), findsOneWidget);
+    expect(find.text('Domain und Ziel-Host sind Pflicht.'), findsOneWidget);
     expect(schreibend(a), isEmpty);
     await t.enterText(find.byKey(const ValueKey('rel-dom')), 'Beispiel.Example');
     await t.enterText(find.byKey(const ValueKey('rel-host')), 'mail.x.example');
@@ -188,15 +188,15 @@ void main() {
     });
     expect(schreibend(a).last.pfad, '/api/isp/mail-relays/10/smarthost');
     expect(schreibend(a).last.koerper, {'enable': true});
-    expect(find.text('Gespeichert. Der Smarthost liess sich aber nicht umschalten: SMTP2GO-Abfrage fehlgeschlagen'), findsOneWidget);
+    expect(find.text('Gespeichert. Der Versand über den Rosenweg (Smarthost) liess sich aber nicht umschalten: SMTP2GO-Abfrage fehlgeschlagen'), findsOneWidget);
     // auch fuer die Technik entscheidet die DNS-Pruefung
-    expect(inRelay(10, 'MX prüft'), findsOneWidget);
+    expect(inRelay(10, 'MX wird geprüft'), findsOneWidget);
     expect(inRelay(10, 'Besitzer: anna@example.org'), findsOneWidget);
     expect(inRelay(10, 'Smarthost'), findsNothing);
 
     a.tk.smarthostFehler = null;
     await tippen(t, inRelay(1, 'Bearbeiten'));
-    expect(find.text('Mail-Relay bearbeiten'), findsOneWidget);
+    expect(find.text('Eigene Mail-Domain bearbeiten (Mail-Relay)'), findsOneWidget);
     expect(t.widget<TextField>(find.byKey(const ValueKey('rel-imap-host'))).controller!.text, '100.64.2.33');
     await t.enterText(find.byKey(const ValueKey('rel-port')), '2525');
     await tippen(t, find.byKey(const ValueKey('rel-smarthost')));
@@ -222,7 +222,7 @@ void main() {
     await t.tap(find.widgetWithText(FilledButton, 'Bewilligen'));
     await t.pumpAndSettle();
     expect(find.text('Mailcow-Provisionierung fehlgeschlagen'), findsOneWidget);
-    expect(inBox(61, 'offen'), findsOneWidget);
+    expect(inBox(61, 'wartet'), findsOneWidget);
 
     a.tk.mailcowFehler = null;
     await tippen(t, inBox(61, 'Bewilligen'));
@@ -233,13 +233,13 @@ void main() {
     expect(schreibend(a).last.pfad, '/api/isp/mailbox-requests/61/approve');
     expect(schreibend(a).last.koerper, {'reason': 'geprüft'});
     expect(find.text('Mailbox anna@beispiel.example angelegt. Das Anfangspasswort liegt für die Person bereit.'), findsOneWidget);
-    expect(inBox(61, 'aktiv'), findsOneWidget);
+    expect(inBox(61, 'läuft'), findsOneWidget);
     expect(inBox(61, 'Anzeigen'), findsNothing);
     expect(find.text('Mailbox-Anträge & Mailboxen (1 offen)'), findsOneWidget);
 
     await tippen(t, inBox(65, 'Ablehnen'));
     expect(find.text('Mailbox-Antrag ablehnen?'), findsOneWidget);
-    await t.enterText(find.widgetWithText(TextField, 'Ablehnungsgrund'), 'Funktionsadresse');
+    await t.enterText(find.widgetWithText(TextField, 'Grund der Ablehnung'), 'Funktionsadresse');
     await t.pumpAndSettle();
     await t.tap(find.widgetWithText(FilledButton, 'Ablehnen'));
     await t.pumpAndSettle();
@@ -279,8 +279,8 @@ void main() {
     expect(find.textContaining('Beispiel-Zurueck'), findsNothing);
 
     await tippen(t, inBox(62, 'Notiert – verbergen'));
-    expect(find.text('Passwort aus der Anzeige entfernen?'), findsOneWidget);
-    await t.tap(find.widgetWithText(FilledButton, 'Entfernen'));
+    expect(find.text('Passwort hier nicht mehr zeigen?'), findsOneWidget);
+    await t.tap(find.widgetWithText(FilledButton, 'Nicht mehr zeigen'));
     await t.pumpAndSettle();
     expect(schreibend(a).last.pfad, '/api/isp/mailbox-requests/62/clear-password');
     expect(inBox(62, 'Anzeigen'), findsNothing);
@@ -298,9 +298,9 @@ void main() {
   testWidgets('Mailbox direkt erstellen: geteilt zeigt das Passwort einmal, mit Person nicht', (t) async {
     final a = await zeigen(t);
     await tippen(t, find.text('Mailbox direkt erstellen'));
-    expect(find.textContaining('Ohne Person = geteilte Mailbox'), findsOneWidget);
+    expect(find.textContaining('Ohne Person ist es eine geteilte Mailbox'), findsOneWidget);
     await tippen(t, find.text('Erstellen'));
-    expect(find.text('Domain + Local-Part Pflicht'), findsOneWidget);
+    expect(find.text('Domain und Adresse vor dem @ sind Pflicht.'), findsOneWidget);
     await t.enterText(find.byKey(const ValueKey('acm-local')), 'carla');
     await tippen(t, find.text('Erstellen'));
     expect(find.text('Diese Mailbox existiert bereits'), findsOneWidget);
@@ -314,7 +314,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('mailbox-70')), findsOneWidget);
     expect(inBox(70, 'hauswart@beispiel.example'), findsOneWidget);
-    expect(inBox(70, 'Shared'), findsOneWidget);
+    expect(inBox(70, 'geteilt'), findsOneWidget);
 
     // mit Person: aus den Treffern waehlen
     await tippen(t, find.text('Mailbox direkt erstellen'));
@@ -352,7 +352,7 @@ void main() {
   testWidgets('Bewohner: kein Technik-Bereich, keine Abfrage der Technik-Listen', (t) async {
     final a = await zeigen(t, technik: false);
     expect(find.descendant(of: find.byType(NavigationBar), matching: find.text('Technik')), findsNothing);
-    expect(find.text('Mailserver/PMG'), findsNothing);
+    expect(find.text('Mail (Server und Domains)'), findsNothing);
     expect(a.anfragen.where((x) => x.pfad == '/api/isp/mailbox-requests' || x.pfad.startsWith('/api/isp/user-search')), isEmpty);
   });
 }

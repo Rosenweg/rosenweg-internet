@@ -63,11 +63,11 @@ void main() {
     final a = await zeigen(t);
     expect(schreibend(a), isEmpty);
     expect(inWartung(11, 'Glasfaser-Störung Haus 9'), findsOneWidget);
-    expect(inWartung(11, 'active'), findsOneWidget);
-    expect(inWartung(11, 'critical'), findsOneWidget);
+    expect(inWartung(11, 'läuft'), findsOneWidget);
+    expect(inWartung(11, 'kritisch'), findsOneWidget);
     expect(inWartung(11, 'Der Anbieter sucht den Fehler.'), findsOneWidget);
     expect(inWartung(11, 'Kanäle: E-Mail + WhatsApp · gesendet: Start ✓'), findsOneWidget);
-    expect(inWartung(12, 'planned'), findsOneWidget);
+    expect(inWartung(12, 'geplant'), findsOneWidget);
     expect(inWartung(12, 'Kanäle: E-Mail · gesendet: noch nichts'), findsOneWidget);
     expect(find.descendant(of: find.byKey(const ValueKey('wartung-12')), matching: find.textContaining('Häuser: RW13 · VLANs: 139')), findsOneWidget);
     expect(inWartung(13, 'UniFi-Auto'), findsOneWidget);
@@ -150,22 +150,22 @@ void main() {
     expect(k['scope'], {'all': true});
     expect(k['start_at'], isNotNull);
     expect(k['end_at'], isNull);
-    expect(inWartung(20, 'critical'), findsOneWidget);
+    expect(inWartung(20, 'kritisch'), findsOneWidget);
   });
 
-  testWidgets('Bearbeiten: Wechsel auf «active» sagt vorher, dass die Start-Meldung sofort hinausgeht', (t) async {
+  testWidgets('Bearbeiten: Wechsel auf «läuft» sagt vorher, dass die Start-Meldung sofort hinausgeht', (t) async {
     final a = await zeigen(t);
     await tippen(t, inWartung(12, 'Bearbeiten'));
     expect(find.text('Wartung bearbeiten'), findsOneWidget);
     expect(t.widget<TextField>(find.byKey(const ValueKey('mt-title'))).controller!.text, 'Switch-Tausch RW13');
     expect(t.widget<TextField>(find.byKey(const ValueKey('mt-lead'))).controller!.text, '60');
     await tippen(t, find.byKey(const ValueKey('mt-status')));
-    await t.tap(find.text('läuft (active)').last);
+    await t.tap(find.text('läuft').last);
     await t.pumpAndSettle();
     await tippenBisRueckfrage(t, find.text('Speichern'));
     expect(find.text('Wartung speichern?'), findsOneWidget);
     expect(find.textContaining('Bereich: Häuser: RW13'), findsOneWidget);
-    expect(find.textContaining('Mit dem Status «active» geht die Start-Meldung sofort hinaus.'), findsOneWidget);
+    expect(find.textContaining('Mit dem Status «läuft» geht die Start-Meldung sofort hinaus.'), findsOneWidget);
     await t.tap(find.text('Speichern').last);
     await t.pumpAndSettle();
     expect(schreibend(a).single.methode, 'PUT');
@@ -176,7 +176,7 @@ void main() {
     expect(k['scope'], {
       'houses': [13]
     });
-    expect(inWartung(12, 'active'), findsOneWidget);
+    expect(inWartung(12, 'läuft'), findsOneWidget);
     expect(inWartung(12, 'Kanäle: E-Mail · gesendet: Start ✓'), findsOneWidget);
   });
 
@@ -220,7 +220,7 @@ void main() {
     expect(schreibend(a), isEmpty);
     expect(find.textContaining('3 gesamt, 2 ungelesen'), findsOneWidget);
     expect(inMeldung(31, 'ZFS pool degraded'), findsOneWidget);
-    expect(inMeldung(31, 'error'), findsOneWidget);
+    expect(inMeldung(31, 'Fehler'), findsOneWidget);
     expect(inMeldung(31, 'neu'), findsOneWidget);
     expect(inMeldung(32, 'neu'), findsNothing);
     expect(inMeldung(32, 'Gelesen'), findsNothing);
@@ -229,7 +229,7 @@ void main() {
     expect(find.textContaining('state: DEGRADED'), findsNothing);
     await tippen(t, inMeldung(31, 'Details'));
     expect(find.textContaining('state: DEGRADED'), findsOneWidget);
-    await tippen(t, inMeldung(31, 'Details zu'));
+    await tippen(t, inMeldung(31, 'Details schliessen'));
     expect(find.textContaining('state: DEGRADED'), findsNothing);
 
     await tippen(t, inMeldung(31, 'Gelesen'));
@@ -292,7 +292,7 @@ void main() {
     await tippen(t, find.text('Speichern'));
     expect(find.text('Wartung bearbeiten'), findsOneWidget);
     expect(find.textContaining('Ende liegt vor dem Start'), findsOneWidget);
-    expect(inWartung(13, 'completed'), findsOneWidget);
+    expect(inWartung(13, 'abgeschlossen'), findsOneWidget);
   });
 
   testWidgets('Bewohner: kein Technik-Bereich, keine Abfrage der Host-Meldungen', (t) async {

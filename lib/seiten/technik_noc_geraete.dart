@@ -164,18 +164,18 @@ class NocStationenBlock extends StatelessWidget {
             NocGitter(zellen: [
               (
                 breit: false,
-                kind: NocKachel(key: const ValueKey('noc-st-online'), titel: 'Online', kinder: [
+                kind: NocKachel(key: const ValueKey('noc-st-online'), titel: 'Erreichbar', kinder: [
                   Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
                     Text(d == null ? '—' : '${d.online}', style: _gross.copyWith(color: nocFarbe(NocLampe.gruen))),
                     const SizedBox(width: 8),
-                    Text('/ ${d?.gesamt ?? 0}', style: _klein),
+                    Text('/ ${d?.gesamt ?? '?'}', style: _klein),
                   ]),
                   Text(d?.onlineLeise ?? '', style: _klein),
                 ]),
               ),
               (
                 breit: false,
-                kind: NocKachel(key: const ValueKey('noc-st-offline'), titel: 'Offline', kinder: [
+                kind: NocKachel(key: const ValueKey('noc-st-offline'), titel: 'Nicht erreichbar', kinder: [
                   Text(d == null ? '—' : '${d.offline}', style: d != null && d.offlineRot ? _gross.copyWith(color: nocFarbe(NocLampe.rot)) : _gross),
                   Text(d?.offlineLeise ?? '', style: _klein),
                 ]),

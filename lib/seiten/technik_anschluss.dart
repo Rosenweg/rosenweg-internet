@@ -6,6 +6,7 @@ import '../daten.dart';
 import '../daten_technik_anschluss.dart';
 import 'anschluss.dart';
 import 'technik_senden.dart';
+import '../texte.dart';
 
 const _rahmen = OutlineInputBorder();
 const _fest = TextStyle(fontFamily: 'monospace');
@@ -52,7 +53,7 @@ class TkAnschlussListe extends StatelessWidget {
                 alignment: Alignment.centerRight,
                 child: Wrap(spacing: 4, alignment: WrapAlignment.end, children: [
                   TextButton(onPressed: () => bearbeiten(s), child: const Text('Bearbeiten')),
-                  TextButton(onPressed: () => loeschen(s), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text('Löschen')),
+                  TextButton(onPressed: () => loeschen(s), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text(Tun.loeschen)),
                 ]),
               ),
             ]),
@@ -146,7 +147,7 @@ class _AnschlussDialogState extends State<_AnschlussDialog> {
         _adressenFehler = null;
       });
     } catch (e) {
-      if (mounted) setState(() => _adressenFehler = 'Adressen nicht ladbar: ${fehlerText(e)}');
+      if (mounted) setState(() => _adressenFehler = 'Die Adressen liessen sich nicht laden (${fehlerText(e)}).');
     }
   }
 
@@ -161,7 +162,7 @@ class _AnschlussDialogState extends State<_AnschlussDialog> {
         adresse: adresse,
         mac: mac,
         senden: (ip, m, bez) => tkSenden(context, () => widget.api.tkReservieren(_alt.id!, ip: ip, mac: m, bezeichnung: bez)),
-        hinweis: 'Sobald es Reservierungen gibt, ist der Port auf die reservierten Geräte gesperrt (alle anderen MACs kommen nicht durch).',
+        hinweis: 'Sobald Geräte eingetragen sind, lässt die Dose nur noch diese Geräte durch (alle anderen MACs kommen nicht durch).',
       ),
     );
     if (ok == true) {
@@ -173,13 +174,13 @@ class _AnschlussDialogState extends State<_AnschlussDialog> {
   Future<void> _loesen(BlockAdresse adresse) async {
     try {
       final r = await heikleAktion<bool>(context,
-          titel: 'Reservierung lösen?',
+          titel: 'Gerät entfernen?',
           zusammenfassung: '${adresse.ip}${adresse.mac != null ? ' · ${adresse.mac}' : ''}${adresse.name != null ? ' · ${adresse.name}' : ''}',
           folgen: const [
             'Das Gerät verliert seine feste Adresse (UniFi).',
-            'Die Sperre des Ports richtet sich danach nach den übrigen Reservierungen.',
+            'Die Dose lässt danach nur noch die übrigen eingetragenen Geräte durch.',
           ],
-          ja: 'Lösen',
+          ja: Tun.geraetEntfernen,
           aktion: (_) async {
             await widget.api.tkReservierungLoesen(_alt.id!, adresse.eigeneReservierung!);
             return true;
@@ -189,7 +190,7 @@ class _AnschlussDialogState extends State<_AnschlussDialog> {
         await _adressenLaden();
       }
     } catch (e) {
-      if (mounted) setState(() => _fehler = fehlerText(e));
+      if (mounted) setState(() => _fehler = fehlerSatz(e).satz);
     }
   }
 
@@ -237,7 +238,7 @@ class _AnschlussDialogState extends State<_AnschlussDialog> {
     final umgezogen = alterPort && (_alt.switchName != _switch || _alt.switchPort != _port);
     final ja = await frageHeikel(context,
         titel: _neu ? 'Anschluss anlegen?' : 'Anschluss speichern?',
-        zusammenfassung: '${_wohnungen?.where((w) => w.id == wohnung).firstOrNull?.titel ?? _alt.wohnung ?? 'Objekt #$wohnung'} · Status $_status',
+        zusammenfassung: '${_wohnungen?.where((w) => w.id == wohnung).firstOrNull?.titel ?? _alt.wohnung ?? 'Wohnung #$wohnung'} · Status $_status',
         folgen: [
           if (neuerPort) 'Der Switch-Port $_switch :$_port wird sofort umgestellt (VLAN oder Port-Profil, Gastnetz, Sperre auf die hinterlegten MACs).',
           if (umgezogen) 'Der bisherige Port ${_alt.ort} wird zurückgestellt.',
@@ -259,7 +260,7 @@ class _AnschlussDialogState extends State<_AnschlussDialog> {
         await showDialog<void>(
           context: context,
           builder: (c) => AlertDialog(
-            title: const Text('Gespeichert, aber UniFi-Sync nicht vollständig'),
+            title: const Text('Gespeichert, aber der Abgleich mit UniFi ist nicht vollständig'),
             content: SingleChildScrollView(child: Text(['Der Status wurde auf «geplant» zurückgesetzt.', '', for (final f in sync.fehler) '• $f'].join('\n'))),
             actions: [FilledButton(onPressed: () => Navigator.pop(c), child: const Text('Verstanden'))],
           ),
@@ -275,7 +276,7 @@ class _AnschlussDialogState extends State<_AnschlussDialog> {
       if (mounted) {
         setState(() {
           _arbeitet = false;
-          _fehler = fehlerText(e);
+          _fehler = fehlerSatz(e).satz;
         });
       }
     }
@@ -311,7 +312,7 @@ class _AnschlussDialogState extends State<_AnschlussDialog> {
                     decoration: InputDecoration(
                       labelText: 'Wohnung *',
                       border: _rahmen,
-                      helperText: _neu ? null : 'Das Objekt eines bestehenden Anschlusses bleibt, wie es ist.',
+                      helperText: _neu ? null : 'Die Wohnung eines bestehenden Anschlusses bleibt, wie sie ist.',
                     ),
                     items: _eintraege<int>(_wohnung, [for (final w in wohnungen) (w.id, w.titel)]),
                     onChanged: _neu && !_arbeitet ? (v) => setState(() => _wohnung = v) : null,
@@ -416,9 +417,9 @@ class _AnschlussDialogState extends State<_AnschlussDialog> {
                         autocorrect: false,
                         style: _fest,
                         decoration: const InputDecoration(
-                          labelText: 'Fixe IP (optional)',
+                          labelText: 'Feste Adresse (optional)',
                           hintText: 'z. B. 100.64.99.50',
-                          helperText: 'Wenn gesetzt + MAC: UniFi schreibt statische DHCP-Reservation.',
+                          helperText: 'Zusammen mit der MAC merkt sich UniFi diese Adresse fest für das Gerät.',
                           helperMaxLines: 3,
                           border: _rahmen,
                         ),
@@ -428,7 +429,7 @@ class _AnschlussDialogState extends State<_AnschlussDialog> {
                   SwitchListTile(
                     key: const ValueKey('tk-gastnetz'),
                     contentPadding: EdgeInsets.zero,
-                    title: Text('Gastnetz Rosenweg (VLAN 8) getaggt an der Dose', style: t.bodyMedium),
+                    title: Text(mitFach('Gast-WLAN an der Dose für einen eigenen WLAN-Sender', Wort.gastUeberEigenenSenderFach), style: t.bodyMedium),
                     value: _gastnetz,
                     onChanged: _arbeitet ? null : (v) => setState(() => _gastnetz = v),
                   ),
@@ -439,7 +440,7 @@ class _AnschlussDialogState extends State<_AnschlussDialog> {
       ),
       actions: [
         TextButton(onPressed: _arbeitet ? null : () => Navigator.of(context).pop(_geaendert), child: Text(_geaendert ? 'Schliessen' : 'Abbrechen')),
-        FilledButton(onPressed: _arbeitet || wohnungen == null || unifi == null ? null : _speichern, child: Text(_arbeitet ? 'Speichere …' : 'Speichern')),
+        FilledButton(onPressed: _arbeitet || wohnungen == null || unifi == null ? null : _speichern, child: Text(_arbeitet ? 'Speichere …' : Tun.speichern)),
       ],
     );
   }
@@ -467,7 +468,7 @@ class _AnschlussDialogState extends State<_AnschlussDialog> {
               child: Text.rich(
                 TextSpan(children: [
                   TextSpan(text: x.ip, style: _fest),
-                  TextSpan(text: '  ${x.technik ? 'Technik' : x.reserviert ? 'reserviert' : x.belegt ? 'belegt' : 'frei'}'),
+                  TextSpan(text: '  ${x.technik ? 'Technik' : x.reserviert ? 'eingetragen' : x.belegt ? 'belegt' : 'frei'}'),
                   if (x.mac != null) TextSpan(text: '  ${x.mac}', style: _fest),
                   if ((x.name ?? x.zweck) != null) TextSpan(text: '  ${x.name ?? x.zweck}'),
                 ]),
@@ -476,18 +477,18 @@ class _AnschlussDialogState extends State<_AnschlussDialog> {
             ),
           ),
           if (x.eigeneReservierung != null)
-            TextButton(onPressed: _arbeitet ? null : () => _loesen(x), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text('lösen'))
+            TextButton(onPressed: _arbeitet ? null : () => _loesen(x), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text('entfernen'))
           else if (!x.belegt && !x.technik)
-            TextButton(onPressed: _arbeitet ? null : () => _reservieren(x), child: const Text('reservieren'))
+            TextButton(onPressed: _arbeitet ? null : () => _reservieren(x), child: const Text('eintragen'))
           // Ein Geraet benutzt die Adresse ohne Reservierung: dieses Geraet festhalten
           else if (!x.technik && x.quelle == 'client' && !x.reserviert && macNormal(x.mac ?? '') != null && !schonReserviert.contains(x.mac))
             Tooltip(
-              message: 'Das Gerät, das die Adresse gerade benutzt, fest reservieren',
-              child: TextButton(onPressed: _arbeitet ? null : () => _reservieren(x, mac: x.mac), child: const Text('reservieren')),
+              message: 'Das Gerät eintragen, das die Adresse gerade benutzt',
+              child: TextButton(onPressed: _arbeitet ? null : () => _reservieren(x, mac: x.mac), child: const Text('eintragen')),
             ),
         ]),
       const SizedBox(height: 4),
-      Text('Sobald es Reservierungen gibt, ist der Port auf die reservierten Geräte gesperrt (alle anderen MACs kommen nicht durch).',
+      Text('Sobald Geräte eingetragen sind, lässt die Dose nur noch diese Geräte durch (alle anderen MACs kommen nicht durch).',
           style: t.bodySmall?.copyWith(color: f.onSurfaceVariant)),
     ]);
   }
@@ -529,7 +530,7 @@ class _TkFixIpSeiteState extends State<TkFixIpSeite> {
     final formular = GlobalKey<_FixIpFormularState>();
     final ok = await zeigeFormularDialog(
       context,
-      titel: 'Fix-IP erfassen',
+      titel: 'Feste Adresse erfassen',
       onSpeichern: () async {
         try {
           await tkSenden(context, () => widget.api.tkFixIpAnlegen(formular.currentState!.felder));
@@ -545,17 +546,17 @@ class _TkFixIpSeiteState extends State<TkFixIpSeite> {
   Future<void> _loeschen(TkFixIp ip) async {
     try {
       final r = await heikleAktion<bool>(context,
-          titel: 'Fix-IP löschen?',
+          titel: 'Feste Adresse löschen?',
           zusammenfassung: '${ip.ip} (${ip.typ}) · ${ip.zugeordnet}',
           folgen: const ['Gelöscht wird nur der Eintrag in dieser Liste; an UniFi und am DHCP ändert sich dadurch nichts.'],
-          ja: 'Löschen',
+          ja: Tun.loeschen,
           aktion: (_) async {
             await widget.api.tkFixIpLoeschen(ip.id);
             return true;
           });
       if (r.erledigt) await _laden();
     } catch (e) {
-      if (mounted) zeigeMeldung(context, fehlerText(e), fehler: true);
+      if (mounted) zeigeFehler(context, e);
     }
   }
 
@@ -571,10 +572,10 @@ class _TkFixIpSeiteState extends State<TkFixIpSeite> {
       child: ListView(padding: const EdgeInsets.all(16), children: [
         Row(children: [
           Expanded(child: Text('Fix-IPs', style: t.titleSmall)),
-          FilledButton.icon(onPressed: _erfassen, icon: const Icon(Icons.add), label: const Text('Fix-IP erfassen')),
+          FilledButton.icon(onPressed: _erfassen, icon: const Icon(Icons.add), label: const Text('Feste Adresse erfassen')),
         ]),
         const SizedBox(height: 8),
-        if (liste.isEmpty) Text('Noch keine Fix-IPs erfasst.', style: TextStyle(color: f.onSurfaceVariant, fontStyle: FontStyle.italic)),
+        if (liste.isEmpty) Text('Noch keine festen Adressen erfasst.', style: TextStyle(color: f.onSurfaceVariant, fontStyle: FontStyle.italic)),
         for (final ip in liste)
           Card(
             key: ValueKey('fixip-${ip.id}'),
@@ -590,7 +591,7 @@ class _TkFixIpSeiteState extends State<TkFixIpSeite> {
                 AngabeZeile('Zweck', ip.zweck ?? '—'),
                 Align(
                   alignment: Alignment.centerRight,
-                  child: TextButton(onPressed: () => _loeschen(ip), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text('Löschen')),
+                  child: TextButton(onPressed: () => _loeschen(ip), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text(Tun.loeschen)),
                 ),
               ]),
             ),
@@ -677,20 +678,20 @@ class _FixIpFormularState extends State<_FixIpFormular> {
           isExpanded: true,
           decoration: const InputDecoration(labelText: 'Wohnung *', border: _rahmen),
           items: [
-            const DropdownMenuItem<int?>(value: null, child: Text('— keine (Service unten) —')),
+            const DropdownMenuItem<int?>(value: null, child: Text('— keine (Dienst unten) —')),
             for (final w in wohnungen) DropdownMenuItem<int?>(value: w.id, child: Text(w.titel, overflow: TextOverflow.ellipsis)),
           ],
           onChanged: (v) => setState(() => _wohnung = v),
         ),
       const SizedBox(height: 8),
-      TextField(controller: _service, autocorrect: false, decoration: const InputDecoration(labelText: 'ODER Service-Name (pmg, traefik, ...)', border: _rahmen)),
+      TextField(controller: _service, autocorrect: false, decoration: const InputDecoration(labelText: 'ODER Name des Dienstes (pmg, traefik …)', border: _rahmen)),
       Padding(
         padding: const EdgeInsets.only(top: 4, bottom: 12),
-        child: Text('Eines von beiden — entweder Wohnung wählen oder Service-Name eintragen.', style: t.bodySmall),
+        child: Text('Eines von beiden: Wohnung wählen oder den Namen des Dienstes eintragen.', style: t.bodySmall),
       ),
       TextField(controller: _host, autocorrect: false, decoration: const InputDecoration(labelText: 'Hostname', border: _rahmen)),
       const SizedBox(height: 12),
-      TextField(controller: _mac, autocorrect: false, style: _fest, decoration: const InputDecoration(labelText: 'MAC (DHCP-Reservation)', border: _rahmen)),
+      TextField(controller: _mac, autocorrect: false, style: _fest, decoration: const InputDecoration(labelText: 'MAC (für die feste Adresse im DHCP)', border: _rahmen)),
       const SizedBox(height: 12),
       TextField(controller: _zweck, decoration: const InputDecoration(labelText: 'Zweck', border: _rahmen)),
     ]);

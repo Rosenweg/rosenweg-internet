@@ -8,6 +8,7 @@ import 'package:rosenweg_basis/rosenweg_basis.dart';
 
 import 'daten.dart';
 import 'daten_web.dart';
+import 'texte.dart';
 
 int? _z(Object? w) => w is int ? w : (w is num ? w.toInt() : int.tryParse('${w ?? ''}'));
 String? _t(Object? w) {
@@ -108,7 +109,7 @@ class TkMailRelay {
       );
 
   /// Marke wie im Web.
-  String get statusText => switch (status) { 'approved' => 'freigegeben', 'pending_dns' => 'MX prüft', 'pending_admin' => 'Admin-Prüfung', 'rejected' => 'abgelehnt', _ => '' };
+  String get statusText => switch (status) { 'approved' => Stand.bewilligtKurz, 'pending_dns' => 'MX wird geprüft', 'pending_admin' => Stand.wartetKurz, 'rejected' => Stand.abgelehntKurz, _ => '' };
   bool get smarthostFertig => dkimGeprueft && rueckwegGeprueft;
 
   /// Wohin Mailfilter und TCP-Relay nach der Freigabe verbinden (steht in der Rueckfrage).
@@ -179,7 +180,7 @@ class TkMailbox {
 
   String get adresse => '$lokal@$domain';
   bool get geteilt => zugeordnet == null;
-  String get statusText => switch (status) { 'approved' => 'aktiv', 'pending' => 'offen', 'rejected' => 'abgelehnt', 'deleted' => 'gelöscht', _ => status };
+  String get statusText => switch (status) { 'approved' => Stand.laeuftKurz, 'pending' => Stand.wartetKurz, 'rejected' => Stand.abgelehntKurz, 'deleted' => 'gelöscht', _ => status };
 }
 
 /// Ergebnis von Bewilligen, direkt Erstellen und Passwort neu: [passwort] kommt nur bei geteilten Mailboxen.

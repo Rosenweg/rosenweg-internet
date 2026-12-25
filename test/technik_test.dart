@@ -120,7 +120,7 @@ void main() {
     expect(d.antraege[1].portId, isNull);
     expect(d.antraege[1].ort, 'Waschküche Haus 9, neben dem Fenster');
     expect(d.antraege[1].fuer, 'RW9-3.OG');
-    expect(d.antraege.last.statusText, 'aktiv');
+    expect(d.antraege.last.statusText, 'läuft');
 
     final g = await api.tkAllgGesehen(81, port: 2);
     expect(g.passt, isTrue);
@@ -149,7 +149,7 @@ void main() {
       expect(technikAnfragen(a), isEmpty, reason: 'erst beim Oeffnen laden');
       await oeffnen(t);
       expect(find.text('Erschliessung'), findsOneWidget);
-      expect(find.text('Allgemeine Ports'), findsOneWidget);
+      expect(find.text('Allgemeine Anschlüsse (Ports)'), findsOneWidget);
       expect(find.text('2'), findsNWidgets(4)); // je zwei offene Antraege, zwei ungelesene Host-Meldungen, zwei offene Problemmeldungen
       expect(inKarte('erschl-71', '13.2.1'), findsOneWidget);
       expect(inKarte('erschl-71', 'Gewünscht: Glasfaser'), findsOneWidget);
@@ -182,12 +182,12 @@ void main() {
     expect(find.byKey(const ValueKey('erschl-71')), findsOneWidget);
     // Auch der zweite Reiter
     a.erzwungen['GET /api/isp/allgemeine-ports'] = nein;
-    await t.ensureVisible(find.text('Allgemeine Ports'));
+    await t.ensureVisible(find.text('Allgemeine Anschlüsse (Ports)'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Allgemeine Ports'));
+    await t.tap(find.text('Allgemeine Anschlüsse (Ports)'));
     await t.pumpAndSettle();
     expect(find.textContaining('Keine Berechtigung'), findsOneWidget);
-    expect(find.text('Port erfassen'), findsNothing);
+    expect(find.text('Allgemeinen Anschluss erfassen'), findsNothing);
   });
 
   testWidgets('Erschliessung: Erledigt nur mit aktivem Anschluss; Ablehnen verlangt den Grund', (t) async {
@@ -197,7 +197,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Antrag abschliessen?'), findsOneWidget);
     expect(find.text('Erschliessung 13.2.1 als erledigt markieren.'), findsOneWidget);
-    expect(find.text('Geht nur, wenn der Anschluss für das Objekt angelegt und aktiv ist.'), findsOneWidget);
+    expect(find.text('Geht nur, wenn der Anschluss für die Wohnung angelegt und aktiv ist.'), findsOneWidget);
     await t.tap(find.widgetWithText(FilledButton, 'Erledigt'));
     await t.pumpAndSettle();
     expect(find.textContaining('noch keinen aktiven Anschluss'), findsOneWidget);
@@ -230,8 +230,8 @@ void main() {
 
   testWidgets('Abbrechen im Dialog: nichts geht an den Server', (t) async {
     final a = await zeigen(t);
-    await oeffnen(t, reiter: 'Allgemeine Ports');
-    for (final (karte, knopf) in [('allg-antrag-81', 'Ablehnen'), ('allg-antrag-80', 'Entziehen'), ('allg-port-3', 'Löschen'), ('allg-antrag-81', 'Freigeben')]) {
+    await oeffnen(t, reiter: 'Allgemeine Anschlüsse (Ports)');
+    for (final (karte, knopf) in [('allg-antrag-81', 'Ablehnen'), ('allg-antrag-80', 'Entziehen'), ('allg-port-3', 'Löschen'), ('allg-antrag-81', 'Bewilligen')]) {
       await t.tap(inKarte(karte, knopf));
       await t.pumpAndSettle();
       await t.tap(find.text('Abbrechen'));
@@ -242,26 +242,26 @@ void main() {
 
   testWidgets('Allgemeine Ports: Freigeben, wenn UniFi das Geraet am Port sieht', (t) async {
     final a = await zeigen(t);
-    await oeffnen(t, reiter: 'Allgemeine Ports');
+    await oeffnen(t, reiter: 'Allgemeine Anschlüsse (Ports)');
     expect(inKarte('allg-antrag-81', 'Kühltruhe Keller'), findsOneWidget);
     expect(inKarte('allg-antrag-81', '#81 · 13.EG.2 · nora.neu@example.org'), findsOneWidget);
     expect(inKarte('allg-antrag-82', 'Ort (nicht in der Liste): Waschküche Haus 9, neben dem Fenster'), findsOneWidget);
     expect(inKarte('allg-port-2', 'Haus 13 · sw-haus13 :7'), findsOneWidget);
     expect(inKarte('allg-port-2', '02:aa:00:00:00:80 · 100.64.139.11 · Wetterstation · 13.1.1'), findsOneWidget);
-    expect(inKarte('allg-port-3', 'Keine genehmigten Geräte.'), findsOneWidget);
+    expect(inKarte('allg-port-3', 'Keine bewilligten Geräte.'), findsOneWidget);
 
-    await t.tap(inKarte('allg-antrag-81', 'Freigeben'));
+    await t.tap(inKarte('allg-antrag-81', 'Bewilligen'));
     await t.pumpAndSettle();
-    expect(find.text('Gerät freigeben'), findsOneWidget);
-    expect(find.textContaining('Freigeben reserviert die Adresse im Block der Wohnung (UniFi)'), findsOneWidget);
+    expect(find.text('Gerät bewilligen'), findsOneWidget);
+    expect(find.textContaining('bekommt das Gerät eine feste Adresse aus dem Bereich der Wohnung (UniFi)'), findsOneWidget);
     expect(find.text('UniFi sieht das Gerät an diesem Port.'), findsOneWidget);
     expect(find.textContaining('(VLAN 139)'), findsOneWidget);
     // An der Dose haengt schon ein Geraet einer anderen Wohnung
-    expect(find.textContaining('Achtung: an dieser Dose ist schon ein Gerät von 13.1.1 freigegeben.'), findsOneWidget);
+    expect(find.textContaining('Achtung: an dieser Dose ist schon ein Gerät von 13.1.1 bewilligt.'), findsOneWidget);
     expect(find.byType(CheckboxListTile), findsNothing);
-    await t.tap(find.widgetWithText(FilledButton, 'Freigeben'));
+    await t.tap(find.widgetWithText(FilledButton, 'Bewilligen'));
     await t.pumpAndSettle();
-    expect(find.text('Gerät freigeben'), findsNothing);
+    expect(find.text('Gerät bewilligen'), findsNothing);
     final p = a.anfragen.lastWhere((x) => x.methode == 'POST');
     expect(p.pfad, '/api/isp/allgemeine-ports/antraege/81/freigeben');
     expect(p.koerper, {'port_id': 2, 'ip': '100.64.139.21', 'abweichung_ok': false});
@@ -271,14 +271,14 @@ void main() {
 
   testWidgets('Allgemeine Ports: Abweichung nur mit ausdruecklichem Haken', (t) async {
     final a = await zeigen(t);
-    await oeffnen(t, reiter: 'Allgemeine Ports');
-    await t.tap(inKarte('allg-antrag-82', 'Freigeben'));
+    await oeffnen(t, reiter: 'Allgemeine Anschlüsse (Ports)');
+    await t.tap(inKarte('allg-antrag-82', 'Bewilligen'));
     await t.pumpAndSettle();
     expect(find.textContaining('Ort laut Antrag: Waschküche Haus 9, neben dem Fenster.'), findsOneWidget);
     // Ohne Port geht nichts an den Server
-    await t.tap(find.widgetWithText(FilledButton, 'Freigeben'));
+    await t.tap(find.widgetWithText(FilledButton, 'Bewilligen'));
     await t.pumpAndSettle();
-    expect(find.text('Bitte den allgemeinen Port wählen.'), findsOneWidget);
+    expect(find.text('Bitte den allgemeinen Anschluss wählen.'), findsOneWidget);
     expect(technikAnfragen(a).where((x) => x.methode == 'POST'), isEmpty);
     // Port waehlen: nur aktive stehen zur Wahl
     await t.tap(find.byType(DropdownButtonFormField<int>));
@@ -290,29 +290,29 @@ void main() {
     expect(find.text('UniFi sieht das Gerät gerade nirgends.'), findsOneWidget);
     expect(find.byType(CheckboxListTile), findsOneWidget);
     // Ohne Haken lehnt der Server ab
-    await t.tap(find.widgetWithText(FilledButton, 'Freigeben'));
+    await t.tap(find.widgetWithText(FilledButton, 'Bewilligen'));
     await t.pumpAndSettle();
     expect(find.textContaining('Bitte prüfen und die Abweichung bestätigen.'), findsOneWidget);
     expect(a.tk.antraege[1]['status'], 'beantragt');
     await t.tap(find.byType(CheckboxListTile));
     await t.pump();
-    await t.tap(find.widgetWithText(FilledButton, 'Freigeben'));
+    await t.tap(find.widgetWithText(FilledButton, 'Bewilligen'));
     await t.pumpAndSettle();
-    expect(find.text('Gerät freigeben'), findsNothing);
+    expect(find.text('Gerät bewilligen'), findsNothing);
     expect(a.anfragen.lastWhere((x) => x.methode == 'POST').koerper, {'port_id': 2, 'ip': '100.64.99.62', 'abweichung_ok': true});
     expect(a.tk.antraege[1]['status'], 'aktiv');
   });
 
   testWidgets('Allgemeine Ports: fremde Dose sperrt; Ablehnen und Entziehen mit Grund', (t) async {
     final a = await zeigen(t, vorher: (a) => a.tk.gesehenAn[81] = 'fremd');
-    await oeffnen(t, reiter: 'Allgemeine Ports');
-    await t.tap(inKarte('allg-antrag-81', 'Freigeben'));
+    await oeffnen(t, reiter: 'Allgemeine Anschlüsse (Ports)');
+    await t.tap(inKarte('allg-antrag-81', 'Bewilligen'));
     await t.pumpAndSettle();
-    expect(find.text('Das Gerät hängt an der Dose einer anderen Wohnung. Freigeben ist so nicht möglich.'), findsOneWidget);
+    expect(find.text('Das Gerät hängt an der Dose einer anderen Wohnung. Bewilligen ist so nicht möglich.'), findsOneWidget);
     expect(find.byType(CheckboxListTile), findsNothing);
-    await t.tap(find.widgetWithText(FilledButton, 'Freigeben'));
+    await t.tap(find.widgetWithText(FilledButton, 'Bewilligen'));
     await t.pumpAndSettle();
-    expect(find.text('Gerät freigeben'), findsOneWidget); // bleibt offen
+    expect(find.text('Gerät bewilligen'), findsOneWidget); // bleibt offen
     expect(a.tk.antraege.first['status'], 'beantragt');
     await t.tap(find.text('Abbrechen'));
     await t.pumpAndSettle();
@@ -327,13 +327,13 @@ void main() {
     await t.pumpAndSettle();
     expect(a.anfragen.lastWhere((x) => x.methode == 'POST').koerper, {'grund': 'Dose gehört nicht dazu'});
     expect(inKarte('allg-antrag-81', 'Grund: Dose gehört nicht dazu'), findsOneWidget);
-    expect(inKarte('allg-antrag-81', 'Freigeben'), findsNothing);
+    expect(inKarte('allg-antrag-81', 'Bewilligen'), findsNothing);
 
     await t.tap(inKarte('allg-antrag-80', 'Entziehen'));
     await t.pumpAndSettle();
-    expect(find.text('Freigabe entziehen?'), findsOneWidget);
-    expect(find.textContaining('Die Reservierung der Adresse wird gelöst (UniFi)'), findsOneWidget);
-    expect(find.text('Die MAC verschwindet aus der Liste des Ports.'), findsOneWidget);
+    expect(find.text('Bewilligung entziehen?'), findsOneWidget);
+    expect(find.textContaining('Die feste Adresse wird gelöscht (UniFi)'), findsOneWidget);
+    expect(find.text('Die MAC verschwindet aus der Liste des allgemeinen Anschlusses.'), findsOneWidget);
     expect(t.widget<FilledButton>(find.widgetWithText(FilledButton, 'Entziehen')).onPressed, isNull);
     await t.enterText(find.byType(TextField), 'Gerät ist weg');
     await t.pump();
@@ -342,16 +342,16 @@ void main() {
     final p = a.anfragen.lastWhere((x) => x.methode == 'POST');
     expect(p.pfad, '/api/isp/allgemeine-ports/antraege/80/entziehen');
     expect(p.koerper, {'grund': 'Gerät ist weg'});
-    expect(inKarte('allg-antrag-80', 'beendet'), findsOneWidget);
-    expect(inKarte('allg-port-2', 'Keine genehmigten Geräte.'), findsOneWidget);
+    expect(inKarte('allg-antrag-80', 'entzogen'), findsOneWidget);
+    expect(inKarte('allg-port-2', 'Keine bewilligten Geräte.'), findsOneWidget);
   });
 
   testWidgets('Allgemeine Ports: Port erfassen, stilllegen, loeschen', (t) async {
     final a = await zeigen(t);
-    await oeffnen(t, reiter: 'Allgemeine Ports');
-    await t.tap(find.text('Port erfassen'));
+    await oeffnen(t, reiter: 'Allgemeine Anschlüsse (Ports)');
+    await t.tap(find.text('Allgemeinen Anschluss erfassen'));
     await t.pumpAndSettle();
-    expect(find.text('Allgemeinen Port erfassen'), findsOneWidget);
+    expect(find.text('Neuer allgemeiner Anschluss'), findsOneWidget);
     Finder feld(String name) => find.widgetWithText(TextField, name);
     // Der Server prueft: ohne Bezeichnung bleibt das Formular offen
     await t.tap(find.text('Speichern'));
@@ -364,7 +364,7 @@ void main() {
     await t.enterText(feld('Notiz (nur Technik)'), 'hinter dem Regal');
     await t.tap(find.text('Speichern'));
     await t.pumpAndSettle();
-    expect(find.text('Allgemeinen Port erfassen'), findsNothing);
+    expect(find.text('Neuer allgemeiner Anschluss'), findsNothing);
     final neu = a.anfragen.lastWhere((x) => x.methode == 'POST');
     expect(neu.pfad, '/api/isp/allgemeine-ports');
     expect(neu.koerper, {'bezeichnung': 'Bastelraum, Dose 1', 'haus': '11', 'switch_name': 'sw-haus11', 'switch_port': '14', 'notiz': 'hinter dem Regal', 'aktiv': true});
@@ -374,7 +374,7 @@ void main() {
     // Bearbeiten: stilllegen
     await t.tap(inKarte('allg-port-4', 'Bearbeiten'));
     await t.pumpAndSettle();
-    expect(find.text('Allgemeinen Port bearbeiten'), findsOneWidget);
+    expect(find.text('Allgemeinen Anschluss bearbeiten'), findsOneWidget);
     expect(t.widget<TextField>(feld('Switch')).controller!.text, 'sw-haus11');
     await t.tap(find.byType(CheckboxListTile));
     await t.pump();
@@ -388,8 +388,8 @@ void main() {
     // Loeschen: mit Antraegen lehnt der Server ab, ohne geht es
     await t.tap(inKarte('allg-port-2', 'Löschen'));
     await t.pumpAndSettle();
-    expect(find.text('Port löschen?'), findsOneWidget);
-    expect(find.text('„Zivilschutz Nord, Dose 3“ aus der Liste der allgemeinen Ports löschen.'), findsOneWidget);
+    expect(find.text('Allgemeinen Anschluss löschen?'), findsOneWidget);
+    expect(find.text('„Zivilschutz Nord, Dose 3“ aus der Liste der allgemeinen Anschlüsse löschen.'), findsOneWidget);
     expect(find.text('Am Switch wird nichts umgestellt.'), findsOneWidget);
     await t.tap(find.widgetWithText(FilledButton, 'Löschen'));
     await t.pumpAndSettle();
@@ -405,7 +405,7 @@ void main() {
 
   testWidgets('Anmeldung mit der Karte: Bestaetigung per E-Mail wird gezeigt, nichts ist passiert', (t) async {
     final a = await zeigen(t);
-    await oeffnen(t, reiter: 'Allgemeine Ports');
+    await oeffnen(t, reiter: 'Allgemeine Anschlüsse (Ports)');
     a.tk.perEmail = true;
     await t.tap(inKarte('allg-antrag-80', 'Entziehen'));
     await t.pumpAndSettle();
@@ -420,14 +420,14 @@ void main() {
     expect(inKarte('allg-antrag-80', 'Entziehen'), findsOneWidget);
 
     a.tk.perEmail = true;
-    await t.tap(inKarte('allg-antrag-81', 'Freigeben'));
+    await t.tap(inKarte('allg-antrag-81', 'Bewilligen'));
     await t.pumpAndSettle();
-    await t.tap(find.widgetWithText(FilledButton, 'Freigeben'));
+    await t.tap(find.widgetWithText(FilledButton, 'Bewilligen'));
     await t.pumpAndSettle();
     expect(find.text('Bestätigung per E-Mail nötig'), findsOneWidget);
     await t.tap(find.text('Verstanden'));
     await t.pumpAndSettle();
-    expect(find.text('Gerät freigeben'), findsNothing);
+    expect(find.text('Gerät bewilligen'), findsNothing);
     expect(a.tk.antraege.first['status'], 'beantragt');
   });
 }

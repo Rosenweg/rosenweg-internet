@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rosenweg_basis/rosenweg_basis.dart';
 
 import '../daten.dart';
-import '../daten_technik_ports.dart' show tkFehlerText;
 import '../daten_technik_web.dart';
+import '../texte.dart';
 import 'technik_senden.dart';
 
 const _rahmen = OutlineInputBorder();
@@ -65,7 +65,7 @@ class _TkWebSeiteState extends State<TkWebSeite> {
       if (r.abgebrochen) return false;
       erledigt = r.erledigt;
     } catch (e) {
-      if (mounted) zeigeMeldung(context, tkFehlerText(e), fehler: true);
+      if (mounted) tkZeigeFehler(context, e);
     }
     if (mounted) await _laden();
     return erledigt;
@@ -75,7 +75,7 @@ class _TkWebSeiteState extends State<TkWebSeite> {
     final formular = GlobalKey<_RouteFormularState>();
     final ok = await zeigeFormularDialog(
       context,
-      titel: r == null ? 'Route hinzufügen' : 'Route bearbeiten',
+      titel: mitFach(r == null ? 'Webadresse anlegen' : 'Webadresse bearbeiten', Wort.webadresseFach),
       onSpeichern: () async {
         final s = formular.currentState!;
         final f = s.pruefen();
@@ -95,7 +95,7 @@ class _TkWebSeiteState extends State<TkWebSeite> {
     final formular = GlobalKey<_UmleitungFormularState>();
     final ok = await zeigeFormularDialog(
       context,
-      titel: 'Umleitung erstellen',
+      titel: mitFach(Wort.umleitung, Wort.umleitungFach),
       onSpeichern: () async {
         final s = formular.currentState!;
         final f = s.pruefen();
@@ -112,45 +112,45 @@ class _TkWebSeiteState extends State<TkWebSeite> {
   }
 
   Future<void> _routeGenehmigen(TkRoute r) => _aktion(
-      titel: 'Route genehmigen?',
+      titel: 'Webadresse bewilligen?',
       zusammenfassung: '${r.hostname} → ${r.backendUrl}',
       folgen: [
-        'Die Route wird freigegeben und aktiv geschaltet: der Edge leitet ${r.hostname} ab sofort an dieses Backend.',
-        if (!r.anmeldung && r.protokoll == 'http') 'Ohne Anmeldung am Edge ist das Backend für alle erreichbar, die den Namen aufrufen.',
+        'Die Webadresse wird bewilligt und eingeschaltet: Der Edge leitet ${r.hostname} ab sofort an dieses Ziel (Backend).',
+        if (!r.anmeldung && r.protokoll == 'http') 'Ohne Anmeldung am Edge ist das Ziel für alle erreichbar, die die Webadresse aufrufen.',
       ],
-      ja: 'Genehmigen',
+      ja: Tun.bewilligen,
       gefaehrlich: false,
       aktion: () => widget.api.tkRouteGenehmigen(r.id));
 
   Future<void> _routeLoeschen(TkRoute r) => _aktion(
-      titel: 'Route löschen?',
+      titel: 'Webadresse löschen?',
       zusammenfassung: '${r.hostname} → ${r.backendUrl}',
       folgen: [
         if (r.aktiv && !r.wartet) 'Sie ist aktiv: ${r.hostname} ist danach über den Edge nicht mehr erreichbar.' else 'Der Eintrag verschwindet auch bei ${r.besitzer ?? 'der Person'}.',
       ],
-      ja: 'Löschen',
+      ja: Tun.loeschen,
       aktion: () => widget.api.tkRouteLoeschen(r.id));
 
   Future<void> _umleitungGenehmigen(TkUmleitung u) async {
     String? stand;
     final ok = await _aktion(
-        titel: 'Umleitung genehmigen?',
+        titel: 'Weiterleitung bewilligen?',
         zusammenfassung: '${u.quelle} → ${u.ziel}',
-        folgen: ['Die Umleitung wird freigegeben und aktiv geschaltet: Aufrufe von ${u.quelle} landen ab sofort beim Ziel.'],
-        ja: 'Genehmigen',
+        folgen: ['Die Weiterleitung wird bewilligt und eingeschaltet: Aufrufe von ${u.quelle} landen ab sofort beim Ziel.'],
+        ja: Tun.bewilligen,
         gefaehrlich: false,
         aktion: () async => stand = await widget.api.tkUmleitungGenehmigen(u.id));
     // Traefik nimmt nur 'approved' – sagen, wenn der Server die Freigabe nicht uebernommen hat (wie im Web)
     if (ok && mounted && stand != null && stand != 'approved') {
-      zeigeMeldung(context, 'Hinweis: Der Server hat die Freigabe nicht übernommen (Status: $stand).', fehler: true);
+      zeigeMeldung(context, 'Der Server hat die Bewilligung noch nicht übernommen (Stand: ${tkFreigabeText(stand) ?? stand}).', fehler: true);
     }
   }
 
   Future<void> _umleitungLoeschen(TkUmleitung u) => _aktion(
-      titel: 'Umleitung löschen?',
+      titel: 'Weiterleitung löschen?',
       zusammenfassung: '${u.quelle} → ${u.ziel}',
-      folgen: [if (u.aktiv && !u.wartet) 'Sie ist aktiv: Aufrufe von ${u.quelle} werden danach nicht mehr umgeleitet.' else 'Der Eintrag verschwindet auch bei ${u.besitzer ?? 'der Person'}.'],
-      ja: 'Löschen',
+      folgen: [if (u.aktiv && !u.wartet) 'Sie ist aktiv: Aufrufe von ${u.quelle} werden danach nicht mehr weitergeleitet.' else 'Der Eintrag verschwindet auch bei ${u.besitzer ?? 'der Person'}.'],
+      ja: Tun.loeschen,
       aktion: () => widget.api.tkUmleitungLoeschen(u.id));
 
   @override
@@ -167,12 +167,12 @@ class _TkWebSeiteState extends State<TkWebSeite> {
         Align(
           alignment: Alignment.centerRight,
           child: Wrap(spacing: 8, runSpacing: 8, children: [
-            FilledButton.icon(onPressed: _routeDialog, icon: const Icon(Icons.add), label: const Text('Reverse-Proxy')),
-            FilledButton.tonalIcon(onPressed: _umleitungDialog, icon: const Icon(Icons.add), label: const Text('Umleitung')),
+            FilledButton.icon(onPressed: _routeDialog, icon: const Icon(Icons.add), label: const Text('Webadresse anlegen')),
+            FilledButton.tonalIcon(onPressed: _umleitungDialog, icon: const Icon(Icons.add), label: const Text('Weiterleitung anlegen')),
           ]),
         ),
         const SizedBox(height: 8),
-        if (routen.isEmpty && _umleitungen.isEmpty) Text('Noch keine Routen oder Umleitungen erfasst.', style: TextStyle(color: f.onSurfaceVariant, fontStyle: FontStyle.italic)),
+        if (routen.isEmpty && _umleitungen.isEmpty) Text('Noch keine Webadressen oder Weiterleitungen erfasst.', style: TextStyle(color: f.onSurfaceVariant, fontStyle: FontStyle.italic)),
         for (final r in routen)
           Card(
             key: ValueKey('route-${r.id}'),
@@ -185,20 +185,20 @@ class _TkWebSeiteState extends State<TkWebSeite> {
                   StatusSchild(r.protokollKurz, art: StatusArt.info),
                   if (r.entryPoint != null) StatusSchild(r.entryPoint!),
                   if (r.ssl) const StatusSchild('TLS', art: StatusArt.gut),
-                  if (r.anmeldung) const StatusSchild('auth', art: StatusArt.info),
-                  if (!r.aktiv) const StatusSchild('inaktiv', art: StatusArt.schlecht),
+                  if (r.anmeldung) const StatusSchild('mit Anmeldung', art: StatusArt.info),
+                  if (!r.aktiv) const StatusSchild('aus', art: StatusArt.schlecht),
                   if (r.wartet) StatusSchild(tkFreigabeText(r.status)!, art: StatusArt.warn),
                 ]),
                 const SizedBox(height: 4),
                 SelectableText('→ ${r.backendUrl}', style: _fest.merge(t.bodySmall)),
-                Text([r.besitzer ?? 'system', ?r.wohnung, if (r.rate != null) '${r.rate}/min'].join(' · '), style: grau),
+                Text([r.besitzer ?? 'System', ?r.wohnung, if (r.rate != null) '${r.rate}/min'].join(' · '), style: grau),
                 if (r.grund != null && r.wartet) Text(r.grund!, style: grau?.copyWith(fontStyle: FontStyle.italic)),
                 Align(
                   alignment: Alignment.centerRight,
                   child: Wrap(spacing: 4, alignment: WrapAlignment.end, children: [
-                    if (r.wartet) FilledButton.tonal(onPressed: () => _routeGenehmigen(r), child: const Text('Genehmigen')),
+                    if (r.wartet) FilledButton.tonal(onPressed: () => _routeGenehmigen(r), child: const Text(Tun.bewilligen)),
                     TextButton(onPressed: () => _routeDialog(r), child: const Text('Bearbeiten')),
-                    TextButton(onPressed: () => _routeLoeschen(r), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text('Löschen')),
+                    TextButton(onPressed: () => _routeLoeschen(r), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text(Tun.loeschen)),
                   ]),
                 ),
               ]),
@@ -213,20 +213,20 @@ class _TkWebSeiteState extends State<TkWebSeite> {
                 SelectableText('${u.quelle} → ${u.ziel}', style: _fest.merge(t.bodyMedium)),
                 const SizedBox(height: 4),
                 Wrap(spacing: 6, runSpacing: 4, children: [
-                  const StatusSchild('UMLEITUNG', art: StatusArt.info),
+                  StatusSchild(mitFach('Weiterleitung', Wort.umleitungFach), art: StatusArt.info),
                   StatusSchild('${u.code}'),
-                  if (u.pfadErhalten) const StatusSchild('preserve-path', art: StatusArt.info),
-                  if (!u.aktiv) const StatusSchild('inaktiv', art: StatusArt.schlecht),
+                  if (u.pfadErhalten) const StatusSchild('Pfad bleibt', art: StatusArt.info),
+                  if (!u.aktiv) const StatusSchild('aus', art: StatusArt.schlecht),
                   if (u.wartet) StatusSchild(tkFreigabeText(u.status)!, art: StatusArt.warn),
                 ]),
                 const SizedBox(height: 4),
-                Text([u.besitzer ?? 'system', ?u.wohnung].join(' · '), style: grau),
+                Text([u.besitzer ?? 'System', ?u.wohnung].join(' · '), style: grau),
                 if (u.grund != null && u.wartet) Text(u.grund!, style: grau?.copyWith(fontStyle: FontStyle.italic)),
                 Align(
                   alignment: Alignment.centerRight,
                   child: Wrap(spacing: 4, alignment: WrapAlignment.end, children: [
-                    if (u.wartet) FilledButton.tonal(onPressed: () => _umleitungGenehmigen(u), child: const Text('Genehmigen')),
-                    TextButton(onPressed: () => _umleitungLoeschen(u), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text('Löschen')),
+                    if (u.wartet) FilledButton.tonal(onPressed: () => _umleitungGenehmigen(u), child: const Text(Tun.bewilligen)),
+                    TextButton(onPressed: () => _umleitungLoeschen(u), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text(Tun.loeschen)),
                   ]),
                 ),
               ]),
@@ -289,7 +289,7 @@ class _RouteFormularState extends State<_RouteFormular> {
     }
   }
 
-  String? pruefen() => _host.text.trim().isEmpty || _backend.text.trim().isEmpty ? 'Hostname und Backend-URL sind Pflicht.' : null;
+  String? pruefen() => _host.text.trim().isEmpty || _backend.text.trim().isEmpty ? 'Webadresse und Ziel sind Pflicht.' : null;
 
   Map<String, dynamic> get felder {
     String? text(TextEditingController c) => c.text.trim().isEmpty ? null : c.text.trim();
@@ -337,7 +337,7 @@ class _RouteFormularState extends State<_RouteFormular> {
         key: ValueKey('rp-ep-$_entryPoint'),
         initialValue: tkRouteEntryPoints.containsKey(_entryPoint) ? _entryPoint : '',
         isExpanded: true,
-        decoration: const InputDecoration(labelText: 'EntryPoint', border: _rahmen),
+        decoration: const InputDecoration(labelText: 'Eingang (EntryPoint)', border: _rahmen),
         items: [for (final e in tkRouteEntryPoints.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
         onChanged: (v) => setState(() => _entryPoint = v ?? ''),
       ),
@@ -347,7 +347,7 @@ class _RouteFormularState extends State<_RouteFormular> {
         controller: _host,
         autocorrect: false,
         keyboardType: TextInputType.url,
-        decoration: const InputDecoration(labelText: 'Hostname *', hintText: 'tool.rosenweg4303.ch', border: _rahmen),
+        decoration: const InputDecoration(labelText: 'Webadresse (Hostname) *', hintText: 'tool.rosenweg4303.ch', border: _rahmen),
       ),
       const SizedBox(height: 12),
       TextField(
@@ -355,7 +355,7 @@ class _RouteFormularState extends State<_RouteFormular> {
         controller: _backend,
         autocorrect: false,
         keyboardType: TextInputType.url,
-        decoration: const InputDecoration(labelText: 'Backend-URL *', helperText: 'HTTP: http://1.2.3.4:8080 · TCP: 1.2.3.4:993', border: _rahmen),
+        decoration: const InputDecoration(labelText: 'Ziel (Backend-URL) *', helperText: 'HTTP: http://1.2.3.4:8080 · TCP: 1.2.3.4:993', border: _rahmen),
       ),
       const SizedBox(height: 12),
       TextField(
@@ -363,18 +363,18 @@ class _RouteFormularState extends State<_RouteFormular> {
         controller: _besitzer,
         autocorrect: false,
         keyboardType: TextInputType.emailAddress,
-        decoration: const InputDecoration(labelText: 'Owner-E-Mail', helperText: 'leer = ich', border: _rahmen),
+        decoration: const InputDecoration(labelText: 'E-Mail der Person, der sie gehört', helperText: 'leer = ich', border: _rahmen),
       ),
       haken('SSL/TLS', _ssl, (v) => setState(() => _ssl = v)),
       haken('aktiv', _aktiv, (v) => setState(() => _aktiv = v)),
       haken('Host-Header beibehalten', _hostErhalten, (v) => setState(() => _hostErhalten = v)),
-      haken('Authentik-Auth (nur HTTP)', _anmeldung, _http ? (v) => setState(() => _anmeldung = v) : null),
+      haken('Anmeldung mit dem Rosenweg-Konto (authentik, nur HTTP)', _anmeldung, _http ? (v) => setState(() => _anmeldung = v) : null),
       const SizedBox(height: 8),
       DropdownButtonFormField<String>(
         key: const ValueKey('rp-resolver'),
         initialValue: tkRouteResolver.containsKey(_resolver) ? _resolver : 'cf',
         isExpanded: true,
-        decoration: const InputDecoration(labelText: 'SSL-Resolver', border: _rahmen),
+        decoration: const InputDecoration(labelText: 'Zertifikat (SSL-Resolver)', border: _rahmen),
         items: [for (final e in tkRouteResolver.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
         onChanged: (v) => setState(() => _resolver = v ?? ''),
       ),
@@ -383,7 +383,7 @@ class _RouteFormularState extends State<_RouteFormular> {
         key: const ValueKey('rp-timeout'),
         controller: _timeout,
         keyboardType: TextInputType.number,
-        decoration: const InputDecoration(labelText: 'Read-Timeout (s, 0 = Stream)', border: _rahmen),
+        decoration: const InputDecoration(labelText: 'Wartezeit beim Lesen in Sekunden (Read-Timeout, 0 = Stream)', border: _rahmen),
       ),
       const SizedBox(height: 12),
       TextField(
@@ -391,14 +391,14 @@ class _RouteFormularState extends State<_RouteFormular> {
         controller: _strip,
         enabled: _http,
         autocorrect: false,
-        decoration: const InputDecoration(labelText: 'Strip-Prefix', helperText: 'optional, z. B. /api (nur HTTP)', border: _rahmen),
+        decoration: const InputDecoration(labelText: 'Pfad-Anfang abschneiden (Strip-Prefix)', helperText: 'optional, z. B. /api (nur HTTP)', border: _rahmen),
       ),
       const SizedBox(height: 12),
       TextField(
         key: const ValueKey('rp-rate'),
         controller: _rate,
         keyboardType: TextInputType.number,
-        decoration: const InputDecoration(labelText: 'Rate-Limit /min', border: _rahmen),
+        decoration: const InputDecoration(labelText: 'Höchstens Anfragen je Minute (Rate-Limit)', border: _rahmen),
       ),
       const SizedBox(height: 12),
       TextField(key: const ValueKey('rp-notiz'), controller: _notizen, minLines: 2, maxLines: 4, decoration: const InputDecoration(labelText: 'Notizen', border: _rahmen)),
@@ -429,7 +429,7 @@ class _UmleitungFormularState extends State<_UmleitungFormular> {
     super.dispose();
   }
 
-  String? pruefen() => _host.text.trim().isEmpty || _ziel.text.trim().isEmpty ? 'Source-Host und Target-URL sind Pflicht.' : null;
+  String? pruefen() => _host.text.trim().isEmpty || _ziel.text.trim().isEmpty ? 'Alte Webadresse und neue Adresse sind Pflicht.' : null;
 
   Map<String, dynamic> get felder => {
         'source_host': _host.text.trim(),
@@ -447,24 +447,24 @@ class _UmleitungFormularState extends State<_UmleitungFormular> {
           controller: _host,
           autocorrect: false,
           keyboardType: TextInputType.url,
-          decoration: const InputDecoration(labelText: 'Source-Host *', hintText: 'alt.rosenweg4303.ch', border: _rahmen),
+          decoration: const InputDecoration(labelText: 'Alte Webadresse (Source-Host) *', hintText: 'alt.rosenweg4303.ch', border: _rahmen),
         ),
         const SizedBox(height: 12),
-        TextField(key: const ValueKey('rd-path'), controller: _pfad, autocorrect: false, decoration: const InputDecoration(labelText: 'Source-Path', border: _rahmen)),
+        TextField(key: const ValueKey('rd-path'), controller: _pfad, autocorrect: false, decoration: const InputDecoration(labelText: 'Pfad (Source-Path)', border: _rahmen)),
         const SizedBox(height: 12),
         TextField(
           key: const ValueKey('rd-target'),
           controller: _ziel,
           autocorrect: false,
           keyboardType: TextInputType.url,
-          decoration: const InputDecoration(labelText: 'Target-URL *', hintText: 'https://www.rosenweg4303.ch/neu', border: _rahmen),
+          decoration: const InputDecoration(labelText: 'Neue Adresse (Target-URL) *', hintText: 'https://www.rosenweg4303.ch/neu', border: _rahmen),
         ),
         const SizedBox(height: 12),
         DropdownButtonFormField<int>(
           key: const ValueKey('rd-code'),
           initialValue: _code,
           isExpanded: true,
-          decoration: const InputDecoration(labelText: 'HTTP-Code', border: _rahmen),
+          decoration: const InputDecoration(labelText: 'Dauer (HTTP-Code)', border: _rahmen),
           items: [for (final e in tkUmleitungCodes.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
           onChanged: (v) => setState(() => _code = v ?? 301),
         ),
@@ -474,14 +474,14 @@ class _UmleitungFormularState extends State<_UmleitungFormular> {
           controlAffinity: ListTileControlAffinity.leading,
           value: _pfadErhalten,
           onChanged: (v) => setState(() => _pfadErhalten = v ?? false),
-          title: const Text('Path erhalten'),
+          title: const Text('Pfad beibehalten'),
         ),
         TextField(
           key: const ValueKey('rd-owner'),
           controller: _besitzer,
           autocorrect: false,
           keyboardType: TextInputType.emailAddress,
-          decoration: const InputDecoration(labelText: 'Owner-E-Mail', helperText: 'leer = ich', border: _rahmen),
+          decoration: const InputDecoration(labelText: 'E-Mail der Person, der sie gehört', helperText: 'leer = ich', border: _rahmen),
         ),
       ]);
 }

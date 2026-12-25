@@ -18,8 +18,11 @@ Map<String, dynamic> _objekt(Object? w) => w is Map<String, dynamic> ? w : const
 
 /// Haeuser zur Auswahl des Bereichs (wie im Web).
 const tkWartungHaeuser = [1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14, 16, 17, 18];
-const tkWartungSchwere = {'info': 'Hinweis (info)', 'warning': 'Warnung (warning)', 'critical': 'Kritisch (critical)'};
-const tkWartungStatus = {'planned': 'geplant (planned)', 'active': 'läuft (active)', 'completed': 'abgeschlossen (completed)', 'cancelled': 'abgesagt (cancelled)'};
+const tkWartungSchwere = {'info': 'Hinweis', 'warning': 'Warnung', 'critical': 'kritisch'};
+const tkWartungStatus = {'planned': 'geplant', 'active': 'läuft', 'completed': 'abgeschlossen', 'cancelled': 'abgesagt'};
+
+/// Schwere einer Host-Meldung (Wert der API → Wort).
+const tkHostSchwere = {'info': 'Hinweis', 'warning': 'Warnung', 'error': 'Fehler'};
 
 /// «TT.MM.JJJJ HH:MM» (Ortszeit) fuer die Eingabe; unlesbar = leer.
 String tkZeitEingabe(DateTime? d) {

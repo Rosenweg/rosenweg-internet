@@ -5,6 +5,7 @@ import 'package:rosenweg_basis/rosenweg_basis.dart';
 import '../daten.dart';
 import '../daten_web.dart';
 import 'web_routing.dart' show freigabeFarbe, hostFehler;
+import '../texte.dart';
 
 const _fest = TextStyle(fontFamily: 'monospace');
 
@@ -52,7 +53,7 @@ class _MailRelaySeiteState extends State<MailRelaySeite> {
     final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => MailRelayNeuSeite(api: widget.api, dns: _dns)));
     if (ok != true) return;
     await _laden();
-    if (mounted) zeigeMeldung(context, 'Mail-Relay erfasst. Es wird aktiv, sobald der MX-Eintrag stimmt und die Technik das Ziel freigegeben hat.');
+    if (mounted) zeigeMeldung(context, 'Die Mail-Domain ist erfasst. Sie läuft, sobald der MX-Eintrag stimmt und die Technik das Ziel bewilligt hat.');
   }
 
   Future<void> _mxPruefen(MailRelay m) async {
@@ -62,7 +63,7 @@ class _MailRelaySeiteState extends State<MailRelaySeite> {
       await _laden();
       if (mounted) zeigeMeldung(context, p.meldung, fehler: !p.trifft);
     } catch (e) {
-      if (mounted) zeigeMeldung(context, fehlerText(e), fehler: true);
+      if (mounted) zeigeFehler(context, e);
     } finally {
       if (mounted) setState(() => _prueft = null);
     }
@@ -74,21 +75,21 @@ class _MailRelaySeiteState extends State<MailRelaySeite> {
       await widget.api.mailRelaySmarthostPruefen(m.id);
       await _laden();
     } catch (e) {
-      if (mounted) zeigeMeldung(context, fehlerText(e), fehler: true);
+      if (mounted) zeigeFehler(context, e);
     } finally {
       if (mounted) setState(() => _prueft = null);
     }
   }
 
   Future<void> _loeschen(MailRelay m) async {
-    final ja = await frage(context, 'Mail-Relay löschen?',
-        '„${m.domain}“ ${m.aktiv ? 'wird sofort entfernt. Mails an diese Domain nimmt Rosenweg danach nicht mehr an.' : 'wird gelöscht.'}',
+    final ja = await frage(context, 'Mail-Domain löschen?',
+        '„${m.domain}“ ${m.aktiv ? 'wird sofort gelöscht. Mails an diese Domain nimmt Rosenweg danach nicht mehr an.' : 'wird gelöscht.'}',
         ja: 'Löschen', gefaehrlich: true);
     if (!ja || !mounted) return;
     try {
       await widget.api.mailRelayLoeschen(m.id);
     } catch (e) {
-      if (mounted) zeigeMeldung(context, fehlerText(e), fehler: true);
+      if (mounted) zeigeFehler(context, e);
     }
     await _laden();
   }
@@ -101,16 +102,16 @@ class _MailRelaySeiteState extends State<MailRelaySeite> {
     return RefreshIndicator(
       onRefresh: _laden,
       child: ListView(padding: const EdgeInsets.all(16), children: [
-        Hinweis('Für eine eigene Mail-Domain: Der MX-Eintrag zeigt auf ${_dns.mx}, Rosenweg filtert Spam und reicht die Mails an deinen Mailserver weiter.'),
+        Erklaerung('Für eine eigene Mail-Domain: Der MX-Eintrag zeigt auf ${_dns.mx}, Rosenweg filtert Spam und reicht die Mails an deinen Mailserver weiter.'),
         const SizedBox(height: 16),
         Abschnitt(
-          titel: 'Mail-Relays',
+          titel: mitFach('Eigene Mail-Domains', Wort.mailDomainFach),
           symbol: Icons.forward_to_inbox_outlined,
           erklaerung: 'Der MX-Eintrag steht im DNS deiner Domain (dem Adressbuch des Internets) und sagt, welcher Server ihre Mails annimmt. '
               'Du setzt ihn bei dem Anbieter, bei dem deine Domain liegt. '
-              'Ein neues Relay wird erst aktiv, wenn der MX-Eintrag stimmt und die Technik das Ziel freigegeben hat; geprüft wird alle fünf Minuten von selbst.',
+              'Eine neue Mail-Domain läuft erst, wenn der MX-Eintrag stimmt und die Technik das Ziel bewilligt hat; geprüft wird alle fünf Minuten von selbst.',
           kind: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            if (relays.isEmpty) Text('Keine Mail-Relays.', style: TextStyle(color: f.onSurfaceVariant)),
+            if (relays.isEmpty) Text('Noch keine eigene Mail-Domain.', style: TextStyle(color: f.onSurfaceVariant)),
             for (final m in relays)
               _RelayKarte(
                 key: ValueKey('relay-${m.id}'),
@@ -131,7 +132,7 @@ class _MailRelaySeiteState extends State<MailRelaySeite> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('Mail-Relays')),
+        appBar: AppBar(title: const Text('${Wort.mailDomain} (${Wort.mailDomainFach})')),
         body: RosenwegInhalt(child: _inhalt(context)),
       );
 }
@@ -216,7 +217,7 @@ class _Smarthost extends StatelessWidget {
         borderRadius: BorderRadius.circular(8),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('Versand über den Smarthost', style: t.labelLarge),
+        Text('Mails versenden über Rosenweg (Smarthost)', style: t.labelLarge),
         Text('Ausgehende Mails deiner Domain gehen über den Mailfilter an einen Versanddienst. Damit sie nicht als Spam gelten, braucht es zwei Nachweise im DNS.', style: klein),
         const SizedBox(height: 4),
         stand('DKIM geprüft (Signatur, die zeigt, dass eine Mail von deiner Domain kommt)', m.dkimGeprueft),
@@ -335,7 +336,7 @@ class _MailRelayNeuSeiteState extends State<MailRelayNeuSeite> {
       if (mounted) {
         setState(() {
           _arbeitet = false;
-          _fehler = fehlerText(e);
+          _fehler = fehlerSatz(e).satz;
         });
       }
     }
@@ -355,12 +356,12 @@ class _MailRelayNeuSeiteState extends State<MailRelayNeuSeite> {
           decoration: InputDecoration(labelText: label, hintText: hint, helperText: hilfe, helperMaxLines: 4, errorText: _feldFehler[name], errorMaxLines: 3, border: rahmen),
         );
     return Scaffold(
-      appBar: AppBar(title: const Text('Mail-Relay erfassen')),
+      appBar: AppBar(title: const Text('Mail-Domain erfassen')),
       body: RosenwegInhalt(
         child: ListView(padding: const EdgeInsets.all(16), children: [
-          Hinweis('DNS für deine Domain: MX-Eintrag mit Priorität 10 auf $mx. '
+          Erklaerung('DNS für deine Domain: MX-Eintrag mit Priorität 10 auf $mx. '
               'Der Mailfilter von Rosenweg nimmt die Mails an, filtert Spam und Viren und reicht sie an deinen Ziel-Host weiter. '
-              'Aktiv wird das Relay erst, wenn der MX-Eintrag stimmt und die Technik das Ziel freigegeben hat.'),
+              'Die Mail-Domain läuft erst, wenn der MX-Eintrag stimmt und die Technik das Ziel bewilligt hat.'),
           const SizedBox(height: 12),
           feld(_domain, 'domain', 'Domain', hint: 'meinedomain.ch', hilfe: 'Die Domain, für die Rosenweg Mails annehmen soll (der Teil nach dem @).'),
           const SizedBox(height: 12),
@@ -415,7 +416,7 @@ class _MailRelayNeuSeiteState extends State<MailRelayNeuSeite> {
           TextField(controller: _notiz, minLines: 2, maxLines: 4, decoration: const InputDecoration(labelText: 'Notizen (freiwillig)', border: rahmen)),
           if (_fehler != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_fehler!, style: TextStyle(color: f.error))),
           const SizedBox(height: 16),
-          FilledButton(onPressed: _arbeitet ? null : _senden, child: Text(_arbeitet ? 'Sende …' : 'Mail-Relay erfassen')),
+          FilledButton(onPressed: _arbeitet ? null : _senden, child: Text(_arbeitet ? 'Sende …' : 'Mail-Domain erfassen')),
         ]),
       ),
     );

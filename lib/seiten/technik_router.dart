@@ -4,11 +4,22 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rosenweg_basis/rosenweg_basis.dart';
 
 import '../daten.dart';
-import '../daten_technik_ports.dart' show tkFehlerText;
 import '../daten_technik_router.dart';
 import 'technik_senden.dart';
+import '../texte.dart';
 
 const _rahmen = OutlineInputBorder();
+
+/// «1 eigenes Netz» / «3 eigene Netze».
+String _netze(int n) => n == 1 ? '1 eigenes Netz' : '$n eigene Netze';
+
+/// Zweck eines Präfixes im Verzeichnis (Wert der API) als Wort; Unbekanntes bleibt stehen.
+String _zweck(String roh) => switch (roh) {
+      'rk' => 'Kooperation',
+      'usernetz-router' => 'Router für eigene Netze',
+      'client-router' => 'eigener Router',
+      _ => roh,
+    };
 const _fest = TextStyle(fontFamily: 'monospace');
 
 /// Reiter «Router-LXCs» der Technik: Usernetz-Router je Client-VLAN hinterlegen, aendern, loeschen,
@@ -82,7 +93,7 @@ class _TkRouterSeiteState extends State<TkRouterSeite> {
       if (r.abgebrochen) return null;
       wert = r.wert;
     } catch (e) {
-      if (mounted) zeigeMeldung(context, tkFehlerText(e), fehler: true);
+      if (mounted) tkZeigeFehler(context, e);
     }
     if (mounted) await _laden();
     return wert;
@@ -92,7 +103,7 @@ class _TkRouterSeiteState extends State<TkRouterSeite> {
     final formular = GlobalKey<_RouterFormularState>();
     final ok = await zeigeFormularDialog(
       context,
-      titel: r == null ? 'Usernetz-Router anlegen' : 'Usernetz-Router bearbeiten',
+      titel: mitFach(r == null ? 'Router für eigene Netze anlegen' : 'Router für eigene Netze bearbeiten', 'Usernetz-Router'),
       onSpeichern: () async {
         final s = formular.currentState!;
         final f = s.pruefen();
@@ -113,9 +124,9 @@ class _TkRouterSeiteState extends State<TkRouterSeite> {
       zusammenfassung: 'Client-VLAN ${r.clientVlan ?? '?'} · ${r.geraet}${r.bezeichnung != null ? ' · ${r.bezeichnung}' : ''}',
       folgen: const [
         'Nur der Eintrag im Portal wird gelöscht – der Router selbst (CT bzw. RouterOS-Gerät) wird nicht angefasst.',
-        'Geht nur, wenn kein genehmigtes oder ausgerolltes Netz mehr auf ihn zeigt.',
+        'Geht nur, wenn kein bewilligtes oder laufendes eigenes Netz mehr auf ihn zeigt.',
       ],
-      ja: 'Löschen',
+      ja: Tun.loeschen,
       aktion: () async {
         await widget.api.tkRouterLoeschen(r.id);
         return true;
@@ -130,7 +141,7 @@ class _TkRouterSeiteState extends State<TkRouterSeite> {
           'Bestehende CTs werden nicht verändert.',
           'Danach muss das Init-Script von Hand auf den PVE-Hosts laufen – es steht im Ergebnis.',
         ],
-        ja: 'Anlegen',
+        ja: Tun.anlegen,
         gefaehrlich: false,
         // Der Laufbalken zeigt nur das Anlegen selbst, nicht schon die Rückfrage
         aktion: () async {
@@ -157,8 +168,9 @@ class _TkRouterSeiteState extends State<TkRouterSeite> {
     return RefreshIndicator(
       onRefresh: _laden,
       child: ListView(padding: const EdgeInsets.all(16), children: [
-        const Hinweis('Router pro Client-VLAN: Pro offiziellem Client-VLAN (z. B. 9, 99, 139) ein eigener Router – Router-CT auf Proxmox oder MikroTik RouterOS –, '
-            'der für alle dort registrierten eigenen Netze Gateway und DHCP ist. Die Geräte werden hier von Hand hinterlegt; eingerichtet werden die Netze beim Provisionieren.'),
+        const Erklaerung('Je offiziellem Client-VLAN (z. B. 9, 99, 139) gibt es einen Router: einen Router-CT auf Proxmox oder ein MikroTik-Gerät (RouterOS). '
+            'Er ist Gateway und DHCP für alle eigenen Netze in diesem VLAN. '
+            'Hier hinterlegst du die Geräte von Hand. Die Netze selbst entstehen, wenn ein Antrag eingerichtet wird.'),
         const SizedBox(height: 8),
         if (_legtAn) const Padding(padding: EdgeInsets.only(bottom: 8), child: LinearProgressIndicator()),
         Align(
@@ -168,15 +180,15 @@ class _TkRouterSeiteState extends State<TkRouterSeite> {
               message: 'Alle fehlenden CTs anlegen und starten',
               child: OutlinedButton.icon(onPressed: _legtAn ? null : _anlegen, icon: const Icon(Icons.rocket_launch_outlined), label: const Text('Fehlende anlegen')),
             ),
-            FilledButton.icon(onPressed: _dialog, icon: const Icon(Icons.add), label: const Text('Router-LXC')),
+            FilledButton.icon(onPressed: _dialog, icon: const Icon(Icons.add), label: const Text('Router erfassen')),
           ]),
         ),
         const SizedBox(height: 8),
         if (_pveFehler != null) ...[
-          Hinweis('PVE-Cluster nicht abfragbar ($_pveFehler). Ort und Zustand der Router-CTs fehlen deshalb.', art: HinweisArt.warnung),
+          Hinweis('Der PVE-Cluster liess sich nicht abfragen ($_pveFehler). Darum fehlen Ort und Zustand der Router-CTs.', art: HinweisArt.warnung),
           const SizedBox(height: 8),
         ],
-        if (liste.isEmpty) Text('Noch keine Router-LXCs hinterlegt.', style: TextStyle(color: f.onSurfaceVariant, fontStyle: FontStyle.italic)),
+        if (liste.isEmpty) Text('Noch keine Router hinterlegt.', style: TextStyle(color: f.onSurfaceVariant, fontStyle: FontStyle.italic)),
         for (final r in liste)
           Card(
             key: ValueKey('router-${r.id}'),
@@ -193,7 +205,7 @@ class _TkRouterSeiteState extends State<TkRouterSeite> {
                   if (!r.routeros && r.liveNode != null) Text(r.liveNode!, style: t.bodySmall),
                   if (r.zustandText != null)
                     StatusSchild(r.zustandText!, art: switch (r.liveStatus) { 'running' => StatusArt.gut, 'stopped' => StatusArt.grau, _ => StatusArt.schlecht }),
-                  if (r.routeros && r.liveUsernetze != null) Text('${r.liveUsernetze} Usernetz(e) eingerichtet', style: grau),
+                  if (r.routeros && r.liveUsernetze != null) Text('${_netze(r.liveUsernetze!)} eingerichtet', style: grau),
                 ]),
                 if (r.liveFehler != null) Text('Fehler: ${r.liveFehler}', style: t.bodySmall?.copyWith(color: f.error)),
                 SelectableText('Mgmt-IP ${r.mgmtIp ?? '—'} · Upstream-GW ${r.upstreamGateway ?? '—'}', style: _fest.merge(t.bodySmall)),
@@ -203,9 +215,9 @@ class _TkRouterSeiteState extends State<TkRouterSeite> {
                   alignment: Alignment.centerRight,
                   child: Wrap(spacing: 4, alignment: WrapAlignment.end, children: [
                     if (r.anlegbar)
-                      Tooltip(message: 'CT über die PVE-API anlegen und starten', child: TextButton(onPressed: _legtAn ? null : () => _anlegen(einer: r), child: const Text('Anlegen'))),
+                      Tooltip(message: 'CT über die PVE-API anlegen und starten', child: TextButton(onPressed: _legtAn ? null : () => _anlegen(einer: r), child: const Text(Tun.anlegen))),
                     TextButton(onPressed: () => _dialog(r), child: const Text('Bearbeiten')),
-                    TextButton(onPressed: () => _loeschen(r), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text('Löschen')),
+                    TextButton(onPressed: () => _loeschen(r), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text(Tun.loeschen)),
                   ]),
                 ),
               ]),
@@ -215,13 +227,13 @@ class _TkRouterSeiteState extends State<TkRouterSeite> {
         Text('IPv6-Verzeichnis 2a02:16a:1400:f000::/52', style: t.titleSmall),
         const SizedBox(height: 4),
         Text(
-            'f000 RK · f010–f180 Usernetz-Router je Haus (f<HH>0, je Usernetz ein /64) · f190–f1f0 Reserve Häuser · f200–fff0 Client-Router der Einheiten, '
-            'je Haus ein Block f2xx…ffxx (Reiter «IPv6 Client-Router»). Einträge entstehen beim Provisionieren bzw. Bestätigen; die UDM routet jedes /60 statisch '
-            'an den Router bzw. die WAN-Adresse des Client-Routers.',
+            'f000 RK · f010–f180 Router für eigene Netze je Haus (f<HH>0, je eigenem Netz ein /64) · f190–f1f0 Reserve Häuser · f200–fff0 eigene Router der Wohnungen, '
+            'je Haus ein Block f2xx…ffxx (Reiter «IPv6 für eigene Router»). Einträge entstehen beim Einrichten bzw. Bewilligen. Die UDM routet jedes /60 statisch '
+            'an den Router bzw. an die WAN-Adresse des eigenen Routers.',
             style: grau),
         const SizedBox(height: 8),
         if (_v6Fehlt)
-          Text('Verzeichnis nicht ladbar.', style: t.bodySmall?.copyWith(color: f.error))
+          Text('Das Verzeichnis liess sich nicht laden.', style: t.bodySmall?.copyWith(color: f.error))
         else if (v6 == null)
           const LinearProgressIndicator()
         else if (v6.isEmpty)
@@ -234,7 +246,7 @@ class _TkRouterSeiteState extends State<TkRouterSeite> {
                 padding: const EdgeInsets.all(12),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   SelectableText(p.praefix, style: _fest.merge(t.bodyMedium)),
-                  Text(['${p.zweck}${p.rk ? ' (RK)' : ''}', p.router ?? '—', '${p.usernetze} Usernetz(e)'].join(' · '), style: t.bodySmall),
+                  Text(['${_zweck(p.zweck)}${p.rk ? ' (RK)' : ''}', p.router ?? '—', _netze(p.usernetze)].join(' · '), style: t.bodySmall),
                   if (p.bemerkung != null) Text(p.bemerkung!, style: t.bodySmall),
                   if (p.erstellt.isNotEmpty) Text(p.erstellt, style: grau),
                 ]),
@@ -298,7 +310,7 @@ class _BootstrapDialog extends StatelessWidget {
           ]),
         ),
       ),
-      actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Schliessen'))],
+      actions: [TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text(Tun.schliessen))],
     );
   }
 }
@@ -379,7 +391,7 @@ class _RouterFormularState extends State<_RouterFormular> {
           key: const ValueKey('cvr-art'),
           initialValue: _art,
           isExpanded: true,
-          decoration: const InputDecoration(labelText: 'Gerät *', helperText: 'Wechsel nur ohne ausgerollte Usernetze (sonst zuerst umziehen).', helperMaxLines: 2, border: _rahmen),
+          decoration: const InputDecoration(labelText: 'Gerät *', helperText: 'Wechsel nur, wenn kein eigenes Netz mehr darauf läuft (sonst zuerst umziehen).', helperMaxLines: 2, border: _rahmen),
           items: const [
             DropdownMenuItem(value: 'lxc', child: Text('Router-CT (Proxmox, router-api)')),
             DropdownMenuItem(value: 'routeros', child: Text('MikroTik RouterOS (z. B. CRS309)')),
@@ -415,7 +427,7 @@ class _RouterFormularState extends State<_RouterFormular> {
           key: const ValueKey('cvr-mgmt'),
           controller: _mgmt,
           autocorrect: false,
-          decoration: const InputDecoration(labelText: 'Mgmt-IP', hintText: 'z. B. 100.64.9.1', helperText: 'Für SSH/Provisionierung erreichbar.', border: _rahmen),
+          decoration: const InputDecoration(labelText: 'Mgmt-IP', hintText: 'z. B. 100.64.9.1', helperText: 'Muss für SSH und das Einrichten erreichbar sein.', border: _rahmen),
         ),
         const SizedBox(height: 12),
         TextField(

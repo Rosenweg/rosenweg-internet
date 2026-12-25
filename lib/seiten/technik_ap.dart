@@ -8,6 +8,7 @@ import '../daten_technik_ap.dart';
 import '../daten_technik_ports.dart' show tkFehlerText, tkZeit;
 import '../dienste.dart';
 import 'technik_berichte.dart' show TkNurTechnikFehler;
+import '../texte.dart';
 import 'technik_senden.dart';
 
 const _rahmen = OutlineInputBorder();
@@ -78,7 +79,7 @@ class _TkAccessPointsSeiteState extends State<TkAccessPointsSeite> {
             const SizedBox(height: 12),
             Text('Gültig bis ${_zeit(c.gueltigBis)}, nur einmal verwendbar. Auf dem Access Point in der Oberfläche unter «Am Rosenweg anmelden» eingeben. Der Code wird hier nicht noch einmal angezeigt.'),
           ]),
-          actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Schliessen'))],
+          actions: [FilledButton(onPressed: () => Navigator.pop(context), child: const Text(Tun.schliessen))],
         ),
       );
 
@@ -89,7 +90,7 @@ class _TkAccessPointsSeiteState extends State<TkAccessPointsSeite> {
       if (r.abgebrochen) return null;
       wert = r.wert;
     } catch (e) {
-      if (mounted) zeigeMeldung(context, tkFehlerText(e), fehler: true);
+      if (mounted) tkZeigeFehler(context, e);
     }
     if (mounted) await _laden();
     return wert;
@@ -107,11 +108,11 @@ class _TkAccessPointsSeiteState extends State<TkAccessPointsSeite> {
   Future<void> _sperren(TkAccessPoint a) async {
     final r = await _aktion<({bool tunnelEntfernt, String hinweis})>(a,
         titel: '«${a.name}» sperren?',
-        folgen: const ['Das Gerät bekommt keine Passwörter mehr, sein Tunnel wird entfernt.', 'Die Passwörter, die es schon kennt, bleiben gültig, bis sie in UniFi geändert werden.', 'Entsperren geht nicht – das Gerät müsste neu angelegt werden.'],
-        ja: 'Sperren',
+        folgen: const ['Das Gerät bekommt keine Passwörter mehr, sein Tunnel wird gelöscht.', 'Die Passwörter, die es schon kennt, bleiben gültig, bis sie in UniFi geändert werden.', 'Entsperren geht nicht – das Gerät müsste neu angelegt werden.'],
+        ja: Tun.sperren,
         aktion: () => widget.api.tkApSperren(a.id));
     if (r == null || !mounted) return;
-    zeigeMeldung(context, r.tunnelEntfernt ? '«${a.name}» ist gesperrt. ${r.hinweis}'.trim() : '«${a.name}» ist gesperrt, aber der Tunnel konnte nicht entfernt werden – bitte später «Entfernen» versuchen.', fehler: !r.tunnelEntfernt);
+    zeigeMeldung(context, r.tunnelEntfernt ? '«${a.name}» ist gesperrt. ${r.hinweis}'.trim() : '«${a.name}» ist gesperrt, aber der Tunnel liess sich nicht löschen – bitte später «${Tun.loeschen}» versuchen.', fehler: !r.tunnelEntfernt);
   }
 
   Future<void> _aktualisieren(TkAccessPoint a) async {
@@ -123,11 +124,11 @@ class _TkAccessPointsSeiteState extends State<TkAccessPointsSeite> {
   }
 
   Future<void> _entfernen(TkAccessPoint a) async {
-    final ok = await _aktion<bool>(a, titel: '«${a.name}» endgültig aus der Liste entfernen?', folgen: const ['Der Eintrag wird gelöscht, samt Tunnel, reservierter Adresse und Namen im DNS.', 'Das lässt sich nicht zurückholen.'], ja: 'Entfernen', aktion: () async {
+    final ok = await _aktion<bool>(a, titel: '«${a.name}» endgültig löschen?', folgen: const ['Der Eintrag wird gelöscht, samt Tunnel, reservierter Adresse und Namen im DNS.', 'Das lässt sich nicht zurückholen.'], ja: Tun.loeschen, aktion: () async {
       await widget.api.tkApEntfernen(a.id);
       return true;
     });
-    if (ok == true && mounted) zeigeMeldung(context, '«${a.name}» ist entfernt.');
+    if (ok == true && mounted) zeigeMeldung(context, '«${a.name}» ist gelöscht.');
   }
 
   /// Update-Art und Vorkoster wirken erst beim nächsten nächtlichen Lauf – wie im Web ohne Rückfrage.
@@ -137,7 +138,7 @@ class _TkAccessPointsSeiteState extends State<TkAccessPointsSeite> {
     } on BestaetigungPerEmail catch (e) {
       if (mounted) await zeigeEmailBestaetigung(context, e);
     } catch (e) {
-      if (mounted) zeigeMeldung(context, tkFehlerText(e), fehler: true);
+      if (mounted) tkZeigeFehler(context, e);
     }
     if (mounted) await _laden();
   }
@@ -254,10 +255,10 @@ class _TkAccessPointsSeiteState extends State<TkAccessPointsSeite> {
             alignment: Alignment.centerRight,
             child: Wrap(spacing: 4, alignment: WrapAlignment.end, children: [
               if (a.gesperrt)
-                TextButton(onPressed: () => _entfernen(a), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text('Entfernen'))
+                TextButton(onPressed: () => _entfernen(a), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text(Tun.loeschen))
               else ...[
                 TextButton(onPressed: () => _neuerCode(a), child: const Text('Neuer Code')),
-                TextButton(onPressed: () => _sperren(a), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text('Sperren')),
+                TextButton(onPressed: () => _sperren(a), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text(Tun.sperren)),
               ],
             ]),
           ),
@@ -356,7 +357,7 @@ class _TkWlanAlleSeiteState extends State<TkWlanAlleSeite> {
     return ListView(padding: const EdgeInsets.all(16), children: [
       Text('Alle WLAN-Passwörter (Admin)', style: t.titleMedium),
       const SizedBox(height: 4),
-      Text('Alle Haus-Passwörter und die privaten Netze der Bewohner. Das Ansehen steht im Protokoll (auch mit der Karte).', style: t.bodySmall),
+      Text('Alle Haus-Passwörter und die eigenen Netze der Bewohner. Das Ansehen steht im Protokoll (auch mit der Karte).', style: t.bodySmall),
       const SizedBox(height: 10),
       if (liste == null)
         Align(alignment: Alignment.centerLeft, child: FilledButton(onPressed: _laedt ? null : _zeigen, child: Text(_laedt ? 'Lädt…' : 'Alle Passwörter anzeigen')))
@@ -365,7 +366,7 @@ class _TkWlanAlleSeiteState extends State<TkWlanAlleSeite> {
       if (_fehler != null)
         Padding(
           padding: const EdgeInsets.only(top: 10),
-          child: Hinweis(_fehler is KeineBerechtigung ? 'Keine Berechtigung: Dieser Bereich ist nur für Technik und Präsident.' : 'Nicht ladbar: ${tkFehlerText(_fehler!)}', art: HinweisArt.fehler),
+          child: Hinweis(_fehler is KeineBerechtigung ? 'Keine Berechtigung: Dieser Bereich ist nur für Technik und Präsident.' : 'Die WLAN-Passwörter liessen sich nicht laden (${tkFehlerText(_fehler!)}).', art: HinweisArt.fehler),
         ),
       if (liste != null) ...[
         const SizedBox(height: 10),

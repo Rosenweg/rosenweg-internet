@@ -76,6 +76,19 @@ List<NocBefundGruppe> nocWachtGruppen(List<NocBefund> liste) {
   return r;
 }
 
+/// Zustand eines Dienstes oder Containers (Wert von systemd bzw. Proxmox) als deutsches Wort;
+/// Unbekanntes bleibt stehen, damit nichts verschwindet.
+String nocDienstZustand(String roh) => switch (roh) {
+      'failed' => 'ausgefallen',
+      'inactive' => 'steht',
+      'activating' => 'startet',
+      'deactivating' => 'stoppt',
+      'active' || 'running' => 'läuft',
+      'stopped' => 'gestoppt',
+      'unknown' => 'unbekannt',
+      _ => roh,
+    };
+
 /// Stand einer Mail-Warteschlange (Relay bzw. PMG).
 typedef NocWarteschlange = ({NocLampe lampe, String wert, String titel});
 
@@ -103,7 +116,7 @@ class NocDashboard {
   int get outTotal => _z(_out['monthly_total']);
   int get outLimit => _out['quota_limit'] == null ? 1000 : _z(_out['quota_limit']);
   num get outProzent => _n(_out['quota_pct']) ?? 0;
-  String get outZustand => outProzent >= 100 ? 'ÜBER LIMIT' : (outProzent >= 80 ? 'WARN' : 'OK');
+  String get outZustand => outProzent >= 100 ? 'ÜBER LIMIT' : (outProzent >= 80 ? 'KNAPP' : 'OK');
   NocLampe get outLampe => outProzent >= 100 ? NocLampe.rot : (outProzent >= 80 ? NocLampe.gelb : NocLampe.gruen);
   String get outQuelle {
     final z = _objekt(_out['zyklus']);
@@ -173,7 +186,7 @@ class NocUnifi {
   final Map<String, dynamic> _dev, _cli, _wan, _wlans;
   final List<Map<String, dynamic>> _health, _aps, _anschluesse, _router, _frontends, _lxcs;
 
-  String get fehlerText => erreichbar ? '' : 'UDM unreachable${fehler.isEmpty ? '' : ' · $fehler'}';
+  String get fehlerText => erreichbar ? '' : 'UDM nicht erreichbar${fehler.isEmpty ? '' : ' · $fehler'}';
 
   int get geraeteOnline => _z(_dev['online']);
   int get geraeteGesamt => _z(_dev['total']);
@@ -194,7 +207,7 @@ class NocUnifi {
   bool get wanUp => _wan['up'] == true;
   String get wanGateway => _t(_wan['gw_name']).isEmpty ? '—' : _t(_wan['gw_name']);
   String get wanIp => _t(_wan['ip']);
-  String get wanLaufzeit => (_n(_wan['uptime_s']) ?? 0) > 0 ? 'uptime ${nocLaufzeit(_n(_wan['uptime_s']))}' : '—';
+  String get wanLaufzeit => (_n(_wan['uptime_s']) ?? 0) > 0 ? 'läuft seit ${nocLaufzeit(_n(_wan['uptime_s']))}' : '—';
   Map<String, dynamic>? get _wanRoh => _health.where((h) => h['subsystem'] == 'wan').firstOrNull;
 
   /// Durchsatz in Bytes je Sekunde; null = UniFi meldet das WAN-Subsystem nicht.
@@ -237,7 +250,7 @@ class NocUnifi {
         for (final s in _health) (lampe: s['status'] == 'ok' ? NocLampe.gruen : (s['status'] == 'warning' ? NocLampe.gelb : NocLampe.rot), text: _t(s['subsystem']), titel: ''),
         for (final r in _router) (lampe: nocLampe(r['ok'] == true), text: _t(r['label']), titel: 'CT ${_t(r['lxc_id'])} · VLAN ${_t(r['client_vlan'])}'),
         for (final f in _frontends) (lampe: nocLampe(f['ok'] == true), text: _t(f['label']), titel: 'Frontend-Container ${_t(f['svc'])}'),
-        for (final l in _lxcs) (lampe: nocLampe(l['ok'] == true), text: _t(l['label']), titel: 'LXC ${_t(l['vmid'])} · ${_t(l['status'])}'),
+        for (final l in _lxcs) (lampe: nocLampe(l['ok'] == true), text: _t(l['label']), titel: 'LXC ${_t(l['vmid'])} · ${nocDienstZustand(_t(l['status']))}'),
       ];
 }
 

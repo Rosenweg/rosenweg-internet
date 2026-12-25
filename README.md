@@ -22,23 +22,38 @@ Herunterladen: [www.rosenweg4303.ch/apps](https://www.rosenweg4303.ch/apps).
 
 ## Was die App kann
 
-Für Bewohner mit einer Wohnung im Rosenweg (ab dem Einzug), immer rot. Die
-Verwaltungsteile (alle WLAN-Passwörter, VPN für andere, Freigaben) bleiben in der
-ISP-Verwaltung (Welle 4). Alle Listen sind „nur meine“ (`?nur=meine`), auch für
-Technik und Präsident.
+Für Bewohner mit einer Wohnung im Rosenweg (ab dem Einzug), immer rot. Die Listen in
+den Bereichen der Bewohner sind „nur meine“ (`?nur=meine`), auch für Technik und
+Präsident. Technik und Präsident sehen zusätzlich den Bereich „Technik“
+(`lib/seiten/technik.dart`: Anträge bewilligen oder ablehnen, Anschlüsse, eigene Netze,
+VPN-Konten, Mail, Access Points, NOC, Berichte); was jemand darf, entscheidet allein der
+Server. Beschrieben in der [Anleitung](docs/anleitung.md#für-die-technik).
 
 | Reiter | Inhalt | API |
 |---|---|---|
-| Übersicht | Lage im eigenen Haus (Wartungen, Störungen), Anschluss mit dem Namen der Erschliessung (Adressblock: Adresse reservieren/lösen; Gastnetz an der Dose; Geräte-MAC), Störung melden, Speedtest | `GET /api/isp/stoerungen/meine`, `/api/isp/status-summary`, `/api/isp/subscribers/me`, `PUT …/me/:id/mac`, `POST`/`DELETE …/me/:id/reservierungen`, `PUT …/me/:id/gastnetz` |
+| Übersicht | Lage im eigenen Haus (Wartungen, Störungen), Anschluss mit dem Namen der Erschliessung (Meine Geräte (feste Adressen): Gerät eintragen/entfernen; Gast-WLAN über den eigenen WLAN-Sender (VLAN 8, getaggt); Geräte-MAC), Störung melden, Speedtest | `GET /api/isp/stoerungen/meine`, `/api/isp/status-summary`, `/api/isp/subscribers/me`, `PUT …/me/:id/mac`, `POST`/`DELETE …/me/:id/reservierungen`, `PUT …/me/:id/gastnetz` |
 | WLAN | Haus-WLAN: Passwort erst nach „Zeigen“, QR nur zum Scannen, nichts zum Teilen. Gast-WLAN: QR gross und teilbar | `GET /api/wifi` |
-| Netz | Eigene Netze (Netzwerk-Anträge): ansehen, beantragen, offene ändern, zurückziehen/löschen, als Mitnutzer austragen; WLAN-Passwort des eigenen Netzes zeigen und ändern | `GET`/`POST /api/isp/vlan-requests`, `PUT`/`DELETE …/:id`, `PUT …/:id/wlan-passwort` |
-| Netz | Portweiterleitungen: ansehen, beantragen (Vorgabe nur Rosenweg-Netz mit Häuserwahl; „aus dem Internet“ als eigener Schalter mit Warnung), löschen; die Technik bewilligt | `GET`/`POST /api/isp/portfreigaben/me`, `DELETE …/me/:id` |
-| Netz | IPv6-Präfix (/60) für den eigenen Router: ansehen (Präfix, Netze, Einrichtung), beantragen, offenen Antrag zurückziehen; die Technik bestätigt | `GET`/`POST /api/isp/ipv6-client/me`, `DELETE …/me/:id` |
-| Netz | Für Fortgeschrittene: VRF-Wahl je Netz; VXLAN (anlegen, bearbeiten, Netze zuordnen, einladen/annehmen/austreten, Besitz übergeben, Zustimmungen, Änderungsanträge); Web-Routing (Reverse-Proxy, Umleitungen, DNS prüfen) | `/api/isp/usernetz-vrfs`, `/api/isp/vxlans…`, `/api/isp/reverse-proxy`, `/api/isp/redirects`, `/api/isp/dns-info` |
+| Netz | Eigene Netze: ansehen, beantragen, offene Anträge ändern oder zurückziehen, laufende löschen (als Mitnutzer nur sich selbst herausnehmen); WLAN-Passwort des eigenen Netzes zeigen und ändern | `GET`/`POST /api/isp/vlan-requests`, `PUT`/`DELETE …/:id`, `PUT …/:id/wlan-passwort` |
+| Netz | Von aussen erreichbar (Portweiterleitung): ansehen, beantragen (Vorgabe nur für Nachbarn im Rosenweg mit Häuserwahl; „auch aus dem Internet“ als eigener Schalter mit Warnung), löschen; die Technik bewilligt | `GET`/`POST /api/isp/portfreigaben/me`, `DELETE …/me/:id` |
+| Netz | IPv6 für den eigenen Router (/60, 16 Netze): ansehen (Präfix, Netze, Einrichtung), beantragen, offenen Antrag zurückziehen; die Technik bewilligt | `GET`/`POST /api/isp/ipv6-client/me`, `DELETE …/me/:id` |
+| Netz | Netz-Gruppe (VRF) je Netz; Netze verbinden (VXLAN): anlegen, ändern, Netze zuordnen, einladen/annehmen/austreten, Besitz übergeben, Zustimmungen, Änderungsanträge; Eigene Webadresse (Reverse-Proxy) und Webadresse weiterleiten (Umleitung), DNS prüfen | `/api/isp/usernetz-vrfs`, `/api/isp/vxlans…`, `/api/isp/reverse-proxy`, `/api/isp/redirects`, `/api/isp/dns-info` |
 | VPN | VPN-Konten (WireGuard, je Gerät eines); der Schlüssel entsteht auf dem Gerät, QR und Datei zum Import in die WireGuard-App | `/api/isp/vpn-accounts?nur=meine`, `…/options`, `POST` mit `public_key` |
-| Mail | Meine Mailboxen: ansehen, beantragen (gewöhnliche Adresse sofort, Funktionsadressen und ab der vierten nach Prüfung durch die Technik), Anfangspasswort einmal, neues Passwort, offenen Antrag zurücknehmen; Link zur Spam-Quarantäne; für Fortgeschrittene Mail-Relays (eigene Domain, MX prüfen) | `/api/isp/mailbox-requests?nur=meine`, `/api/isp/mail-relays` |
+| Mail | Meine Mailboxen: ansehen, beantragen (gewöhnliche Adresse sofort, Funktionsadressen und ab der vierten nach Prüfung durch die Technik), Anfangspasswort einmal, neues Passwort, offenen Antrag zurückziehen; Link zur Spam-Quarantäne; Eigene Mail-Domain (Mail-Relay, MX prüfen) | `/api/isp/mailbox-requests?nur=meine`, `/api/isp/mail-relays` |
 
 Auf geteilten Telefonen gelten dieselben Bereiche und Rechte wie am eigenen Gerät; nur „Abmelden“ fehlt (das macht Rosenweg Gerät).
+
+### Sprache (Wortliste)
+
+Alle Texte folgen der Wortliste in [`lib/texte.dart`](lib/texte.dart) (`Tun`, `Stand`, `Wort`,
+`mitFach`, `Erklaerung`, `zeigeFehler`). Sie gilt für jede Seite, Bewohner wie Technik, und auch
+für diese Dokumentation:
+
+1. Alltagswort zuerst, Fachwort in Klammern dahinter: „Netze verbinden (VXLAN)“ – nie nur das Fachwort.
+2. Ein Wort je Handlung: Beantragen, Zurückziehen, Bewilligen/Ablehnen, Löschen, Sperren/Entsperren, Entziehen – nie Genehmigen, Freigeben (für Anträge), Entfernen, Lösen.
+3. Zustände deutsch und überall gleich: „Wartet auf die Technik“, „Bewilligt – wird eingerichtet“, „Läuft“, „Abgelehnt“ – nie `pending`/`approved`/`deployed`.
+4. Dinge heissen überall gleich: Wohnung (nicht Objekt, Einheit), Anschluss mit dem Namen der Erschliessung (nie „Mein Anschluss“), eigenes Netz (nicht Usernetz, Netzwerk-Antrag), Rosenweg-Netz; Anschluss ≠ eigenes Netz.
+5. Erklärungen sind ruhig (grau, „i“); Rot und Gelb nur, wenn wirklich etwas nicht stimmt.
+6. Fehler: ein Satz, was passiert ist und was man tun kann; der rohe Text des Servers steht unter „Einzelheiten“.
 
 ### Störung melden
 
@@ -81,7 +96,7 @@ Was im Browser anders ist:
 | Bildschirmfotos | kein Schutz möglich (kann keine Web-Seite); WLAN-Passwörter bleiben hinter «Zeigen» |
 | Meldungen | kein Push, keine Abfrage im Hintergrund; bei offener Seite lädt die Übersicht jede Minute neu |
 | Speedtest | anderer Hostname: die App fragt mit `cors=true`, LibreSpeed erlaubt dann das Lesen (`Access-Control-Allow-Origin`); keine Änderung am Server nötig |
-| Interne Adressen | Links auf `100.64.…` (Proxmox, UniFi) gehen nur im Haus oder per VPN; steht dabei |
+| Interne Adressen | Links auf interne Adressen (Proxmox, UniFi) gehen nur im Haus oder per VPN; steht dabei |
 | Vorführung | auf der Seite ohne Anmeldung, mit Wahl der Person (Bewohnerin, Technik, Präsident, ohne Wohnung); nur erfundene Daten |
 
 Lokal ansehen (Vorführdaten, ohne Server): `flutter run -d chrome --dart-define=RW_ATTRAPPE=1`.

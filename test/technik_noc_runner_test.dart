@@ -36,9 +36,9 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Technik')));
     await t.pumpAndSettle();
-    await t.ensureVisible(find.text('NOC'));
+    await t.ensureVisible(find.text('Lagebild (NOC)'));
     await t.pumpAndSettle();
-    await t.tap(find.text('NOC'));
+    await t.tap(find.text('Lagebild (NOC)'));
     await t.pumpAndSettle();
     return a;
   }
@@ -108,7 +108,7 @@ void main() {
 
     expect(inKey('noc-runner-0', 'linux-1'), findsOneWidget);
     expect(inKey('noc-runner-0', 'Job'), findsOneWidget);
-    expect(inKey('noc-runner-0', 'linux · pve2 · 140 · online'), findsOneWidget);
+    expect(inKey('noc-runner-0', 'linux · pve2 · 140 · erreichbar'), findsOneWidget);
     expect(inKey('noc-runner-0', 'rosenweg-isp · app · linux'), findsOneWidget);
     expect(inKey('noc-runner-0', 'main · PR #45'), findsOneWidget);
     expect(inKey('noc-runner-0', '40 % · noch ~6 min · 4 min'), findsOneWidget);
@@ -117,7 +117,7 @@ void main() {
     expect(t.widget<LinearProgressIndicator>(find.descendant(of: find.byKey(const ValueKey('noc-runner-0')), matching: find.byType(LinearProgressIndicator))).value, 0.4);
     expect(inKey('noc-runner-1', 'win-1'), findsOneWidget);
     expect(inKey('noc-runner-1', 'aus'), findsOneWidget);
-    expect(inKey('noc-runner-1', 'windows · pve3 · 142 · offline'), findsOneWidget);
+    expect(inKey('noc-runner-1', 'windows · pve3 · 142 · nicht erreichbar'), findsOneWidget);
     expect(inKey('noc-runner-1', 'CPU 50 % · RAM 4.0 GB/8.0 GB'), findsOneWidget);
     expect(find.descendant(of: find.byKey(const ValueKey('noc-runner-1')), matching: find.byType(LinearProgressIndicator)), findsNothing);
 
@@ -251,7 +251,7 @@ void main() {
     await t.pumpAndSettle();
     expect(geoeffnet, [Uri.parse('https://github.com/Rosenweg/rosenweg-isp/actions/runs/101')]);
 
-    await t.tap(find.text('← NOC'));
+    await t.tap(find.text('← Lagebild'));
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('noc-actions')), findsNothing);
     expect(find.byKey(const ValueKey('noc-runner')), findsOneWidget);
@@ -293,14 +293,14 @@ void main() {
   testWidgets('Wandbild: 5-Sekunden-Takt, grössere Schrift und Weltzeit; zurück zum Lagebild', (t) async {
     final a = await zeigen(t);
     double schrift() => MediaQuery.of(t.element(find.byKey(const ValueKey('noc-gesamt')))).textScaler.scale(100);
-    expect(find.text('Auto-Refresh 30s'), findsOneWidget);
+    expect(find.text('lädt alle 30 s neu'), findsOneWidget);
     expect(find.textContaining('UTC '), findsNothing);
     expect(schrift(), 100);
     final vorher = a.anfragen.where((x) => x.pfad == '/api/isp/noc/dashboard').length;
 
     await t.tap(find.text('Wandbild'));
     await t.pumpAndSettle();
-    expect(find.text('Auto-Refresh 5s'), findsOneWidget);
+    expect(find.text('lädt alle 5 s neu'), findsOneWidget);
     expect(find.textContaining('  ·  UTC '), findsOneWidget);
     expect(schrift(), 125);
     expect(find.byKey(const ValueKey('noc-runner-0')), findsOneWidget);
@@ -311,7 +311,7 @@ void main() {
 
     await t.tap(find.text('Wandbild aus'));
     await t.pumpAndSettle();
-    expect(find.text('Auto-Refresh 30s'), findsOneWidget);
+    expect(find.text('lädt alle 30 s neu'), findsOneWidget);
     expect(find.textContaining('UTC '), findsNothing);
     expect(schrift(), 100);
   });
@@ -330,7 +330,7 @@ void main() {
     final a = await zeigen(t);
     a.erzwungen['GET /api/isp/noc/actions'] = (status: 500, json: {'error': 'Bericht nicht lesbar'});
     await alleLaeufe(t);
-    expect(inKeyMit('noc-actions-fehler', 'Actions-Läufe nicht lesbar: '), findsOneWidget);
+    expect(inKeyMit('noc-actions-fehler', 'Die Actions-Läufe liessen sich nicht lesen ('), findsOneWidget);
     await t.tap(find.text('Aktualisieren'));
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('noc-actions-fehler')), findsNothing);

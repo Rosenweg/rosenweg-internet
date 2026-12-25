@@ -70,7 +70,7 @@ class TkLive {
 
   /// «Port up · MAC aa:… ✓ · IP 100.64.… (≠Soll)» – im Web der Tooltip, hier eine Zeile.
   String get details => [
-        if (portUp != null) 'Port ${portUp! ? 'up' : 'down'}',
+        if (portUp != null) 'Port ${portUp! ? 'verbunden' : 'ohne Verbindung'}',
         if (mac != null) 'MAC $mac${macOk == false ? ' (≠Soll)' : macOk == true ? ' ✓' : ''}',
         if (ip != null) 'IP $ip${ipOk == false ? ' (≠Soll)' : ipOk == true ? ' ✓' : ''}',
         if (macFilter) 'MAC-Filter aktiv',
@@ -291,7 +291,7 @@ class TkFixIp {
       );
 
   /// «9.3.1 (STWEG RW9)» oder «Service: pmg»
-  String get zugeordnet => wohnung != null ? '$wohnung (STWEG ${stweg ?? '?'})' : (service != null ? 'Service: $service' : '—');
+  String get zugeordnet => wohnung != null ? '$wohnung (STWEG ${stweg ?? '?'})' : (service != null ? 'Dienst: $service' : '—');
 }
 
 /// Typen einer Fix-IP mit ihrer Beschriftung, in der Reihenfolge des Web.

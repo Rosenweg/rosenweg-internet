@@ -4,6 +4,7 @@ import 'package:rosenweg_basis/rosenweg_basis.dart';
 
 import '../daten.dart';
 import 'anschluss.dart' show AngabeZeile;
+import '../texte.dart';
 
 /// IPv6 fuer den eigenen Router: ein eigenes /60 (16 Netze zu /64), fest an den Router hinter
 /// dem Anschluss geroutet. Beantragen fuer ein Geraet mit reservierter Adresse (oder den Router
@@ -18,7 +19,7 @@ class V6Teil extends StatelessWidget {
     final ok = await showDialog<bool>(context: context, builder: (_) => V6Dialog(api: api, daten: daten));
     if (ok != true) return;
     await geaendert();
-    if (context.mounted) zeigeMeldung(context, 'Dein Antrag ist bei der Technik. Sie bestätigt ihn und teilt das Präfix zu.');
+    if (context.mounted) zeigeMeldung(context, 'Dein Antrag ist bei der Technik. Sie bewilligt ihn und teilt die Netze zu.');
   }
 
   Future<void> _zurueck(BuildContext context, V6Antrag a) async {
@@ -27,7 +28,7 @@ class V6Teil extends StatelessWidget {
     try {
       await api.v6Zurueckziehen(a.id);
     } catch (e) {
-      if (context.mounted) zeigeMeldung(context, fehlerText(e), fehler: true);
+      if (context.mounted) zeigeFehler(context, e);
     }
     await geaendert();
   }
@@ -37,10 +38,10 @@ class V6Teil extends StatelessWidget {
     final f = Theme.of(context).colorScheme;
     final frei = daten.geraete.any((g) => !daten.vergeben(g));
     return Abschnitt(
-      titel: 'IPv6 für eigenen Router',
+      titel: mitFach(Wort.v6Router, Wort.v6RouterFach),
       symbol: Icons.router_outlined,
-      erklaerung: 'Betreibst du hinter deinem Anschluss einen eigenen Router, bekommt er ein eigenes IPv6-Netz '
-          '(ein /60, das sind 16 Netze zu /64), fest an ihn geroutet. Die Technik bestätigt jeden Antrag. '
+      erklaerung: 'Betreibst du hinter deinem Anschluss einen eigenen Router, bekommt er eigene IPv6-Netze: 16 Stück, fest für ihn '
+          '(Fachwort: ein /60, das sind 16 Netze zu /64). Die Technik bewilligt jeden Antrag. '
           'Ohne eigenen Router brauchst du das nicht: Deine Geräte haben IPv6 schon vom Hausnetz.',
       kind: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (daten.antraege.isEmpty) Text('Keine Anträge.', style: TextStyle(color: f.onSurfaceVariant)),
@@ -49,10 +50,10 @@ class V6Teil extends StatelessWidget {
         if (daten.geraete.isEmpty)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
-            child: Text('Zuerst in der Übersicht beim Anschluss deiner Wohnung eine Adresse für den Router reservieren (MAC-Adresse seines WAN-Anschlusses).',
+            child: Text('Zuerst in der Übersicht beim Anschluss den Router eintragen (MAC-Adresse seines WAN-Anschlusses).',
                 style: TextStyle(color: f.onSurfaceVariant)),
           ),
-        FilledButton.icon(onPressed: frei ? () => _neu(context) : null, icon: const Icon(Icons.add), label: const Text('IPv6-Präfix beantragen')),
+        FilledButton.icon(onPressed: frei ? () => _neu(context) : null, icon: const Icon(Icons.add), label: const Text('IPv6-Netze beantragen')),
       ]),
     );
   }
@@ -82,7 +83,7 @@ class _V6Karte extends StatelessWidget {
         if (a.praefix != null) ...[
           const SizedBox(height: 4),
           Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 6, children: [
-            const Text('Dein Präfix:'),
+            const Text('Deine Netze (Präfix):'),
             SelectableText(a.praefix!, style: fest.copyWith(fontWeight: FontWeight.w600)),
           ]),
           if (a.praefixe64.isNotEmpty)
@@ -127,7 +128,7 @@ class _V6Karte extends StatelessWidget {
         else if (a.status == 'aktiv')
           Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Text('Zum Zurückgeben eines aktiven Präfixes bitte der Technik melden.', style: t.bodySmall?.copyWith(color: f.onSurfaceVariant)),
+            child: Text('Brauchst du die Netze nicht mehr? Bitte der Technik melden.', style: t.bodySmall?.copyWith(color: f.onSurfaceVariant)),
           ),
       ]),
     );
@@ -164,7 +165,7 @@ class _V6DialogState extends State<V6Dialog> {
       if (mounted) {
         setState(() {
           _arbeitet = false;
-          _fehler = fehlerText(e);
+          _fehler = fehlerSatz(e).satz;
         });
       }
     }
@@ -175,11 +176,11 @@ class _V6DialogState extends State<V6Dialog> {
     final f = Theme.of(context).colorScheme;
     final t = Theme.of(context).textTheme;
     return AlertDialog(
-      title: const Text('IPv6-Präfix beantragen'),
+      title: const Text('IPv6-Netze beantragen'),
       content: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Der Router bekommt ein /60 aus dem Block deines Hauses, fest an seine WAN-Adresse geroutet. '
-              'Wähle das Gerät, dessen WAN-Anschluss du reserviert hast.'),
+          const Text('Der Router bekommt 16 Netze (ein /60) aus dem Bereich deines Hauses, fest für ihn. '
+              'Wähle den Router, den du beim Anschluss eingetragen hast.'),
           const SizedBox(height: 12),
           DropdownButtonFormField<V6Geraet>(
             initialValue: _geraet,

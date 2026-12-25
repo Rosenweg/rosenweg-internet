@@ -8,6 +8,7 @@ import '../daten.dart';
 import '../daten_technik_berichte.dart';
 import '../daten_technik_ports.dart' show tkFehlerText, tkZeit;
 import '../dienste.dart';
+import '../texte.dart';
 import 'technik_senden.dart';
 
 const _rahmen = OutlineInputBorder();
@@ -21,7 +22,7 @@ class TkNurTechnikFehler extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Hinweis(fehler is KeineBerechtigung ? 'Keine Berechtigung: Dieser Bereich ist nur für die Technik.' : 'Nicht ladbar: ${tkFehlerText(fehler)}', art: HinweisArt.fehler),
+        Hinweis(fehler is KeineBerechtigung ? 'Keine Berechtigung: Dieser Bereich ist nur für die Technik.' : 'Das liess sich nicht laden (${tkFehlerText(fehler)}).', art: HinweisArt.fehler),
         const SizedBox(height: 8),
         OutlinedButton.icon(onPressed: nochmals, icon: const Icon(Icons.refresh), label: const Text('Nochmals versuchen')),
       ]);
@@ -95,7 +96,7 @@ class _TkProblemSeiteState extends State<TkProblemSeite> {
       if (!mounted) return;
       setState(() {
         _berichte.remove(m.id);
-        _berichtFehler[m.id] = 'Bericht nicht lesbar: ${tkFehlerText(e)}';
+        _berichtFehler[m.id] = 'Der Bericht liess sich nicht lesen (${tkFehlerText(e)}).';
       });
     }
   }
@@ -106,7 +107,7 @@ class _TkProblemSeiteState extends State<TkProblemSeite> {
     } on BestaetigungPerEmail catch (e) {
       if (mounted) await zeigeEmailBestaetigung(context, e);
     } catch (e) {
-      if (mounted) zeigeMeldung(context, 'Speichern fehlgeschlagen: ${tkFehlerText(e)}', fehler: true);
+      if (mounted) tkZeigeFehler(context, e, was: 'Das liess sich nicht speichern');
     }
     if (mounted) await _laden();
   }
@@ -216,7 +217,7 @@ class _TkProblemSeiteState extends State<TkProblemSeite> {
                   Align(
                     alignment: Alignment.centerRight,
                     child: Wrap(spacing: 4, alignment: WrapAlignment.end, children: [
-                      TextButton(onPressed: () => _bericht(m), child: Text(_berichte.containsKey(m.id) || _berichtFehler.containsKey(m.id) ? 'Bericht zu' : 'Bericht und Log')),
+                      TextButton(onPressed: () => _bericht(m), child: Text(_berichte.containsKey(m.id) || _berichtFehler.containsKey(m.id) ? 'Bericht schliessen' : 'Bericht und Log')),
                       TextButton(onPressed: () => _erledigt(m), child: Text(m.offen ? 'erledigt' : 'wieder offen')),
                     ]),
                   ),
@@ -392,7 +393,7 @@ class _TkZugriffeSeiteState extends State<TkZugriffeSeite> {
     final t = Theme.of(context).textTheme;
     final grau = t.bodySmall?.copyWith(color: f.onSurfaceVariant);
     final z = _zl;
-    final schliessen = TextButton(onPressed: () => setState(() => _zlOffen = false), child: const Text('Schliessen'));
+    final schliessen = TextButton(onPressed: () => setState(() => _zlOffen = false), child: const Text(Tun.schliessen));
     return Card(
       key: const ValueKey('zg-zeitleiste'),
       margin: const EdgeInsets.only(top: 20),
@@ -402,7 +403,7 @@ class _TkZugriffeSeiteState extends State<TkZugriffeSeite> {
           if (_zlLaedt)
             const Text('Lade Zeitleiste…')
           else if (_zlFehler != null) ...[
-            Hinweis(_zlFehler is KeineBerechtigung ? 'Keine Berechtigung: Dieser Bereich ist nur für die Technik.' : tkFehlerText(_zlFehler!), art: HinweisArt.fehler),
+            Hinweis(_zlFehler is KeineBerechtigung ? 'Keine Berechtigung: Dieser Bereich ist nur für die Technik.' : 'Die Zeitleiste liess sich nicht laden (${tkFehlerText(_zlFehler!)}).', art: HinweisArt.fehler),
             schliessen,
           ] else if (z != null && z.mehrdeutig) ...[
             const Text('Mehrere Personen passen, bitte wählen:'),

@@ -141,7 +141,7 @@ void main() {
     await zeigen(t);
     await zeitraum(t, '01.12.2026', '31.12.2026');
     expect(find.text('aa:bb:cc:00:00:02'), findsOneWidget);
-    await tippen(t, find.text('DMARC'));
+    await tippen(t, find.text('Mail-Berichte (DMARC)'));
     expect(find.text('aa:bb:cc:00:00:02'), findsNothing);
     expect(find.byKey(const ValueKey('vb-0')), findsNothing);
     expect(dienste.schutz.offen, 0);
@@ -159,13 +159,13 @@ void main() {
   });
 
   testWidgets('DMARC: Kacheln, DNS-Konfiguration und die Berichte mit Ergebnis und Details', (t) async {
-    final a = await zeigen(t, reiter: 'DMARC');
+    final a = await zeigen(t, reiter: 'Mail-Berichte (DMARC)');
     expect(a.anfragen.where((x) => x.pfad == '/api/dmarc/reports'), hasLength(1));
     expect(inKachel('dmarc-geprueft', '15'), findsOneWidget);
     expect(inKachel('dmarc-bestanden', '12'), findsOneWidget);
     expect(inKachel('dmarc-fehl', '3'), findsOneWidget);
     expect(inKachel('dmarc-berichte', '2'), findsOneWidget);
-    expect(find.text('DNS Konfiguration'), findsOneWidget);
+    expect(find.text('DNS-Einstellungen'), findsOneWidget);
     expect(find.text('v=spf1 include:_spf.mx.cloudflare.net include:spf.smtp2go.com ~all'), findsOneWidget);
     expect(find.text('p=quarantine; adkim=s; aspf=s'), findsOneWidget);
     expect(find.text('Cloudflare + SMTP2GO'), findsOneWidget);
@@ -178,27 +178,27 @@ void main() {
     expect(inBericht(0, 'Anzahl 12'), findsOneWidget);
     expect(inBericht(0, 'DKIM pass'), findsOneWidget);
     expect(inBericht(0, 'SPF pass'), findsOneWidget);
-    expect(inBericht(0, 'Disposition: none'), findsOneWidget);
+    expect(inBericht(0, 'Behandlung (Disposition): none'), findsOneWidget);
     expect(inBericht(0, 'DKIM: rosenweg4303.ch (s1) → pass'), findsOneWidget);
     expect(inBericht(0, 'SPF: rosenweg4303.ch → pass'), findsOneWidget);
     expect(inBericht(1, 'Beispiel Mail AG'), findsOneWidget);
     expect(inBericht(1, 'Probleme'), findsOneWidget);
     expect(inBericht(1, 'DKIM fail'), findsOneWidget);
-    expect(inBericht(1, 'Disposition: quarantine'), findsOneWidget);
+    expect(inBericht(1, 'Behandlung (Disposition): quarantine'), findsOneWidget);
     expect(inBericht(1, 'SPF: fremd.example → fail'), findsOneWidget);
     expect(find.textContaining('Domain: rosenweg4303.ch'), findsNWidgets(2));
   });
 
   testWidgets('DMARC: keine Berichte; ohne Admin-Rechte 403 als ruhiger Hinweis', (t) async {
-    final a = await zeigen(t, reiter: 'DMARC', vorher: (a) {
+    final a = await zeigen(t, reiter: 'Mail-Berichte (DMARC)', vorher: (a) {
       a.tk.dmarc.clear();
       a.tk.netzOhneAdmin = true;
     });
     expect(find.textContaining('Keine Berechtigung: Dieser Bereich braucht Admin-Rechte.'), findsOneWidget);
-    expect(find.text('DNS Konfiguration'), findsNothing);
+    expect(find.text('DNS-Einstellungen'), findsNothing);
     a.tk.netzOhneAdmin = false;
     await tippen(t, find.text('Nochmals versuchen'));
-    expect(find.text('Keine DMARC-Reports gefunden'), findsOneWidget);
+    expect(find.text('Keine DMARC-Berichte gefunden'), findsOneWidget);
     expect(inKachel('dmarc-berichte', '0'), findsOneWidget);
   });
 
@@ -210,7 +210,7 @@ void main() {
     expect(inKachel('netz-aps', '6'), findsOneWidget);
     expect(inKachel('netz-switches', '6'), findsOneWidget);
     expect(inKachel('netz-0', 'RW9-Clients'), findsOneWidget);
-    expect(inKachel('netz-0', '1 Clients · 2 Events'), findsOneWidget);
+    expect(inKachel('netz-0', '1 Geräte · 2 Ereignisse'), findsOneWidget);
     expect(inKachel('netz-1', 'RW13-Clients'), findsOneWidget);
     expect(inKachel('netz-2', 'muster-privat'), findsOneWidget);
 
@@ -232,7 +232,7 @@ void main() {
   });
 
   testWidgets('Praesident: sieht die drei Reiter wie die Technik', (t) async {
-    await zeigen(t, reiter: 'DMARC', technik: false, praesident: true);
+    await zeigen(t, reiter: 'Mail-Berichte (DMARC)', technik: false, praesident: true);
     expect(find.text('Verbindungsnachweis'), findsOneWidget);
     expect(find.text('Netzwerk'), findsOneWidget);
     expect(inKachel('dmarc-berichte', '2'), findsOneWidget);
@@ -242,7 +242,7 @@ void main() {
     final a = await zeigen(t, technik: false);
     expect(find.descendant(of: find.byType(NavigationBar), matching: find.text('Technik')), findsNothing);
     expect(find.text('Verbindungsnachweis'), findsNothing);
-    expect(find.text('DMARC'), findsNothing);
+    expect(find.text('Mail-Berichte (DMARC)'), findsNothing);
     expect(netzAnfragen(a), isEmpty);
   });
 }

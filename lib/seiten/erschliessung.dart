@@ -4,6 +4,7 @@ import 'package:rosenweg_basis/rosenweg_basis.dart';
 
 import '../daten.dart';
 import '../daten_erschliessung.dart';
+import '../texte.dart';
 
 /// Abschnitt «Anschluss beantragen (Erschliessung)» in der Übersicht, beim Anschluss
 /// (Thema Anschluss, kein Netzwerk-Antrag). Laedt selbst. Kennt der Server die Funktion noch
@@ -48,12 +49,12 @@ class _ErschliessungTeilState extends State<ErschliessungTeil> {
   Future<void> _entfernen(ErschlAntrag a) async {
     final ok = a.offen
         ? await frage(context, 'Antrag zurückziehen?', 'Der Antrag für „${a.objekt}“ wird zurückgezogen.', ja: 'Zurückziehen', gefaehrlich: true)
-        : await frage(context, 'Eintrag entfernen?', 'Der Antrag für „${a.objekt}“ verschwindet aus der Liste.', ja: 'Entfernen', gefaehrlich: true);
+        : await frage(context, 'Eintrag löschen?', 'Der Antrag für „${a.objekt}“ verschwindet aus der Liste.', ja: Tun.loeschen, gefaehrlich: true);
     if (!ok || !mounted) return;
     try {
       await widget.api.erschlEntfernen(a.id);
     } catch (e) {
-      if (mounted) zeigeMeldung(context, fehlerText(e), fehler: true);
+      if (mounted) zeigeFehler(context, e);
     }
     await _laden();
   }
@@ -67,7 +68,7 @@ class _ErschliessungTeilState extends State<ErschliessungTeil> {
       child: Abschnitt(
         titel: 'Anschluss beantragen (Erschliessung)',
         symbol: Icons.cable_outlined,
-        erklaerung: 'Gibt es für dein Objekt noch keinen Anschluss, kannst du die Erschliessung beantragen. '
+        erklaerung: 'Hat deine Wohnung oder dein Raum noch keinen Anschluss? Dann kannst du ihn hier beantragen (Erschliessung). '
             'Die Technik legt den Anschluss an.',
         kind: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           for (final a in d.antraege) _ErschlKarte(antrag: a, entfernen: () => _entfernen(a)),
@@ -99,7 +100,7 @@ class _ErschlKarte extends StatelessWidget {
         Text('Gewünscht: ${a.artText}', style: t.bodySmall),
         if (a.bemerkung != null) Text(a.bemerkung!, style: t.bodySmall),
         if (a.grund != null) Text('Grund: ${a.grund}', style: TextStyle(color: f.error)),
-        TextButton.icon(onPressed: entfernen, icon: const Icon(Icons.delete_outline), label: Text(a.offen ? 'Zurückziehen' : 'Entfernen')),
+        TextButton.icon(onPressed: entfernen, icon: const Icon(Icons.delete_outline), label: Text(a.offen ? Tun.zurueckziehen : Tun.loeschen)),
       ]),
     );
   }
@@ -145,7 +146,7 @@ class _ErschliessungAntragSeiteState extends State<ErschliessungAntragSeite> {
       if (mounted) {
         setState(() {
           _arbeitet = false;
-          _fehler = fehlerText(e);
+          _fehler = fehlerSatz(e).satz;
         });
       }
     }
@@ -164,7 +165,7 @@ class _ErschliessungAntragSeiteState extends State<ErschliessungAntragSeite> {
           DropdownButtonFormField<int>(
             initialValue: _objekt,
             isExpanded: true,
-            decoration: const InputDecoration(labelText: 'Objekt', border: rahmen),
+            decoration: const InputDecoration(labelText: 'Wohnung oder Raum', border: rahmen),
             items: [for (final o in d.objekte) DropdownMenuItem(value: o.id, child: Text(o.bezeichnung, overflow: TextOverflow.ellipsis))],
             onChanged: _arbeitet ? null : (v) => setState(() => _objekt = v ?? _objekt),
           ),

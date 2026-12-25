@@ -422,7 +422,7 @@ class MxPruefung {
       );
 
   String get meldung => trifft
-      ? (jetztAktiv ? 'MX stimmt – das Relay ist jetzt aktiv.' : 'MX stimmt – wartet auf die Freigabe durch die Technik.')
+      ? (jetztAktiv ? 'MX stimmt – die Mail-Domain läuft jetzt.' : 'MX stimmt – wartet auf die Technik.')
       : 'MX zeigt noch nicht auf $erwartet.';
 }
 

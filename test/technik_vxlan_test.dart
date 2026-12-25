@@ -28,9 +28,9 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Technik')));
     await t.pumpAndSettle();
-    await t.ensureVisible(find.text('Netzwerk-Anträge'));
+    await t.ensureVisible(find.text('Eigene Netze'));
     await t.pumpAndSettle();
-    await t.tap(find.text('Netzwerk-Anträge'));
+    await t.tap(find.text('Eigene Netze'));
     await t.pumpAndSettle();
     return a;
   }
@@ -52,8 +52,8 @@ void main() {
     // Liste und Zustimmungen ohne «nur=meine»: alle VXLANs, auch das der Technik
     expect(a.anfragen.any((x) => x.methode == 'GET' && x.pfad == '/api/isp/vxlans'), isTrue);
     expect(a.anfragen.any((x) => x.methode == 'GET' && x.pfad == '/api/isp/vxlans/zustimmungen'), isTrue);
-    expect(find.text('VXLANs'), findsOneWidget);
-    expect(find.text('VXLAN direkt anlegen'), findsOneWidget);
+    expect(find.text('Verbindungen (VXLAN)'), findsOneWidget);
+    expect(find.text('Verbindung direkt anlegen'), findsOneWidget);
     expect(find.textContaining('GBT'), findsNothing);
     expect(inKarte(5, 'Juro'), findsOneWidget);
     expect(inKarte(8, 'Werkhof'), findsOneWidget);
@@ -69,7 +69,7 @@ void main() {
     // Zustimmungen: die Gegenstelle ausserhalb der Wohnungsbloecke wartet auf die Technik
     expect(find.text('Zustimmungen'), findsOneWidget);
     expect(find.text('Wartet auf dich'), findsNothing);
-    expect(find.textContaining('Gegenstelle 100.64.1.20 (Werkhof-Switch) im Block von Technik'), findsOneWidget);
+    expect(find.textContaining('Gegenstelle 100.64.1.20 (Werkhof-Switch) im Adressbereich von Technik'), findsOneWidget);
     expect(schreibend(a), isEmpty);
   });
 
@@ -117,17 +117,17 @@ void main() {
     expect(schreibend(a).single.koerper, {'adresse': '100.64.1.20', 'entscheid': 'ja', 'als_technik': true});
     expect(inKarte(8, 'wartet auf die Technik'), findsNothing);
     await tippen(t, find.text('Zustimmung zurückziehen'));
-    expect(find.text('Nicht freigeben?'), findsOneWidget);
+    expect(find.text('Nicht zustimmen?'), findsOneWidget);
     expect(schreibend(a), hasLength(1));
-    await t.tap(find.text('Nicht freigeben'));
+    await t.tap(find.text('Nicht zustimmen'));
     await t.pumpAndSettle();
     expect(schreibend(a).last.koerper, {'adresse': '100.64.1.20', 'entscheid': 'nein', 'als_technik': true});
-    expect(inKarte(8, 'nicht freigegeben'), findsOneWidget);
+    expect(inKarte(8, 'abgelehnt'), findsOneWidget);
   });
 
   testWidgets('VXLAN direkt anlegen: Wohnung per Nummer, Besitz Technik, keine Schleifen-Bestaetigung', (t) async {
     final a = await zeigen(t);
-    await tippen(t, find.text('VXLAN direkt anlegen'));
+    await tippen(t, find.text('Verbindung direkt anlegen'));
     await t.enterText(find.byKey(const ValueKey('vx-wohnung-id')), 'zwölf');
     await t.tap(find.text('Weiter'));
     await t.pumpAndSettle();
@@ -145,7 +145,7 @@ void main() {
     await t.pump();
     expect(find.text('braucht die Zustimmung von RW9-3.OG'), findsOneWidget);
     await t.enterText(find.widgetWithText(TextField, 'Öffentlicher WireGuard-Schlüssel der Gegenstelle'), schluessel);
-    await tippen(t, find.widgetWithText(FilledButton, 'VXLAN anlegen'));
+    await tippen(t, find.widgetWithText(FilledButton, 'Verbindung anlegen'));
     final post = schreibend(a).single;
     expect(post.pfad, '/api/isp/vxlans');
     expect(post.koerper, {
@@ -168,19 +168,19 @@ void main() {
     // Werkhof (8): eine Wohnung ist dabei – dort bleibt es beim Bearbeiten fuer die Wohnung
     expect(find.byKey(const ValueKey('vx-bearbeiten-technik-8')), findsNothing);
     // VXLAN der Technik anlegen: die Wohnung ist erst eingeladen
-    await tippen(t, find.text('VXLAN direkt anlegen'));
+    await tippen(t, find.text('Verbindung direkt anlegen'));
     await t.enterText(find.byKey(const ValueKey('vx-wohnung-id')), '12');
     await t.tap(find.text('Weiter'));
     await t.pumpAndSettle();
     await t.tap(find.byKey(const ValueKey('vx-technik')));
     await t.enterText(find.widgetWithText(TextField, 'Adresse 1'), '100.64.99.31');
     await t.enterText(find.widgetWithText(TextField, 'Öffentlicher WireGuard-Schlüssel der Gegenstelle'), schluessel);
-    await tippen(t, find.widgetWithText(FilledButton, 'VXLAN anlegen'));
+    await tippen(t, find.widgetWithText(FilledButton, 'Verbindung anlegen'));
     expect(inKarteMit(9, '13.Hobbyraum (eingeladen)'), findsOneWidget);
     await tippen(t, find.byKey(const ValueKey('vx-bearbeiten-technik-9')));
     // Formular ohne wohnung_id, ausdruecklich als Technik
     expect(a.anfragen.last.pfad, '/api/isp/vxlans/formular?als_technik=1&vxlan_id=9');
-    expect(find.text('VXLAN bearbeiten'), findsOneWidget);
+    expect(find.text('Verbindung bearbeiten'), findsOneWidget);
     expect(find.text('Ohne Wohnung: Netze hängt jede eingeladene Wohnung nach der Annahme selbst an.'), findsOneWidget);
     expect(find.textContaining('Ich habe das geprüft.'), findsNothing);
     await t.enterText(find.widgetWithText(TextField, 'Name (freiwillig)'), 'Werkhof 2');
@@ -210,23 +210,23 @@ void main() {
 
   testWidgets('VNI belegt: der Vorschlag des Servers wird eingetragen', (t) async {
     final a = await zeigen(t);
-    await tippen(t, find.text('VXLAN direkt anlegen'));
+    await tippen(t, find.text('Verbindung direkt anlegen'));
     await t.enterText(find.byKey(const ValueKey('vx-wohnung-id')), '3');
     await t.tap(find.text('Weiter'));
     await t.pumpAndSettle();
     a.erzwungen['POST /api/isp/vxlans'] = (status: 409, json: {'error': 'VNI auf diesem Router belegt', 'vni_vorschlag': 1007});
-    await tippen(t, find.widgetWithText(FilledButton, 'VXLAN anlegen'));
+    await tippen(t, find.widgetWithText(FilledButton, 'Verbindung anlegen'));
     expect(find.text('VNI auf diesem Router belegt – die nächste freie (1007) ist eingetragen.'), findsOneWidget);
-    await tippen(t, find.widgetWithText(FilledButton, 'VXLAN anlegen'));
+    await tippen(t, find.widgetWithText(FilledButton, 'Verbindung anlegen'));
     expect((schreibend(a).last.koerper as Map)['vni'], 1007);
   });
 
   testWidgets('403 vom Server: ruhiger Hinweis statt VXLAN-Liste, die Antraege bleiben', (t) async {
     await zeigen(t, vorher: (a) => a.erzwungen['GET /api/isp/vxlans'] = (status: 403, json: {'error': 'Nur Technik/Präsident'}));
-    expect(find.textContaining('Keine Berechtigung: Dieser Bereich ist nur für Technik und Präsident.'), findsOneWidget);
+    expect(find.textContaining('Dieser Bereich ist nur für Technik und Präsident.'), findsOneWidget);
     expect(find.byKey(const ValueKey('netz-13')), findsOneWidget);
     expect(find.byKey(const ValueKey('vx-5')), findsNothing);
-    expect(find.text('VXLAN direkt anlegen'), findsNothing);
+    expect(find.text('Verbindung direkt anlegen'), findsNothing);
   });
 
   testWidgets('Unter «Netz» handelt auch die Technik als Bewohner: nur eigene VXLANs, kein als_technik', (t) async {
@@ -240,7 +240,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Netz')));
     await t.pumpAndSettle();
-    await tippen(t, find.text('VXLAN'));
+    await tippen(t, find.text('Netze verbinden (VXLAN)'));
     expect(a.anfragen.any((x) => x.pfad == '/api/isp/vxlans?nur=meine'), isTrue);
     expect(a.anfragen.any((x) => x.pfad == '/api/isp/vxlans/zustimmungen?nur=meine'), isTrue);
     expect(a.anfragen.any((x) => x.pfad == '/api/isp/vxlans' || x.pfad == '/api/isp/vxlans/zustimmungen'), isFalse);

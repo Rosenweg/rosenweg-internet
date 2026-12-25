@@ -70,7 +70,7 @@ void main() {
     expect(inKonto(21, 'Heim-VLAN 99 · IP 100.64.99.221'), findsOneWidget);
     expect(inKonto(21, 'aktiv'), findsOneWidget);
     expect(inKonto(21, 'Schlüssel: Rückfall – der private Schlüssel liegt auf dem Server'), findsOneWidget);
-    expect(inKonto(21, 'Letzter Handshake: ${tkZeit('2026-12-22T18:05:00Z')}'), findsOneWidget);
+    expect(inKonto(21, 'Zuletzt verbunden (Handshake): ${tkZeit('2026-12-22T18:05:00Z')}'), findsOneWidget);
     expect(inKonto(21, 'Konfiguration / QR'), findsOneWidget);
     expect(inKonto(21, 'Sperren'), findsOneWidget);
     // Schluessel nur auf dem Geraet: der Server hat nichts herauszugeben
@@ -78,7 +78,7 @@ void main() {
     expect(inKonto(22, '—'), findsOneWidget);
     expect(inKonto(22, 'Heim-VLAN 139 · IP 100.64.139.222'), findsOneWidget);
     expect(inKonto(22, 'Schlüssel: nur auf dem Gerät'), findsOneWidget);
-    expect(inKonto(22, 'Letzter Handshake: —'), findsOneWidget);
+    expect(inKonto(22, 'Zuletzt verbunden (Handshake): —'), findsOneWidget);
     expect(inKonto(22, 'Konfiguration / QR'), findsNothing);
     expect(inKonto(22, 'Sperren'), findsOneWidget);
     // gesperrt: weder Abruf noch nochmals sperren, loeschen geht
@@ -164,7 +164,7 @@ void main() {
     final a = await zeigen(t);
     await tippen(t, inKonto(21, 'Sperren'));
     expect(find.text('VPN-Zugang sperren?'), findsOneWidget);
-    expect(find.textContaining('Der Peer wird vom VPN-Server entfernt'), findsOneWidget);
+    expect(find.textContaining('Der Zugang (Peer) wird auf dem VPN-Server gelöscht'), findsOneWidget);
     await t.tap(find.text('Abbrechen'));
     await t.pumpAndSettle();
     expect(schreibend(a), isEmpty);
@@ -192,7 +192,7 @@ void main() {
 
     await tippen(t, inKonto(23, 'Löschen'));
     expect(find.text('VPN-Konto löschen?'), findsOneWidget);
-    expect(find.text('Der Peer wird sofort vom VPN-Server entfernt.'), findsOneWidget);
+    expect(find.text('Der Zugang (Peer) wird sofort auf dem VPN-Server gelöscht.'), findsOneWidget);
     await t.tap(find.widgetWithText(FilledButton, 'Löschen'));
     await t.pumpAndSettle();
     expect(schreibend(a).last.methode, 'DELETE');

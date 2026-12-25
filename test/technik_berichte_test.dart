@@ -75,7 +75,7 @@ void main() {
     expect(inProblem(5, 'Log (38 Zeichen)'), findsOneWidget);
     expect(find.textContaining('BYE timeout'), findsOneWidget);
     expect(find.textContaining('"android": 15'), findsOneWidget);
-    await tippen(t, inProblem(5, 'Bericht zu'));
+    await tippen(t, inProblem(5, 'Bericht schliessen'));
     expect(find.textContaining('BYE timeout'), findsNothing);
 
     await tippen(t, inProblem(4, 'Bericht und Log'));

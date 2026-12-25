@@ -9,6 +9,7 @@ import '../daten.dart';
 import '../daten_technik_noc.dart';
 import '../daten_technik_ports.dart' show tkFehlerText;
 import '../dienste.dart';
+import '../texte.dart';
 import 'technik_noc_geraete.dart';
 import 'technik_noc_runner.dart';
 import 'technik_noc_server.dart';
@@ -402,13 +403,13 @@ class _TkNocSeiteState extends State<TkNocSeite> {
       _dienst('pmg', 'PMG', _mailLampe),
       _dienst('mailcow', 'Mailcow', _mailLampe),
       _dienst('smtp2go', 'SMTP2GO', _ampelnDa ? NocLampe.gruen : NocLampe.gelb),
-      _dienst('quarantine', 'Quarantine', _mailLampe),
+      _dienst('quarantine', 'Quarantäne', _mailLampe),
       _dienst('webmail', 'Webmail', _mailLampe),
       _dienst('wacht', 'Dienstwacht', d == null ? NocLampe.gelb : (w == 0 ? NocLampe.gruen : NocLampe.gelb),
           wert: d == null ? '—' : '$w', titel: d == null ? '' : (w == 0 ? 'keine offenen Meldungen' : '$w offene Meldungen der Dienstwacht')),
       _dienst('nextcloud', 'Nextcloud', d == null ? NocLampe.gelb : nocLampe(d.nextcloudOk), wert: d?.nextcloudWert ?? '—', titel: d?.nextcloudTitel ?? ''),
-      _dienst('q-relay', 'Relay-Queue', relay?.lampe ?? NocLampe.gelb, wert: relay?.wert ?? '—', titel: relay?.titel ?? ''),
-      _dienst('q-pmg', 'PMG-Queue', pmg?.lampe ?? NocLampe.gelb, wert: pmg?.wert ?? '—', titel: pmg?.titel ?? ''),
+      _dienst('q-relay', 'Warteschlange Relay', relay?.lampe ?? NocLampe.gelb, wert: relay?.wert ?? '—', titel: relay?.titel ?? ''),
+      _dienst('q-pmg', 'Warteschlange PMG', pmg?.lampe ?? NocLampe.gelb, wert: pmg?.wert ?? '—', titel: pmg?.titel ?? ''),
       _dienst('wetter', 'Wetterstation', _wetter?.lampe ?? NocLampe.gelb, wert: _wetter?.wert ?? '—', titel: _wetter?.titel ?? ''),
     ];
   }
@@ -435,7 +436,7 @@ class _TkNocSeiteState extends State<TkNocSeite> {
                     Text.rich(
                       TextSpan(style: _fest.copyWith(fontSize: 12, color: _text), children: [
                         TextSpan(text: '${b.unit} '),
-                        TextSpan(text: b.zustand, style: TextStyle(color: b.zustand == 'failed' ? _rot : _gelb)),
+                        TextSpan(text: nocDienstZustand(b.zustand), style: TextStyle(color: b.zustand == 'failed' ? _rot : _gelb)),
                         if (b.seit != null) TextSpan(text: ' ${nocSeit(b.seit!, jetzt)}', style: const TextStyle(color: _leise)),
                       ]),
                     ),
@@ -461,11 +462,11 @@ class _TkNocSeiteState extends State<TkNocSeite> {
     return NocGitter(zellen: [
       (
         breit: true,
-        kind: NocKachel(key: const ValueKey('noc-outbound'), titel: 'Outbound · ${d == null || d.monat.isEmpty ? '—' : d.monat}', kinder: [
+        kind: NocKachel(key: const ValueKey('noc-outbound'), titel: 'Versand · ${d == null || d.monat.isEmpty ? '—' : d.monat}', kinder: [
           Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
             Text(d == null ? '—' : nocZahl(d.outTotal), style: _gross),
             const SizedBox(width: 8),
-            Text('/ ${d?.outLimit ?? 1000} free', style: _klein),
+            Text('/ ${d?.outLimit ?? 1000} frei', style: _klein),
           ]),
           const SizedBox(height: 8),
           ClipRRect(
@@ -473,17 +474,17 @@ class _TkNocSeiteState extends State<TkNocSeite> {
             child: LinearProgressIndicator(value: ((d?.outProzent ?? 0) / 100).clamp(0, 1).toDouble(), minHeight: 6, backgroundColor: _rand, color: nocFarbe(d?.outLampe ?? NocLampe.gruen)),
           ),
           Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-            Text('${d?.outProzent ?? 0}%', style: _klein),
-            Text(d?.outZustand ?? 'OK', style: _klein),
+            Text('${d?.outProzent ?? '?'}%', style: _klein),
+            Text(d?.outZustand ?? '?', style: _klein),
           ]),
           if (d != null) Text(d.outQuelle, style: _klein),
         ]),
       ),
       (
         breit: false,
-        kind: NocKachel(key: const ValueKey('noc-relays'), titel: 'Mail-Relays', kinder: [
+        kind: NocKachel(key: const ValueKey('noc-relays'), titel: mitFach('Mail-Domains', Wort.mailDomainFach), kinder: [
           Text(d == null ? '—' : '${d.relaysAktiv}', style: _gross),
-          Text('${d?.relaysManaged ?? 0} managed · ${d?.relaysSmarthost ?? 0} smarthost', style: _klein),
+          Text('${d?.relaysManaged ?? '?'} vom Rosenweg verwaltet · ${d?.relaysSmarthost ?? '?'} über Smarthost', style: _klein),
         ]),
       ),
       (
@@ -491,42 +492,42 @@ class _TkNocSeiteState extends State<TkNocSeite> {
         kind: NocKachel(key: const ValueKey('noc-anschluesse'), titel: 'Anschlüsse', kinder: [
           Wrap(spacing: 16, runSpacing: 4, children: [
             // sobald die Liste aus UniFi da ist, zählt sie (wie im Web)
-            _zahlMit(d == null && anschluesse.isEmpty ? '—' : '${anschluesse.isNotEmpty ? anschluesse.length : d!.anschluesse}', 'Client-Anschlüsse'),
+            _zahlMit(d == null && anschluesse.isEmpty ? '—' : '${anschluesse.isNotEmpty ? anschluesse.length : d!.anschluesse}', 'Anschlüsse'),
             _zahlMit(d == null ? '—' : '${d.vpnAktiv}', 'VPN aktiv', farbe: _cyan),
           ]),
           if (anschluesse.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Wrap(spacing: 6, runSpacing: 6, children: [for (final a in anschluesse) NocPille(a)])),
           const SizedBox(height: 4),
-          Text('${d?.vpnVerbunden ?? 0} VPN verbunden · ${d?.vpnPending ?? 0} pending${anschlussText.isEmpty ? '' : ' · $anschlussText'}', style: _klein),
+          Text('${d?.vpnVerbunden ?? '?'} VPN verbunden · ${d?.vpnPending ?? '?'} warten${anschlussText.isEmpty ? '' : ' · $anschlussText'}', style: _klein),
         ]),
       ),
       (
         breit: true,
-        kind: NocKachel(key: const ValueKey('noc-top'), titel: 'Top Sender (Monat)', rechts: d == null ? '—' : (top.isEmpty ? 'keine Sender' : '${top.length} Domains'), kinder: [
+        kind: NocKachel(key: const ValueKey('noc-top'), titel: 'Häufigste Absender (Monat)', rechts: d == null ? '—' : (top.isEmpty ? 'keine Absender' : '${top.length} Domains'), kinder: [
           if (d == null) const Text('lade…', style: _klein),
-          if (d != null && top.isEmpty) const Text('Diesen Monat noch keine Outbound-Mails', style: _klein),
+          if (d != null && top.isEmpty) const Text('Diesen Monat noch keine Mails versandt', style: _klein),
           for (final t in top) NocBalken(name: t.domain, zahl: '${t.anzahl}', anteil: t.anzahl / topMax),
         ]),
       ),
       (
         breit: false,
-        kind: NocKachel(key: const ValueKey('noc-pending'), titel: 'Pending', kinder: [
+        kind: NocKachel(key: const ValueKey('noc-pending'), titel: 'Offene Anträge', kinder: [
           Text(d == null ? '—' : '${d.pendingMailbox + d.pendingNetz}', style: _gross),
-          Text('${d?.pendingMailbox ?? 0} Mailbox-Anträge', style: _klein),
-          Text('${d?.pendingNetz ?? 0} Netzwerk-Anträge', style: _klein),
+          Text('${d?.pendingMailbox ?? '?'} Mailbox-Anträge', style: _klein),
+          Text('${d?.pendingNetz ?? '?'} Anträge für eigene Netze', style: _klein),
         ]),
       ),
       (
         breit: false,
-        kind: const NocKachel(titel: 'Pfade · live', kinder: [
-          Text(':25 → PMG inbound', style: _klein),
-          Text(':587/465 → submission', style: _klein),
-          Text(':993 → IMAPS passthrough', style: _klein),
-          Text('→ SMTP2GO outbound', style: _klein),
+        kind: const NocKachel(titel: 'Wege der Mail', kinder: [
+          Text(':25 → PMG (Eingang)', style: _klein),
+          Text(':587/465 → Einliefern (Submission)', style: _klein),
+          Text(':993 → IMAPS, durchgereicht', style: _klein),
+          Text('→ SMTP2GO (Versand)', style: _klein),
         ]),
       ),
       (
         breit: true,
-        kind: NocKachel(key: const ValueKey('noc-subsysteme'), titel: 'Subsystems', kinder: [
+        kind: NocKachel(key: const ValueKey('noc-subsysteme'), titel: 'Teilsysteme', kinder: [
           if (u == null) const Text('lade…', style: _klein),
           if (u != null && subsysteme.isEmpty) const Text('keine Daten', style: _klein),
           if (subsysteme.isNotEmpty) Wrap(spacing: 6, runSpacing: 6, children: [for (final s in subsysteme) NocPille(s)]),
@@ -541,27 +542,27 @@ class _TkNocSeiteState extends State<TkNocSeite> {
     return NocGitter(zellen: [
       (
         breit: false,
-        kind: NocKachel(key: const ValueKey('noc-geraete'), titel: 'Geräte online', kinder: [
+        kind: NocKachel(key: const ValueKey('noc-geraete'), titel: 'Netzgeräte in Betrieb', kinder: [
           Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
             Text(u == null ? '—' : '${u.geraeteOnline}', style: _gross),
             const SizedBox(width: 8),
-            Text('/ ${u?.geraeteGesamt ?? 0}', style: _klein),
+            Text('/ ${u?.geraeteGesamt ?? '?'}', style: _klein),
           ]),
-          Text('${u?.aps ?? 0} APs · ${u?.switches ?? 0} Switches · ${u?.gateways ?? 0} GW', style: _klein),
+          Text('${u?.aps ?? '?'} APs · ${u?.switches ?? '?'} Switches · ${u?.gateways ?? '?'} GW', style: _klein),
         ]),
       ),
       (
         breit: false,
-        kind: NocKachel(key: const ValueKey('noc-clients'), titel: 'Clients', kinder: [
+        kind: NocKachel(key: const ValueKey('noc-clients'), titel: 'Verbundene Geräte', kinder: [
           Text(u == null ? '—' : '${u.clients}', style: _gross),
-          Text('${u?.clientsWlan ?? 0} WiFi · ${u?.clientsKabel ?? 0} wired · ${u?.clientsGast ?? 0} guest', style: _klein),
+          Text('${u?.clientsWlan ?? '?'} WLAN · ${u?.clientsKabel ?? '?'} Kabel · ${u?.clientsGast ?? '?'} Gast', style: _klein),
         ]),
       ),
       (
         breit: true,
         kind: NocKachel(key: const ValueKey('noc-wan'), titel: 'WAN', kinder: [
           Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-            Text(u == null ? '—' : (u.wanUp ? 'UP' : 'DOWN'), style: u == null ? _gross : _gross.copyWith(color: u.wanUp ? _gruen : _rot)),
+            Text(u == null ? '—' : (u.wanUp ? 'LÄUFT' : 'AUSFALL'), style: u == null ? _gross : _gross.copyWith(color: u.wanUp ? _gruen : _rot)),
             const SizedBox(width: 12),
             Flexible(child: Text(u?.wanGateway ?? '—', style: _klein, overflow: TextOverflow.ellipsis)),
           ]),
@@ -569,13 +570,13 @@ class _TkNocSeiteState extends State<TkNocSeite> {
           Row(children: [
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('↓ DOWN', style: _label),
+                const Text('↓ EMPFANG', style: _label),
                 Text(u?.wanRx == null ? '—' : nocRate(u!.wanRx), style: _mittel.copyWith(color: _cyan)),
               ]),
             ),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('↑ UP', style: _label),
+                const Text('↑ VERSAND', style: _label),
                 Text(u?.wanTx == null ? '—' : nocRate(u!.wanTx), style: _mittel.copyWith(color: _gruen)),
               ]),
             ),
@@ -595,17 +596,17 @@ class _TkNocSeiteState extends State<TkNocSeite> {
           Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
             Text(u == null ? '—' : '${u.wlansAktiv}', style: _gross),
             const SizedBox(width: 8),
-            Text('/ ${u?.wlansGesamt ?? 0} total', style: _klein),
+            Text('/ ${u?.wlansGesamt ?? '?'} insgesamt', style: _klein),
           ]),
-          const Text('aktiv broadcast', style: _klein),
+          const Text('werden ausgestrahlt', style: _klein),
         ]),
       ),
       (
         breit: true,
-        kind: NocKachel(key: const ValueKey('noc-aps'), titel: 'Top APs (nach Clients)', rechts: u == null ? '—' : (aps.isEmpty ? 'keine Daten' : '${aps.length} APs gelistet'), kinder: [
+        kind: NocKachel(key: const ValueKey('noc-aps'), titel: 'Meistgenutzte Access Points', rechts: u == null ? '—' : (aps.isEmpty ? 'keine Daten' : '${aps.length} Access Points'), kinder: [
           if (u == null) const Text('lade…', style: _klein),
-          if (u != null && aps.isEmpty) const Text('keine aktiven APs', style: _klein),
-          for (final a in aps) NocBalken(name: a.name, zahl: '${a.clients} Cli', anteil: a.clients / apMax, titel: '${a.name}${a.modell.isEmpty ? '' : ' (${a.modell})'}'),
+          if (u != null && aps.isEmpty) const Text('keine Access Points in Betrieb', style: _klein),
+          for (final a in aps) NocBalken(name: a.name, zahl: '${a.clients} Geräte', anteil: a.clients / apMax, titel: '${a.name}${a.modell.isEmpty ? '' : ' (${a.modell})'}'),
         ]),
       ),
     ]);
@@ -625,11 +626,11 @@ class _TkNocSeiteState extends State<TkNocSeite> {
             Wrap(spacing: 10, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, alignment: WrapAlignment.spaceBetween, children: [
               Wrap(spacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
                 KeyedSubtree(key: const ValueKey('noc-gesamt'), child: NocLed(_gesamt)),
-                const Text('NETWORK · OPS · COCKPIT', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: _hell, letterSpacing: 0.6)),
+                const Text('NETZ · BETRIEB · LAGEBILD', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: _hell, letterSpacing: 0.6)),
                 _Uhr(utc: widget.wandbild),
               ]),
               Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                Text('Auto-Refresh ${widget.intervall.inSeconds}s', style: _klein),
+                Text('lädt alle ${widget.intervall.inSeconds} s neu', style: _klein),
                 if (widget.umschalten != null)
                   OutlinedButton(
                     key: const ValueKey('noc-wandbild'),
@@ -640,7 +641,7 @@ class _TkNocSeiteState extends State<TkNocSeite> {
                 OutlinedButton(
                   onPressed: _jetztAlles,
                   style: OutlinedButton.styleFrom(foregroundColor: _hell, side: const BorderSide(color: _grau), visualDensity: VisualDensity.compact),
-                  child: const Text('↻ NOW', style: _fest),
+                  child: const Text('↻ JETZT', style: _fest),
                 ),
               ]),
             ]),
@@ -657,7 +658,7 @@ class _TkNocSeiteState extends State<TkNocSeite> {
                 child: Text(
                     fehler is KeineBerechtigung
                         ? 'Keine Berechtigung: Das Lagebild ist nur für Technik und Präsident. (${tkFehlerText(fehler)})'
-                        : 'Fehler: ${tkFehlerText(fehler)}',
+                        : 'Das Lagebild liess sich nicht laden (${tkFehlerText(fehler)}).',
                     style: const TextStyle(color: Color(0xFFFECDD3), fontSize: 13)),
               ),
             const SizedBox(height: 14),
@@ -667,7 +668,7 @@ class _TkNocSeiteState extends State<TkNocSeite> {
             _mailGitter(d, u),
             NocBlockKopf(
               lampe: u == null ? NocLampe.gelb : nocLampe(u.erreichbar),
-              titel: 'UniFi · Site Default',
+              titel: 'UniFi · Standort «Default»',
               zusatz: u == null || u.wanIp.isEmpty ? '' : '· ${u.wanIp}',
               fehler: u?.fehlerText ?? '',
             ),

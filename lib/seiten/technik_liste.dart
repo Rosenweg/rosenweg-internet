@@ -104,7 +104,7 @@ class _TkListeState<T> extends State<TkListe<T>> {
       ],
       gewaehlteChips: _an,
       onChip: (id) => setState(() => _an.contains(id) ? _an.remove(id) : _an.add(id)),
-      zaehler: eingeschraenkt ? '${liste.length} von ${alle.length}' : '${alle.length}',
+      zaehler: eingeschraenkt ? '${liste.length} von ${alle.length}' : '${alle.length} ${alle.length == 1 ? 'Eintrag' : 'Einträge'}',
     );
     final nichts = Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),

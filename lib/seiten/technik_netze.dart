@@ -8,6 +8,7 @@ import '../daten_technik_netze.dart';
 import '../daten_technik_ports.dart' show tkFehlerText;
 import '../dienste.dart';
 import '../texte.dart';
+import 'technik_liste.dart';
 import 'technik_senden.dart';
 import 'vxlan.dart';
 
@@ -65,6 +66,9 @@ Future<bool> tkNetzAblehnen(BuildContext context, IspApi api, TkNetzAntrag a) =>
     grundLabel: 'Grund der Ablehnung (sieht der Antragsteller)',
     ja: Tun.ablehnen,
     aktion: (grund) => api.tkNetzAblehnen(a.id, grund ?? ''));
+
+/// Farbe des Stands in der Tabelle – dieselbe wie in der Karte.
+StatusArt _standArt(String status) => switch (status) { 'pending' => StatusArt.warn, 'approved' => StatusArt.info, 'deployed' => StatusArt.gut, _ => StatusArt.schlecht };
 
 /// Reiter «Netzwerk-Anträge» der Technik: Antraege auf eigene Netze und VLANs genehmigen (mit
 /// VLAN, Router, Subnetz), ablehnen, provisionieren, von Hand als eingerichtet markieren,
@@ -191,8 +195,30 @@ class _TkNetzSeiteState extends State<TkNetzSeite> {
       onRefresh: _laden,
       child: ListView(padding: const EdgeInsets.all(16), children: [
         if (_routerFehler) const Hinweis('Die Liste der Router für eigene Netze (Usernetz-Router) lässt sich nicht laden. Du kannst darum gerade keinen Router wählen.', art: HinweisArt.warnung),
-        if (liste.isEmpty) Text('Keine offenen Anträge für eigene Netze.', style: TextStyle(color: f.onSurfaceVariant, fontStyle: FontStyle.italic)),
-        for (final a in liste) _karte(a, t, f),
+        TkListe<TkNetzAntrag>(
+          name: 'netz',
+          eintraege: liste,
+          schluessel: (a) => a.id,
+          leerText: 'Keine offenen Anträge für eigene Netze.',
+          suchText: (a) => '#${a.id} ${a.titel} ${a.antragsteller ?? ''} ${a.mitnutzer.join(' ')} ${a.wohnung ?? ''} STWEG ${a.stweg ?? ''} ${a.zweck} '
+              '${a.subnet ? 'SUBNET' : 'VLAN'} ${a.mitWlan ? 'WLAN' : ''} VLAN ${a.vlan ?? ''} ${a.subnetV4 ?? ''} ${a.dhcpGateway ?? ''} '
+              '${a.routerBezeichnung ?? ''} ${a.vxlanText ?? ''} ${a.vrfName ?? ''} ${a.notizen ?? ''} ${Stand.von(a.status, kurz: true)} ${Stand.von(a.status)}',
+          filter: [
+            TkListenFilter(id: 'offen', titel: 'Braucht die Technik', passt: (a) => a.offen || a.genehmigt),
+            TkListenFilter(id: 'laeuft', titel: Stand.laeuft, passt: (a) => a.status == 'deployed'),
+            TkListenFilter(id: 'abgelehnt', titel: Stand.abgelehnt, passt: (a) => a.status == 'rejected'),
+          ],
+          spalten: [
+            ListenSpalte(id: 'nr', titel: 'Nr.', text: (a) => '${a.id}', breite: 56, sortierbar: true),
+            ListenSpalte(id: 'name', titel: 'Name', text: (a) => a.titel, flex: 3, sortierbar: true),
+            ListenSpalte(id: 'wer', titel: 'Von', text: (a) => a.antragsteller ?? '', flex: 4, sortierbar: true),
+            ListenSpalte(id: 'wohnung', titel: Wort.wohnung, text: (a) => a.wohnung ?? '', flex: 2, sortierbar: true),
+            ListenSpalte(id: 'vlan', titel: 'VLAN-ID', text: (a) => a.vlan?.toString() ?? '', breite: 64, sortierbar: true),
+            ListenSpalte(id: 'subnet', titel: 'Subnet', text: (a) => a.subnetV4 ?? '', flex: 3),
+            ListenSpalte(id: 'stand', titel: 'Stand', breite: 96, sortierbar: true, text: (a) => Stand.von(a.status, kurz: true), zelle: (_, a) => Align(alignment: Alignment.centerLeft, child: StatusSchild(Stand.von(a.status, kurz: true), art: _standArt(a.status)))),
+          ],
+          karte: (context, a) => _karte(a, t, f),
+        ),
         // wie im Web unter den Antraegen: VXLANs als direkte Eintraege der Technik, ohne Antrag
         const SizedBox(height: 24),
         VxlanSeite(api: widget.api, technik: true, eingebettet: true, fehlerAnzeige: widget.fehlerAnzeige),

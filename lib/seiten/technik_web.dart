@@ -5,6 +5,7 @@ import 'package:rosenweg_basis/rosenweg_basis.dart';
 import '../daten.dart';
 import '../daten_technik_web.dart';
 import '../texte.dart';
+import 'technik_formular.dart';
 import 'technik_senden.dart';
 
 const _rahmen = OutlineInputBorder();
@@ -353,26 +354,11 @@ class _RouteFormularState extends State<_RouteFormular> {
           onChanged: aendern == null ? null : (v) => aendern(v ?? false),
           title: Text(titel),
         );
+    // Pflicht oben: Adresse, Ziel, Protokoll. Der Rest hat Vorgaben, die meistens stimmen.
+    final a = _alt;
+    final abweichend = a != null &&
+        ((a.entryPoint ?? '').isNotEmpty || !a.ssl || !a.hostErhalten || a.anmeldung || a.resolver != 'cf' || a.timeout != 0 || (a.stripPrefix ?? '').isNotEmpty || a.rate != null || (a.notizen ?? '').isNotEmpty);
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-      DropdownButtonFormField<String>(
-        key: const ValueKey('rp-proto'),
-        initialValue: _protokoll,
-        isExpanded: true,
-        decoration: const InputDecoration(labelText: 'Protokoll', border: _rahmen),
-        items: [for (final e in tkRouteProtokolle.entries) DropdownMenuItem(value: e.key, child: Text(e.value, overflow: TextOverflow.ellipsis))],
-        onChanged: (v) => setState(() => _protokollGewaehlt(v ?? 'http')),
-      ),
-      const SizedBox(height: 12),
-      DropdownButtonFormField<String>(
-        // der EntryPoint folgt dem Protokoll (HTTP ohne Wahl = websecure)
-        key: ValueKey('rp-ep-$_entryPoint'),
-        initialValue: tkRouteEntryPoints.containsKey(_entryPoint) ? _entryPoint : '',
-        isExpanded: true,
-        decoration: const InputDecoration(labelText: 'Eingang (EntryPoint)', border: _rahmen),
-        items: [for (final e in tkRouteEntryPoints.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
-        onChanged: (v) => setState(() => _entryPoint = v ?? ''),
-      ),
-      const SizedBox(height: 12),
       TextField(
         key: const ValueKey('rp-host'),
         controller: _host,
@@ -389,6 +375,30 @@ class _RouteFormularState extends State<_RouteFormular> {
         decoration: const InputDecoration(labelText: 'Ziel (Backend-URL) *', helperText: 'HTTP: http://1.2.3.4:8080 · TCP: 1.2.3.4:993', border: _rahmen),
       ),
       const SizedBox(height: 12),
+      DropdownButtonFormField<String>(
+        key: const ValueKey('rp-proto'),
+        initialValue: _protokoll,
+        isExpanded: true,
+        decoration: const InputDecoration(labelText: 'Protokoll', border: _rahmen),
+        items: [for (final e in tkRouteProtokolle.entries) DropdownMenuItem(value: e.key, child: Text(e.value, overflow: TextOverflow.ellipsis))],
+        onChanged: (v) => setState(() => _protokollGewaehlt(v ?? 'http')),
+      ),
+      haken('aktiv', _aktiv, (v) => setState(() => _aktiv = v)),
+      TkWeitereAngaben(
+        offen: abweichend,
+        hinweis: 'Eingang, Besitzer, Zertifikat, Anmeldung, Grenzen, Notizen',
+        kinder: [
+          const SizedBox(height: 4),
+      DropdownButtonFormField<String>(
+        // der EntryPoint folgt dem Protokoll (HTTP ohne Wahl = websecure)
+        key: ValueKey('rp-ep-$_entryPoint'),
+        initialValue: tkRouteEntryPoints.containsKey(_entryPoint) ? _entryPoint : '',
+        isExpanded: true,
+        decoration: const InputDecoration(labelText: 'Eingang (EntryPoint)', border: _rahmen),
+        items: [for (final e in tkRouteEntryPoints.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
+        onChanged: (v) => setState(() => _entryPoint = v ?? ''),
+      ),
+      const SizedBox(height: 12),
       TextField(
         key: const ValueKey('rp-owner'),
         controller: _besitzer,
@@ -397,7 +407,6 @@ class _RouteFormularState extends State<_RouteFormular> {
         decoration: const InputDecoration(labelText: 'E-Mail der Person, der sie gehört', helperText: 'leer = ich', border: _rahmen),
       ),
       haken('SSL/TLS', _ssl, (v) => setState(() => _ssl = v)),
-      haken('aktiv', _aktiv, (v) => setState(() => _aktiv = v)),
       haken('Host-Header beibehalten', _hostErhalten, (v) => setState(() => _hostErhalten = v)),
       haken('Anmeldung mit dem Rosenweg-Konto (authentik, nur HTTP)', _anmeldung, _http ? (v) => setState(() => _anmeldung = v) : null),
       const SizedBox(height: 8),
@@ -433,6 +442,8 @@ class _RouteFormularState extends State<_RouteFormular> {
       ),
       const SizedBox(height: 12),
       TextField(key: const ValueKey('rp-notiz'), controller: _notizen, minLines: 2, maxLines: 4, decoration: const InputDecoration(labelText: 'Notizen', border: _rahmen)),
+        ],
+      ),
     ]);
   }
 }

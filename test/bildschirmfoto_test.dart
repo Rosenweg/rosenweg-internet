@@ -88,6 +88,12 @@ void main() {
         await t.tap(find.byKey(const Key('tk-navi-portfreigaben')));
         await t.pumpAndSettle();
         await foto(t, 'rosenweg-internet-technik-$name-ports.png');
+        // Welle D2: die uebrigen Listen als Tabelle
+        for (final seite in ['anschluesse', 'vlan', 'vpn', 'mail']) {
+          await t.tap(find.byKey(Key('tk-navi-$seite')));
+          await t.pumpAndSettle();
+          await foto(t, 'rosenweg-internet-technik-$name-$seite.png');
+        }
       }
     }
   }, skip: ziel == null);

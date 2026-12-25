@@ -8,6 +8,7 @@ import '../daten_technik_mail.dart';
 import '../daten_technik_ports.dart' show tkZeit;
 import '../daten_web.dart';
 import '../dienste.dart';
+import 'technik_liste.dart';
 import 'technik_senden.dart';
 import '../texte.dart';
 
@@ -342,6 +343,126 @@ class _TkMailSeiteState extends State<TkMailSeite> {
     if (mounted) await _laden();
   }
 
+  // ── Listen: Stand als Wort, die Karten ───────────────────────────────────
+
+  /// Stand einer eigenen Mail-Domain als ein Wort fuer Tabelle, Suche und Sortierung.
+  static String _relayStand(TkMailRelay r) => switch (r.status) {
+        'approved' => r.aktiv ? Stand.laeuftKurz : Stand.bewilligtKurz,
+        '' => r.aktiv ? Stand.laeuftKurz : 'inaktiv',
+        _ => r.statusText,
+      };
+
+  static StatusArt _relayArt(TkMailRelay r) => switch (r.status) {
+        'approved' => r.aktiv ? StatusArt.gut : StatusArt.grau,
+        'rejected' => StatusArt.schlecht,
+        'pending_admin' => StatusArt.info,
+        '' => r.aktiv ? StatusArt.gut : StatusArt.grau,
+        _ => StatusArt.warn,
+      };
+
+  static StatusArt _boxArt(TkMailbox m) => switch (m.status) { 'approved' => StatusArt.gut, 'pending' => StatusArt.warn, 'rejected' => StatusArt.schlecht, _ => StatusArt.grau };
+
+  /// Die Karte einer eigenen Mail-Domain mit allen Angaben und Knoepfen – in der Liste (schmal) und neben der Tabelle dieselbe.
+  Widget _relayKarte(TkMailRelay r) {
+    final f = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
+    final grau = t.bodySmall?.copyWith(color: f.onSurfaceVariant);
+    return Card(
+      key: ValueKey('relay-${r.id}'),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SelectableText(r.domain, style: _fest.merge(t.titleSmall)),
+          const SizedBox(height: 4),
+          Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            if (r.statusText.isNotEmpty)
+              StatusSchild(r.statusText, art: switch (r.status) { 'approved' => StatusArt.gut, 'rejected' => StatusArt.schlecht, 'pending_admin' => StatusArt.info, _ => StatusArt.warn }),
+            StatusSchild(r.aktiv ? 'aktiv' : 'inaktiv', art: r.aktiv ? StatusArt.gut : StatusArt.grau),
+            if (r.verwaltet) const StatusSchild('Rosenweg-managed', art: StatusArt.info),
+            if (r.smarthost) const StatusSchild('Smarthost', art: StatusArt.info),
+            if (r.versendet != null) Tooltip(message: 'Ausgehende Mails diesen Monat (über PMG › SMTP2GO)', child: Text('${r.versendet} versendet', style: t.bodySmall)),
+          ]),
+          Text('Besitzer: ${r.besitzer ?? '—'}', style: grau),
+          SelectableText('› ${r.zielHost}:${r.zielPort}${r.zielMx ? ' · MX-Lookup' : ''}', style: _fest.merge(t.bodySmall)),
+          if (r.dkimSelector != null) Text('DKIM-Selector: ${r.dkimSelector}', style: grau),
+          for (final z in r.tcp) SelectableText(z, style: _fest.merge(t.bodySmall)),
+          if (r.gruppen.isNotEmpty) Text('Erlaubte Gruppen: ${r.gruppen.join(', ')}', style: grau),
+          if (r.smarthost) ...[
+            const SizedBox(height: 6),
+            Row(children: [
+              Expanded(
+                child: Text('Ausgang über SMTP2GO · DKIM: ${r.dkimGeprueft ? 'geprüft' : 'offen'} · Return-Path: ${r.rueckwegGeprueft ? 'geprüft' : 'offen'}',
+                    style: t.bodySmall?.copyWith(color: r.smarthostFertig ? RosenwegFarben.gut : f.tertiary, fontWeight: FontWeight.w600)),
+              ),
+              TextButton(onPressed: () => _relaySmarthost(r), child: const Text('Neu prüfen')),
+            ]),
+            if (!r.smarthostFertig && r.eintraege.isNotEmpty) ...[
+              Text('Die Besitzerin trägt diese Einträge in ihrer DNS-Zone ein:', style: t.bodySmall),
+              for (final e in r.eintraege) SelectableText('${e.zweck} · ${e.typ} · ${e.name} › ${e.wert}', style: _fest.merge(t.bodySmall)),
+            ],
+            if (r.letztePruefung != null) Text('Zuletzt geprüft: ${tkZeit(r.letztePruefung)}', style: grau),
+          ],
+          if (r.grund != null) Text(r.grund!, style: grau?.copyWith(fontStyle: FontStyle.italic)),
+          if (r.notizen != null) Text(r.notizen!, style: grau),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Wrap(spacing: 4, alignment: WrapAlignment.end, children: [
+              if (r.status == 'pending_dns') TextButton(onPressed: () => _relayMx(r), child: const Text('MX prüfen')),
+              if (r.status.isNotEmpty && r.status != 'approved') TextButton(onPressed: () => _relayGenehmigen(r), child: const Text(Tun.bewilligen)),
+              TextButton(onPressed: () => _relayDialog(r), child: const Text('Bearbeiten')),
+              TextButton(onPressed: () => _relayLoeschen(r), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text(Tun.loeschen)),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  /// Die Karte einer Mailbox bzw. eines Antrags mit allen Angaben und Knoepfen.
+  Widget _boxKarte(TkMailbox m) {
+    final f = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
+    final grau = t.bodySmall?.copyWith(color: f.onSurfaceVariant);
+    return Card(
+      key: ValueKey('mailbox-${m.id}'),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SelectableText(m.adresse, style: _fest.merge(t.titleSmall)),
+          const SizedBox(height: 4),
+          Wrap(spacing: 6, runSpacing: 4, children: [
+            StatusSchild(m.statusText, art: switch (m.status) { 'approved' => StatusArt.gut, 'pending' => StatusArt.warn, 'rejected' => StatusArt.schlecht, _ => StatusArt.grau }),
+            if (m.auto) const StatusSchild('auto', art: StatusArt.info),
+            if (m.geteilt && m.status == 'approved') const StatusSchild('geteilt', art: StatusArt.info),
+          ]),
+          Text('Antragsteller: ${m.antragsteller ?? '—'}${m.zugeordnet != null && m.zugeordnet != m.antragsteller ? ' · zugeordnet: ${m.zugeordnet}' : ''}', style: grau),
+          Text([if (m.name != null) 'Name: ${m.name}', 'Quota: ${m.quotaMb} MB', if (m.bearbeitetVon != null) 'Bearbeitet: ${m.bearbeitetVon}'].join(' · '), style: t.bodySmall),
+          if (m.notizen != null) Text(m.notizen!, style: grau?.copyWith(fontStyle: FontStyle.italic)),
+          if (m.grund != null) Text('Grund: ${m.grund}', style: t.bodySmall?.copyWith(color: f.error)),
+          if (m.geteilt && m.passwort != null)
+            Wrap(spacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              Text('Anfangspasswort (geteilte Mailbox): ••••••••', style: t.bodySmall),
+              TextButton(onPressed: () => _passwortZeigen(m.adresse, m.passwort!), child: const Text('Anzeigen')),
+              TextButton(onPressed: () => _boxVerbergen(m), child: const Text('Notiert – verbergen')),
+            ])
+          else if (!m.geteilt && m.hatPasswort && m.status == 'approved')
+            Text('Das Anfangspasswort liegt für die Person bereit (die Technik sieht es nicht).', style: grau?.copyWith(fontStyle: FontStyle.italic)),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Wrap(spacing: 4, alignment: WrapAlignment.end, children: [
+              if (m.status == 'pending') ...[
+                TextButton(onPressed: () => _boxGenehmigen(m), child: const Text(Tun.bewilligen)),
+                TextButton(onPressed: () => _boxAblehnen(m), child: const Text(Tun.ablehnen)),
+              ],
+              if (m.status == 'approved') TextButton(onPressed: () => _boxPasswort(m), child: const Text('Passwort neu')),
+              if (m.status == 'approved' || m.status == 'pending') TextButton(onPressed: () => _boxLoeschen(m), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text(Tun.loeschen)),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_fehler != null) return widget.fehlerAnzeige(_fehler!, _laden);
@@ -395,57 +516,35 @@ class _TkMailSeiteState extends State<TkMailSeite> {
           FilledButton.icon(onPressed: _relayDialog, icon: const Icon(Icons.add), label: const Text('Mail-Domain erfassen')),
         ]),
         const SizedBox(height: 8),
-        if (relays.isEmpty) Text('Noch keine eigenen Mail-Domains erfasst.', style: TextStyle(color: f.onSurfaceVariant, fontStyle: FontStyle.italic)),
-        for (final r in relays)
-          Card(
-            key: ValueKey('relay-${r.id}'),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                SelectableText(r.domain, style: _fest.merge(t.titleSmall)),
-                const SizedBox(height: 4),
-                Wrap(spacing: 6, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                  if (r.statusText.isNotEmpty)
-                    StatusSchild(r.statusText, art: switch (r.status) { 'approved' => StatusArt.gut, 'rejected' => StatusArt.schlecht, 'pending_admin' => StatusArt.info, _ => StatusArt.warn }),
-                  StatusSchild(r.aktiv ? 'aktiv' : 'inaktiv', art: r.aktiv ? StatusArt.gut : StatusArt.grau),
-                  if (r.verwaltet) const StatusSchild('Rosenweg-managed', art: StatusArt.info),
-                  if (r.smarthost) const StatusSchild('Smarthost', art: StatusArt.info),
-                  if (r.versendet != null) Tooltip(message: 'Ausgehende Mails diesen Monat (über PMG › SMTP2GO)', child: Text('${r.versendet} versendet', style: t.bodySmall)),
-                ]),
-                Text('Besitzer: ${r.besitzer ?? '—'}', style: grau),
-                SelectableText('› ${r.zielHost}:${r.zielPort}${r.zielMx ? ' · MX-Lookup' : ''}', style: _fest.merge(t.bodySmall)),
-                if (r.dkimSelector != null) Text('DKIM-Selector: ${r.dkimSelector}', style: grau),
-                for (final z in r.tcp) SelectableText(z, style: _fest.merge(t.bodySmall)),
-                if (r.gruppen.isNotEmpty) Text('Erlaubte Gruppen: ${r.gruppen.join(', ')}', style: grau),
-                if (r.smarthost) ...[
-                  const SizedBox(height: 6),
-                  Row(children: [
-                    Expanded(
-                      child: Text('Ausgang über SMTP2GO · DKIM: ${r.dkimGeprueft ? 'geprüft' : 'offen'} · Return-Path: ${r.rueckwegGeprueft ? 'geprüft' : 'offen'}',
-                          style: t.bodySmall?.copyWith(color: r.smarthostFertig ? RosenwegFarben.gut : f.tertiary, fontWeight: FontWeight.w600)),
-                    ),
-                    TextButton(onPressed: () => _relaySmarthost(r), child: const Text('Neu prüfen')),
-                  ]),
-                  if (!r.smarthostFertig && r.eintraege.isNotEmpty) ...[
-                    Text('Die Besitzerin trägt diese Einträge in ihrer DNS-Zone ein:', style: t.bodySmall),
-                    for (final e in r.eintraege) SelectableText('${e.zweck} · ${e.typ} · ${e.name} › ${e.wert}', style: _fest.merge(t.bodySmall)),
-                  ],
-                  if (r.letztePruefung != null) Text('Zuletzt geprüft: ${tkZeit(r.letztePruefung)}', style: grau),
-                ],
-                if (r.grund != null) Text(r.grund!, style: grau?.copyWith(fontStyle: FontStyle.italic)),
-                if (r.notizen != null) Text(r.notizen!, style: grau),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Wrap(spacing: 4, alignment: WrapAlignment.end, children: [
-                    if (r.status == 'pending_dns') TextButton(onPressed: () => _relayMx(r), child: const Text('MX prüfen')),
-                    if (r.status.isNotEmpty && r.status != 'approved') TextButton(onPressed: () => _relayGenehmigen(r), child: const Text(Tun.bewilligen)),
-                    TextButton(onPressed: () => _relayDialog(r), child: const Text('Bearbeiten')),
-                    TextButton(onPressed: () => _relayLoeschen(r), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text(Tun.loeschen)),
-                  ]),
-                ),
-              ]),
-            ),
-          ),
+        TkListe<TkMailRelay>(
+          name: 'relay',
+          eintraege: relays,
+          schluessel: (r) => r.id,
+          leerText: 'Noch keine eigenen Mail-Domains erfasst.',
+          suchText: (r) => '#${r.id} ${r.domain} ${r.besitzer ?? ''} ${r.zielHost}:${r.zielPort} ${_relayStand(r)} ${r.verwaltet ? 'Rosenweg-managed' : ''} ${r.smarthost ? 'Smarthost' : ''} ${r.notizen ?? ''}',
+          filter: [
+            TkListenFilter(id: 'offen', titel: 'Braucht die Technik', passt: (r) => r.status == 'pending_admin'),
+            TkListenFilter(id: 'mx', titel: 'MX wird geprüft', passt: (r) => r.status == 'pending_dns'),
+            TkListenFilter(id: 'laeuft', titel: Stand.laeuft, passt: (r) => r.aktiv),
+            TkListenFilter(id: 'smarthost', titel: 'Versand über den Rosenweg', passt: (r) => r.smarthost),
+          ],
+          sortWert: {'versendet': (r) => r.versendet},
+          spalten: [
+            ListenSpalte(id: 'nr', titel: 'Nr.', text: (r) => '${r.id}', breite: 56, sortierbar: true),
+            ListenSpalte(id: 'domain', titel: 'Domain', text: (r) => r.domain, flex: 4, sortierbar: true),
+            ListenSpalte(id: 'wer', titel: 'Besitzer', text: (r) => r.besitzer ?? '', flex: 4, sortierbar: true),
+            ListenSpalte(id: 'ziel', titel: 'Ziel', text: (r) => '${r.zielHost}:${r.zielPort}', flex: 4),
+            ListenSpalte(id: 'versendet', titel: 'Versendet', text: (r) => r.versendet == null ? '' : '${r.versendet}', breite: 84, sortierbar: true),
+            ListenSpalte(
+                id: 'stand',
+                titel: 'Stand',
+                breite: 132,
+                sortierbar: true,
+                text: _relayStand,
+                zelle: (_, r) => Align(alignment: Alignment.centerLeft, child: StatusSchild(_relayStand(r), art: _relayArt(r)))),
+          ],
+          karte: (context, r) => _relayKarte(r),
+        ),
         const SizedBox(height: 24),
         Row(children: [
           Expanded(
@@ -457,46 +556,35 @@ class _TkMailSeiteState extends State<TkMailSeite> {
           FilledButton.tonalIcon(onPressed: _boxErstellen, icon: const Icon(Icons.add), label: const Text('Mailbox direkt erstellen')),
         ]),
         const SizedBox(height: 8),
-        if (boxen.isEmpty) Text('Keine Anträge.', style: TextStyle(color: f.onSurfaceVariant, fontStyle: FontStyle.italic)),
-        for (final m in boxen)
-          Card(
-            key: ValueKey('mailbox-${m.id}'),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                SelectableText(m.adresse, style: _fest.merge(t.titleSmall)),
-                const SizedBox(height: 4),
-                Wrap(spacing: 6, runSpacing: 4, children: [
-                  StatusSchild(m.statusText, art: switch (m.status) { 'approved' => StatusArt.gut, 'pending' => StatusArt.warn, 'rejected' => StatusArt.schlecht, _ => StatusArt.grau }),
-                  if (m.auto) const StatusSchild('auto', art: StatusArt.info),
-                  if (m.geteilt && m.status == 'approved') const StatusSchild('geteilt', art: StatusArt.info),
-                ]),
-                Text('Antragsteller: ${m.antragsteller ?? '—'}${m.zugeordnet != null && m.zugeordnet != m.antragsteller ? ' · zugeordnet: ${m.zugeordnet}' : ''}', style: grau),
-                Text([if (m.name != null) 'Name: ${m.name}', 'Quota: ${m.quotaMb} MB', if (m.bearbeitetVon != null) 'Bearbeitet: ${m.bearbeitetVon}'].join(' · '), style: t.bodySmall),
-                if (m.notizen != null) Text(m.notizen!, style: grau?.copyWith(fontStyle: FontStyle.italic)),
-                if (m.grund != null) Text('Grund: ${m.grund}', style: t.bodySmall?.copyWith(color: f.error)),
-                if (m.geteilt && m.passwort != null)
-                  Wrap(spacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                    Text('Anfangspasswort (geteilte Mailbox): ••••••••', style: t.bodySmall),
-                    TextButton(onPressed: () => _passwortZeigen(m.adresse, m.passwort!), child: const Text('Anzeigen')),
-                    TextButton(onPressed: () => _boxVerbergen(m), child: const Text('Notiert – verbergen')),
-                  ])
-                else if (!m.geteilt && m.hatPasswort && m.status == 'approved')
-                  Text('Das Anfangspasswort liegt für die Person bereit (die Technik sieht es nicht).', style: grau?.copyWith(fontStyle: FontStyle.italic)),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Wrap(spacing: 4, alignment: WrapAlignment.end, children: [
-                    if (m.status == 'pending') ...[
-                      TextButton(onPressed: () => _boxGenehmigen(m), child: const Text(Tun.bewilligen)),
-                      TextButton(onPressed: () => _boxAblehnen(m), child: const Text(Tun.ablehnen)),
-                    ],
-                    if (m.status == 'approved') TextButton(onPressed: () => _boxPasswort(m), child: const Text('Passwort neu')),
-                    if (m.status == 'approved' || m.status == 'pending') TextButton(onPressed: () => _boxLoeschen(m), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text(Tun.loeschen)),
-                  ]),
-                ),
-              ]),
-            ),
-          ),
+        TkListe<TkMailbox>(
+          name: 'mailbox',
+          eintraege: boxen,
+          schluessel: (m) => m.id,
+          leerText: 'Keine Anträge.',
+          suchText: (m) => '#${m.id} ${m.adresse} ${m.antragsteller ?? ''} ${m.zugeordnet ?? 'geteilte Mailbox'} ${m.name ?? ''} ${m.statusText} ${m.notizen ?? ''}',
+          filter: [
+            TkListenFilter(id: 'offen', titel: 'Braucht die Technik', passt: (m) => m.status == 'pending'),
+            TkListenFilter(id: 'laeuft', titel: Stand.laeuft, passt: (m) => m.status == 'approved'),
+            TkListenFilter(id: 'abgelehnt', titel: Stand.abgelehnt, passt: (m) => m.status == 'rejected'),
+            TkListenFilter(id: 'geteilt', titel: 'Geteilte Mailbox', passt: (m) => m.geteilt),
+          ],
+          sortWert: {'platz': (m) => m.quotaMb},
+          spalten: [
+            ListenSpalte(id: 'nr', titel: 'Nr.', text: (m) => '${m.id}', breite: 56, sortierbar: true),
+            ListenSpalte(id: 'adresse', titel: 'Adresse', text: (m) => m.adresse, flex: 4, sortierbar: true),
+            ListenSpalte(id: 'wer', titel: 'Person', text: (m) => m.zugeordnet ?? 'geteilte Mailbox', flex: 4, sortierbar: true),
+            ListenSpalte(id: 'name', titel: 'Name', text: (m) => m.name ?? '', flex: 3, sortierbar: true),
+            ListenSpalte(id: 'platz', titel: 'Platz', text: (m) => '${m.quotaMb} MB', breite: 84, sortierbar: true),
+            ListenSpalte(
+                id: 'stand',
+                titel: 'Stand',
+                breite: 96,
+                sortierbar: true,
+                text: (m) => m.statusText,
+                zelle: (_, m) => Align(alignment: Alignment.centerLeft, child: StatusSchild(m.statusText, art: _boxArt(m)))),
+          ],
+          karte: (context, m) => _boxKarte(m),
+        ),
       ]),
     );
   }

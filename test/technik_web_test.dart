@@ -99,6 +99,9 @@ void main() {
     expect(schreibend(a), isEmpty);
     await t.enterText(find.byKey(const ValueKey('rp-host')), 'Wiki.Rosenweg4303.example');
     await t.enterText(find.byKey(const ValueKey('rp-be')), 'http://10.0.9.40:3000');
+    // Pflichtfelder stehen oben; der Rest liegt zugeklappt unter «Weitere Angaben»
+    expect(find.byKey(const ValueKey('rp-strip')), findsNothing);
+    await tippen(t, find.text('Weitere Angaben'));
     await t.enterText(find.byKey(const ValueKey('rp-strip')), '/wiki');
     await t.enterText(find.byKey(const ValueKey('rp-rate')), '60');
     await tippen(t, find.text('Anmeldung mit dem Rosenweg-Konto (authentik, nur HTTP)'));
@@ -116,6 +119,7 @@ void main() {
     await tippen(t, inRoute(71, 'Bearbeiten'));
     expect(find.text('Webadresse bearbeiten (Reverse-Proxy)'), findsOneWidget);
     expect(t.widget<TextField>(find.byKey(const ValueKey('rp-host'))).controller!.text, 'tool.rosenweg4303.example');
+    // weicht etwas von der Vorgabe ab (hier die Grenze je Minute), ist der Teil schon aufgeklappt
     expect(t.widget<TextField>(find.byKey(const ValueKey('rp-rate'))).controller!.text, '120');
     await tippen(t, find.byKey(const ValueKey('rp-proto')));
     await t.tap(find.text('TCP SNI-Passthrough (Mail/IMAPS)').last);

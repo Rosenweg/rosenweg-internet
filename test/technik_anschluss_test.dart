@@ -11,13 +11,21 @@ import 'package:rosenweg_internet/dienste.dart';
 import 'package:rosenweg_internet/seiten/haupt.dart';
 import 'technik_hilfe.dart';
 
+/// Klappt «Weitere Angaben» im Formular auf, falls es zu ist.
+Future<void> weitere(WidgetTester t) async {
+  if (find.text('Notizen').evaluate().isNotEmpty) return;
+  await t.ensureVisible(find.byKey(const ValueKey('tk-weitere-angaben')));
+  await t.tap(find.byKey(const ValueKey('tk-weitere-angaben')));
+  await t.pumpAndSettle();
+}
+
 void main() {
   setUpAll(() => Protokoll.nurKonsole = true);
 
   /// Die App nach der Anmeldung als Technik, Bereich «Technik», Seite «Anschlüsse» offen.
   Future<Attrappe> zeigen(WidgetTester t, {String? reiter = 'Anschlüsse', void Function(Attrappe a)? vorher}) async {
-    // breit genug fuer alle Reiter der Technik (die Testschrift laeuft weit), aber noch die Handy-Anordnung
-    t.view.physicalSize = const Size(800, 4000);
+    // Handy-Anordnung und schmaler als die Tabelle der Listen (tkTabelleAb): die Karten stehen untereinander
+    t.view.physicalSize = const Size(690, 4000);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     final a = Attrappe()..technik = true;
@@ -161,6 +169,9 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Neuen Anschluss erfassen'), findsOneWidget);
     expect(find.text('Adressen: erst nach dem Anlegen des Anschlusses.'), findsOneWidget);
+    // Selten Gebrauchtes steht zugeklappt unter «Weitere Angaben»
+    expect(find.text('MAC (alt, sperrt die Dose)'), findsNothing);
+    await weitere(t);
     expect(find.text('MAC (alt, sperrt die Dose)'), findsOneWidget);
     await t.tap(find.widgetWithText(FilledButton, 'Speichern'));
     await t.pumpAndSettle();
@@ -271,6 +282,7 @@ void main() {
     expect(zeile('100.64.99.51', 'eintragen'), findsOneWidget);
 
     // Gastnetz zuschalten und speichern: die alten Felder bleiben unberuehrt
+    await weitere(t);
     await t.tap(find.byKey(const ValueKey('tk-gastnetz')));
     await t.pump();
     await t.tap(find.widgetWithText(FilledButton, 'Speichern'));
@@ -295,6 +307,7 @@ void main() {
     await t.tap(inKarte('anschluss-6', 'Bearbeiten'));
     await t.pumpAndSettle();
     expect(find.text('Kein Adressblock zugeteilt — feste Adresse unten (alt).'), findsOneWidget);
+    // dort steht schon etwas: «Weitere Angaben» ist gleich offen
     expect(t.widget<TextField>(find.widgetWithText(TextField, 'MAC (alt, sperrt die Dose)')).controller!.text, '02:aa:00:00:00:06');
     expect(t.widget<TextField>(find.widgetWithText(TextField, 'Feste Adresse (optional)')).controller!.text, '100.64.139.200');
     await t.tap(find.text('Abbrechen'));

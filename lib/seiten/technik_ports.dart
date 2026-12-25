@@ -228,7 +228,6 @@ class _TkPortSeiteState extends State<TkPortSeite> {
           eintraege: d.liste,
           schluessel: (p) => p.id,
           leerText: 'Keine Portweiterleitungen.',
-          suchHinweis: 'Suchen: Name, Person, Wohnung, Adresse, Port',
           suchText: (p) => '#${p.id} ${p.basis.bezeichnung} ${p.erstelltVon ?? ''} ${p.zielText} ${p.wegText} ${p.umfangText} ${Stand.von(p.status, kurz: true)}',
           filter: [
             TkListenFilter(id: 'offen', titel: 'Braucht die Technik', passt: (p) => p.offen),

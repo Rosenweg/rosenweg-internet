@@ -17,7 +17,8 @@ void main() {
   /// Die App nach der Anmeldung als Technik, Bereich «Technik», Reiter «Portweiterleitungen» offen.
   Future<Attrappe> zeigen(WidgetTester t, {void Function(Attrappe a)? vorher}) async {
     // breit genug fuer alle Reiter der Technik (die Testschrift laeuft weit), aber noch die Handy-Anordnung
-    t.view.physicalSize = const Size(800, 4000);
+    // schmaler als die Tabelle der Listen (tkTabelleAb): die Karten stehen untereinander
+    t.view.physicalSize = const Size(690, 4000);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     final a = Attrappe()..technik = true;

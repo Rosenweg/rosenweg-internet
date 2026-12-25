@@ -10,6 +10,7 @@ import '../daten_technik_ports.dart' show tkFehlerText, tkZeit;
 import '../daten_technik_vpn.dart';
 import '../dienste.dart';
 import '../qr_bild.dart';
+import 'technik_liste.dart';
 import 'technik_senden.dart';
 import '../texte.dart';
 
@@ -227,6 +228,52 @@ class _TkVpnSeiteState extends State<TkVpnSeite> {
     }
   }
 
+  /// Stand als Wort fuer Tabelle, Suche und Filter.
+  /// Dasselbe Wort wie in der Karte.
+  static String _stand(TkVpnKonto k) => k.zustand;
+
+  /// Die Karte eines VPN-Kontos mit allen Angaben und Knoepfen – in der Liste (schmal) und neben der Tabelle dieselbe.
+  Widget _karte(TkVpnKonto k) {
+    final f = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
+    final grau = t.bodySmall?.copyWith(color: f.onSurfaceVariant);
+    return Card(
+      key: ValueKey('vpn-${k.id}'),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: Text(k.email ?? '?', style: t.titleSmall)),
+            Tooltip(message: k.gesperrtGrund ?? '', child: StatusSchild(k.zustand, art: k.aktiv && !k.gesperrt ? StatusArt.gut : StatusArt.schlecht)),
+          ]),
+          Row(children: [
+            Flexible(child: Text(k.bezeichnung ?? '—', style: k.bezeichnung == null ? TextStyle(color: f.onSurfaceVariant, fontStyle: FontStyle.italic) : null)),
+            IconButton(tooltip: 'Bezeichnung ändern', visualDensity: VisualDensity.compact, onPressed: () => _umbenennen(k), icon: const Icon(Icons.edit_outlined, size: 18)),
+          ]),
+          SelectableText('Heim-VLAN ${k.vlan ?? '—'} · IP ${k.ip ?? '—'}', style: _fest.merge(t.bodySmall)),
+          if (k.schluessel == 'geraet')
+            Text('Schlüssel: nur auf dem Gerät', style: t.bodySmall?.copyWith(color: RosenwegFarben.gut))
+          else if (k.schluessel == 'server')
+            Text('Schlüssel: Rückfall – der private Schlüssel liegt auf dem Server', style: t.bodySmall?.copyWith(color: f.tertiary)),
+          if (k.gesperrt && k.gesperrtGrund != null) Text('Grund der Sperre: ${k.gesperrtGrund}', style: t.bodySmall),
+          Text('Zuletzt verbunden (Handshake): ${k.letzterKontakt != null ? tkZeit(k.letzterKontakt) : '—'}', style: grau),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Wrap(spacing: 4, alignment: WrapAlignment.end, children: [
+              if (k.abrufbar)
+                Tooltip(
+                  message: 'Konfiguration und QR-Code – bei fremden Konten wird das protokolliert',
+                  child: TextButton(onPressed: () => _konfiguration(k), child: const Text('Konfiguration / QR')),
+                ),
+              if (!k.gesperrt) Tooltip(message: 'Der Zugang geht nicht mehr, der Eintrag bleibt', child: TextButton(onPressed: () => _sperren(k), child: const Text(Tun.sperren))),
+              TextButton(onPressed: () => _loeschen(k), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text(Tun.loeschen)),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_fehler != null) return widget.fehlerAnzeige(_fehler!, _laden);
@@ -245,43 +292,35 @@ class _TkVpnSeiteState extends State<TkVpnSeite> {
         const SizedBox(height: 8),
         Align(alignment: Alignment.centerRight, child: FilledButton.icon(onPressed: _neu, icon: const Icon(Icons.add), label: const Text('VPN-Konto anlegen'))),
         const SizedBox(height: 8),
-        if (liste.isEmpty) Text('Keine VPN-Konten.', style: TextStyle(color: f.onSurfaceVariant, fontStyle: FontStyle.italic)),
-        for (final k in liste)
-          Card(
-            key: ValueKey('vpn-${k.id}'),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Expanded(child: Text(k.email ?? '?', style: t.titleSmall)),
-                  Tooltip(message: k.gesperrtGrund ?? '', child: StatusSchild(k.zustand, art: k.aktiv && !k.gesperrt ? StatusArt.gut : StatusArt.schlecht)),
-                ]),
-                Row(children: [
-                  Flexible(child: Text(k.bezeichnung ?? '—', style: k.bezeichnung == null ? TextStyle(color: f.onSurfaceVariant, fontStyle: FontStyle.italic) : null)),
-                  IconButton(tooltip: 'Bezeichnung ändern', visualDensity: VisualDensity.compact, onPressed: () => _umbenennen(k), icon: const Icon(Icons.edit_outlined, size: 18)),
-                ]),
-                SelectableText('Heim-VLAN ${k.vlan ?? '—'} · IP ${k.ip ?? '—'}', style: _fest.merge(t.bodySmall)),
-                if (k.schluessel == 'geraet')
-                  Text('Schlüssel: nur auf dem Gerät', style: t.bodySmall?.copyWith(color: RosenwegFarben.gut))
-                else if (k.schluessel == 'server')
-                  Text('Schlüssel: Rückfall – der private Schlüssel liegt auf dem Server', style: t.bodySmall?.copyWith(color: f.tertiary)),
-                if (k.gesperrt && k.gesperrtGrund != null) Text('Grund der Sperre: ${k.gesperrtGrund}', style: t.bodySmall),
-                Text('Zuletzt verbunden (Handshake): ${k.letzterKontakt != null ? tkZeit(k.letzterKontakt) : '—'}', style: grau),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Wrap(spacing: 4, alignment: WrapAlignment.end, children: [
-                    if (k.abrufbar)
-                      Tooltip(
-                        message: 'Konfiguration und QR-Code – bei fremden Konten wird das protokolliert',
-                        child: TextButton(onPressed: () => _konfiguration(k), child: const Text('Konfiguration / QR')),
-                      ),
-                    if (!k.gesperrt) Tooltip(message: 'Der Zugang geht nicht mehr, der Eintrag bleibt', child: TextButton(onPressed: () => _sperren(k), child: const Text(Tun.sperren))),
-                    TextButton(onPressed: () => _loeschen(k), style: TextButton.styleFrom(foregroundColor: f.error), child: const Text(Tun.loeschen)),
-                  ]),
-                ),
-              ]),
-            ),
-          ),
+        TkListe<TkVpnKonto>(
+          name: 'vpn',
+          eintraege: liste,
+          schluessel: (k) => k.id,
+          leerText: 'Keine VPN-Konten.',
+          suchText: (k) => '#${k.id} ${k.email ?? ''} ${k.bezeichnung ?? ''} ${k.ip ?? ''} VLAN ${k.vlan ?? ''} ${_stand(k)} ${k.gesperrtGrund ?? ''}',
+          filter: [
+            TkListenFilter(id: 'laeuft', titel: 'Aktiv', passt: (k) => k.aktiv && !k.gesperrt),
+            TkListenFilter(id: 'gesperrt', titel: Stand.gesperrt, passt: (k) => k.gesperrt),
+            TkListenFilter(id: 'nie', titel: 'Nie verbunden', passt: (k) => k.letzterKontakt == null),
+          ],
+          sortWert: {'zuletzt': (k) => k.letzterKontakt},
+          spalten: [
+            ListenSpalte(id: 'nr', titel: 'Nr.', text: (k) => '${k.id}', breite: 56, sortierbar: true),
+            ListenSpalte(id: 'wer', titel: 'Person', text: (k) => k.email ?? '', flex: 4, sortierbar: true),
+            ListenSpalte(id: 'name', titel: 'Bezeichnung', text: (k) => k.bezeichnung ?? '', flex: 3, sortierbar: true),
+            ListenSpalte(id: 'vlan', titel: 'Heim-VLAN', text: (k) => '${k.vlan ?? ''}', breite: 84, sortierbar: true),
+            ListenSpalte(id: 'ip', titel: 'IP', text: (k) => k.ip ?? '', flex: 3),
+            ListenSpalte(id: 'zuletzt', titel: 'Zuletzt verbunden', text: (k) => k.letzterKontakt != null ? tkZeit(k.letzterKontakt) : '', flex: 3, sortierbar: true),
+            ListenSpalte(
+                id: 'stand',
+                titel: 'Stand',
+                breite: 96,
+                sortierbar: true,
+                text: _stand,
+                zelle: (_, k) => Align(alignment: Alignment.centerLeft, child: StatusSchild(_stand(k), art: k.aktiv && !k.gesperrt ? StatusArt.gut : StatusArt.schlecht))),
+          ],
+          karte: (context, k) => _karte(k),
+        ),
         const SizedBox(height: 16),
         Wrap(spacing: 8, runSpacing: 4, children: [
           TextButton.icon(onPressed: _wohnsitzLaedt ? null : _wohnsitzPruefen, icon: const Icon(Icons.person_search_outlined, size: 18), label: const Text('Zugänge ohne Wohnsitz prüfen')),

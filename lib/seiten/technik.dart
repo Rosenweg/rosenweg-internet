@@ -15,6 +15,8 @@ import '../dienste.dart';
 import 'technik_anschluss.dart';
 import 'technik_ap.dart';
 import 'technik_appstand.dart';
+import 'technik_aufgaben.dart';
+import 'technik_navi.dart';
 import 'technik_mail.dart';
 import 'technik_berichte.dart';
 import 'technik_meldungen.dart';
@@ -29,8 +31,10 @@ import 'technik_web.dart';
 import 'technik_senden.dart';
 import '../texte.dart';
 
-/// Technik-Sicht (wie isp-admin.html): Reiter wie im Web, je mit Zaehler der offenen Antraege.
-/// Der Reiter erscheint nur fuer Technik und Praesident (Haupt); die Rechte prueft allein der
+/// Technik-Sicht (wie isp-admin.html). Seit Welle D1 zwei Ebenen statt 21 Reitern: «Aufgaben» als
+/// Start (alles Offene), darunter fuenf Gruppen mit ihren Seiten ([TechnikNavi]). Die Zaehler der
+/// Seiten stehen sofort da; laesst sich einer nicht laden, zeigt die Marke «?» statt nichts.
+/// Der Bereich erscheint nur fuer Technik und Praesident (Haupt); die Rechte prueft allein der
 /// Server. Die Seite haelt nichts fest: nach Abmelden oder Personenwechsel verschwindet sie
 /// samt Inhalt aus dem Baum.
 class TechnikSeite extends StatefulWidget {
@@ -43,20 +47,27 @@ class TechnikSeite extends StatefulWidget {
 }
 
 class _TechnikSeiteState extends State<TechnikSeite> {
-  int _erschl = 0;
-  int _netze = 0;
-  int _pf = 0;
-  int _v6 = 0;
-  int _allg = 0;
-  int _maint = 0;
-  int _pve = 0;
-  int _appstand = 0;
-  int _problem = 0;
+  /// Offene Seite; «Zur Seite» in den Aufgaben setzt sie.
+  final _gewaehlt = ValueNotifier<String>('aufgaben');
+
+  /// Zaehler je Seite (ID der Seite).
+  final _zahl = <String, int>{};
+
+  /// Seiten, deren Zaehler sich nicht laden liess.
+  final _unbekannt = <String>{};
 
   bool get _nurTechnik => tkNurTechnik(widget.api.gruppen?.call() ?? const []);
 
-  void _zaehler(void Function() setzen) {
-    if (mounted) setState(setzen);
+  void _setze(String id, int? n) {
+    if (!mounted) return;
+    setState(() {
+      if (n == null) {
+        _unbekannt.add(id);
+      } else {
+        _zahl[id] = n;
+        _unbekannt.remove(id);
+      }
+    });
   }
 
   @override
@@ -65,138 +76,101 @@ class _TechnikSeiteState extends State<TechnikSeite> {
     _zaehlerLaden();
   }
 
-  /// Wie im Web stehen die Zaehler aller Reiter sofort da, nicht erst nach dem Oeffnen. Fehler
-  /// zeigt der Reiter selbst, sobald er offen ist.
-  Future<void> _zaehlerLaden() async {
+  @override
+  void dispose() {
+    _gewaehlt.dispose();
+    super.dispose();
+  }
+
+  Future<void> _einer(String id, Future<int> Function() holen) async {
     try {
-      final d = await widget.api.tkAllgemein();
-      _zaehler(() => _allg = d.offen);
-    } catch (_) {}
-    try {
-      final d = await widget.api.tkNetzAntraege();
-      _zaehler(() => _netze = d.where((x) => x.offen).length);
-    } catch (_) {}
-    try {
-      final d = await widget.api.tkPortfreigaben();
-      _zaehler(() => _pf = d.offen);
-    } catch (_) {}
-    try {
-      final d = await widget.api.tkV6Antraege();
-      _zaehler(() => _v6 = d.offen);
-    } catch (_) {}
-    try {
-      final d = await widget.api.tkWartungen();
-      _zaehler(() => _maint = d.where((m) => m.status == 'active').length);
-    } catch (_) {}
-    try {
-      final d = await widget.api.tkHostMeldungen();
-      _zaehler(() => _pve = d.ungelesen);
-    } catch (_) {}
-    try {
-      final d = await widget.api.tkAppsStand();
-      _zaehler(() => _appstand = d.veraltet);
-    } catch (_) {}
-    if (_nurTechnik) {
-      try {
-        final d = await widget.api.tkProblemmeldungen();
-        _zaehler(() => _problem = d.offen);
-      } catch (_) {}
+      _setze(id, await holen());
+    } catch (_) {
+      // Den Fehler selbst zeigt die Seite, sobald sie offen ist; hier nur «?» an der Marke.
+      _setze(id, null);
     }
   }
 
+  /// Die Aufgaben haben neu geladen. Hat sich ihre Zahl geaendert (eben wurde dort entschieden),
+  /// stimmen die Zaehler der Seiten nicht mehr: neu holen.
+  void _aufgabenOffen(int? n) {
+    final alt = _zahl['aufgaben'];
+    _setze('aufgaben', n);
+    if (alt != null && n != null && alt != n) _zaehlerLaden();
+  }
+
+  /// Die Zaehler aller Seiten stehen sofort da, nicht erst nach dem Oeffnen.
+  Future<void> _zaehlerLaden() async {
+    final api = widget.api;
+    await _einer('erschliessung', () async => (await api.tkErschliessung()).where((x) => x.offen).length);
+    await _einer('allgemein', () async => (await api.tkAllgemein()).offen);
+    await _einer('vlan', () async => (await api.tkNetzAntraege()).where((x) => x.offen).length);
+    await _einer('portfreigaben', () async => (await api.tkPortfreigaben()).offen);
+    await _einer('clientrouter', () async => (await api.tkV6Antraege()).offen);
+    await _einer('maint', () async => (await api.tkWartungen()).where((m) => m.status == 'active').length);
+    await _einer('pvemsg', () async => (await api.tkHostMeldungen()).ungelesen);
+    await _einer('appstand', () async => (await api.tkAppsStand()).veraltet);
+    if (_nurTechnik) await _einer('problem', () async => (await api.tkProblemmeldungen()).offen);
+  }
+
+  TkNaviSeite _seite(String id, String titel, IconData symbol, WidgetBuilder seite, {bool sichtbar = true}) =>
+      TkNaviSeite(id: id, titel: titel, symbol: symbol, seite: seite, zaehler: _zahl[id], zaehlerUnbekannt: _unbekannt.contains(id), sichtbar: sichtbar);
+
+  Widget _fehler(Object f, VoidCallback nochmals) => TkFehler(fehler: f, nochmals: nochmals);
+
   @override
-  Widget build(BuildContext context) => ReiterBereich(seiten: [
-        ReiterSeite(
-          reiter: ReiterEintrag(id: 'erschliessung', titel: 'Erschliessung', symbol: Icons.home_work_outlined, zaehler: _erschl),
-          seite: (_) => TkErschliessungSeite(api: widget.api, offen: (n) => _zaehler(() => _erschl = n)),
-        ),
-        ReiterSeite(
-          reiter: ReiterEintrag(id: 'vlan', titel: Wort.eigeneNetze, symbol: Icons.lan_outlined, zaehler: _netze),
-          seite: (_) => TkNetzSeite(
-              api: widget.api, dienste: widget.dienste, offen: (n) => _zaehler(() => _netze = n), fehlerAnzeige: (f, nochmals) => TkFehler(fehler: f, nochmals: nochmals)),
-        ),
-        ReiterSeite(
-          reiter: ReiterEintrag(id: 'portfreigaben', titel: mitFach(Wort.vonAussenKurz, Wort.vonAussenFach), symbol: Icons.swap_horiz, zaehler: _pf),
-          seite: (_) => TkPortSeite(api: widget.api, offen: (n) => _zaehler(() => _pf = n), fehlerAnzeige: (f, nochmals) => TkFehler(fehler: f, nochmals: nochmals)),
-        ),
-        ReiterSeite(
-          reiter: ReiterEintrag(id: 'clientrouter', titel: mitFach('IPv6 für eigene Router', '/60'), symbol: Icons.router_outlined, zaehler: _v6),
-          seite: (_) => TkV6Seite(api: widget.api, offen: (n) => _zaehler(() => _v6 = n), fehlerAnzeige: (f, nochmals) => TkFehler(fehler: f, nochmals: nochmals)),
-        ),
-        ReiterSeite(
-          reiter: ReiterEintrag(id: 'allgemein', titel: mitFach('Allgemeine Anschlüsse', 'Ports'), symbol: Icons.settings_ethernet, zaehler: _allg),
-          seite: (_) => TkAllgemeinSeite(api: widget.api, offen: (n) => _zaehler(() => _allg = n)),
-        ),
-        ReiterSeite(
-          reiter: ReiterEintrag(id: 'ips', titel: mitFach('Feste Adressen', 'Fix-IP'), symbol: Icons.pin_drop_outlined),
-          seite: (_) => TkFixIpSeite(api: widget.api, fehlerAnzeige: (f, nochmals) => TkFehler(fehler: f, nochmals: nochmals)),
-        ),
-        ReiterSeite(
-          reiter: ReiterEintrag(id: 'rp', titel: mitFach(Wort.webadresse, Wort.webadresseFach), symbol: Icons.alt_route),
-          seite: (_) => TkWebSeite(api: widget.api, fehlerAnzeige: (f, nochmals) => TkFehler(fehler: f, nochmals: nochmals)),
-        ),
-        ReiterSeite(
-          reiter: ReiterEintrag(id: 'routers', titel: mitFach('Router für eigene Netze', 'Usernetz-Router'), symbol: Icons.dns_outlined),
-          seite: (_) => TkRouterSeite(api: widget.api, fehlerAnzeige: (f, nochmals) => TkFehler(fehler: f, nochmals: nochmals)),
-        ),
-        ReiterSeite(
-          reiter: const ReiterEintrag(id: 'vpn', titel: 'VPN-Konten', symbol: Icons.vpn_key_outlined),
-          seite: (_) => TkVpnSeite(api: widget.api, dienste: widget.dienste, fehlerAnzeige: (f, nochmals) => TkFehler(fehler: f, nochmals: nochmals)),
-        ),
-        ReiterSeite(
-          reiter: ReiterEintrag(id: 'mail', titel: 'Mail (Server und Domains)', symbol: Icons.mark_email_read_outlined),
-          seite: (_) => TkMailSeite(api: widget.api, dienste: widget.dienste, fehlerAnzeige: (f, nochmals) => TkFehler(fehler: f, nochmals: nochmals)),
-        ),
-        ReiterSeite(
-          reiter: ReiterEintrag(id: 'maint', titel: 'Wartungen', symbol: Icons.campaign_outlined, zaehler: _maint),
-          seite: (_) => TkWartungSeite(api: widget.api, laufend: (n) => _zaehler(() => _maint = n), fehlerAnzeige: (f, nochmals) => TkFehler(fehler: f, nochmals: nochmals)),
-        ),
-        ReiterSeite(
-          reiter: ReiterEintrag(id: 'pvemsg', titel: 'Host-Meldungen', symbol: Icons.dvr_outlined, zaehler: _pve),
-          seite: (_) => TkHostMeldungenSeite(api: widget.api, ungelesen: (n) => _zaehler(() => _pve = n), fehlerAnzeige: (f, nochmals) => TkFehler(fehler: f, nochmals: nochmals)),
-        ),
-        ReiterSeite(
-          reiter: ReiterEintrag(id: 'appstand', titel: 'App-Versionen', symbol: Icons.system_update_outlined, zaehler: _appstand),
-          seite: (_) => TkAppStandSeite(api: widget.api, veraltet: (n) => _zaehler(() => _appstand = n), fehlerAnzeige: (f, nochmals) => TkFehler(fehler: f, nochmals: nochmals)),
-        ),
-        // Problemmeldungen und Zugriffsprotokoll gibt der Server nur der Gruppe Technik – der Präsident sieht die Reiter nicht (wie im Web)
-        ReiterSeite(
-          reiter: ReiterEintrag(id: 'problem', titel: 'Problemmeldungen', symbol: Icons.sos_outlined, zaehler: _problem, sichtbar: _nurTechnik),
-          seite: (_) => TkProblemSeite(api: widget.api, dienste: widget.dienste, offen: (n) => _zaehler(() => _problem = n)),
-        ),
-        ReiterSeite(
-          reiter: ReiterEintrag(id: 'zugriffe', titel: 'Zugriffsprotokoll', symbol: Icons.manage_search, sichtbar: _nurTechnik),
-          seite: (_) => TkZugriffeSeite(api: widget.api, dienste: widget.dienste),
-        ),
-        // accesspoints.html: der Server gibt die Access Points nur der Gruppe Technik
-        ReiterSeite(
-          reiter: ReiterEintrag(id: 'accesspoints', titel: 'Access Points', symbol: Icons.wifi_tethering, sichtbar: _nurTechnik),
-          seite: (_) => TkAccessPointsSeite(api: widget.api, dienste: widget.dienste),
-        ),
-        // wlan.html, «Alle WLAN-Passwörter (Admin)»: Technik und Präsident, erst auf Tipp
-        ReiterSeite(
-          reiter: const ReiterEintrag(id: 'wlanalle', titel: 'WLAN-Passwörter', symbol: Icons.wifi_password_outlined),
-          seite: (_) => TkWlanAlleSeite(api: widget.api, dienste: widget.dienste),
-        ),
-        // verbindungen.html, dmarc.html, netzwerk.html: der Server verlangt Admin-Rechte und zeigt sonst 403
-        ReiterSeite(
-          reiter: const ReiterEintrag(id: 'verbindungen', titel: 'Verbindungsnachweis', symbol: Icons.receipt_long_outlined),
-          seite: (_) => TkVerbindungenSeite(api: widget.api, dienste: widget.dienste),
-        ),
-        ReiterSeite(
-          reiter: ReiterEintrag(id: 'dmarc', titel: mitFach('Mail-Berichte', 'DMARC'), symbol: Icons.verified_user_outlined),
-          seite: (_) => TkDmarcSeite(api: widget.api),
-        ),
-        ReiterSeite(
-          reiter: const ReiterEintrag(id: 'netzwerk', titel: 'Netzwerk', symbol: Icons.hub_outlined),
-          seite: (_) => TkNetzwerkSeite(api: widget.api, dienste: widget.dienste),
-        ),
-        // Das Lagebild aus isp-admin.html (js/noc-cockpit.js); im Web steht es über den Reitern
-        ReiterSeite(
-          reiter: ReiterEintrag(id: 'noc', titel: mitFach('Lagebild', 'NOC'), symbol: Icons.monitor_heart_outlined),
-          seite: (_) => TkNocReiter(api: widget.api, dienste: widget.dienste),
-        ),
-      ]);
+  Widget build(BuildContext context) {
+    final api = widget.api;
+    final dienste = widget.dienste;
+    return TechnikNavi(
+      gewaehlt: _gewaehlt,
+      start: _seite('aufgaben', 'Aufgaben', Icons.inbox_outlined,
+          (_) => TkAufgabenSeite(api: api, dienste: dienste, zurSeite: (id) => _gewaehlt.value = id, offen: _aufgabenOffen)),
+      gruppen: [
+        TkNaviGruppe(id: 'anschluesse', titel: 'Anschlüsse', symbol: Icons.home_work_outlined, seiten: [
+          _seite('anschluesse', 'Anschlüsse', Icons.cable_outlined, (_) => TkErschliessungSeite(api: api, teil: TkErschlTeil.anschluesse)),
+          _seite('erschliessung', mitFach('Erschliessung', 'Anträge'), Icons.assignment_outlined,
+              (_) => TkErschliessungSeite(api: api, teil: TkErschlTeil.antraege, offen: (n) => _setze('erschliessung', n))),
+          _seite('allgemein', mitFach('Allgemeine Anschlüsse', 'Ports'), Icons.settings_ethernet, (_) => TkAllgemeinSeite(api: api, offen: (n) => _setze('allgemein', n))),
+          _seite('ips', mitFach('Feste Adressen', 'Fix-IP'), Icons.pin_drop_outlined, (_) => TkFixIpSeite(api: api, fehlerAnzeige: _fehler)),
+        ]),
+        TkNaviGruppe(id: 'netze', titel: 'Netze', symbol: Icons.lan_outlined, seiten: [
+          // Die Verbindungen (VXLAN) stehen auf derselben Seite wie die eigenen Netze
+          _seite('vlan', Wort.eigeneNetze, Icons.lan_outlined, (_) => TkNetzSeite(api: api, dienste: dienste, offen: (n) => _setze('vlan', n), fehlerAnzeige: _fehler)),
+          _seite('routers', mitFach('Router für eigene Netze', 'Usernetz-Router'), Icons.dns_outlined, (_) => TkRouterSeite(api: api, fehlerAnzeige: _fehler)),
+          _seite('clientrouter', mitFach('IPv6 für eigene Router', '/60'), Icons.router_outlined,
+              (_) => TkV6Seite(api: api, offen: (n) => _setze('clientrouter', n), fehlerAnzeige: _fehler)),
+          _seite('portfreigaben', mitFach(Wort.vonAussenKurz, Wort.vonAussenFach), Icons.swap_horiz,
+              (_) => TkPortSeite(api: api, offen: (n) => _setze('portfreigaben', n), fehlerAnzeige: _fehler)),
+          _seite('rp', mitFach(Wort.webadresse, Wort.webadresseFach), Icons.alt_route, (_) => TkWebSeite(api: api, fehlerAnzeige: _fehler)),
+        ]),
+        TkNaviGruppe(id: 'dienste', titel: 'Dienste', symbol: Icons.widgets_outlined, seiten: [
+          _seite('vpn', 'VPN-Konten', Icons.vpn_key_outlined, (_) => TkVpnSeite(api: api, dienste: dienste, fehlerAnzeige: _fehler)),
+          _seite('mail', 'Mail (Server und Domains)', Icons.mark_email_read_outlined, (_) => TkMailSeite(api: api, dienste: dienste, fehlerAnzeige: _fehler)),
+          // wlan.html, «Alle WLAN-Passwörter (Admin)»: Technik und Präsident, erst auf Tipp
+          _seite('wlanalle', 'WLAN-Passwörter', Icons.wifi_password_outlined, (_) => TkWlanAlleSeite(api: api, dienste: dienste)),
+          // accesspoints.html: der Server gibt die Access Points nur der Gruppe Technik
+          _seite('accesspoints', 'Access Points', Icons.wifi_tethering, (_) => TkAccessPointsSeite(api: api, dienste: dienste), sichtbar: _nurTechnik),
+        ]),
+        TkNaviGruppe(id: 'betrieb', titel: 'Betrieb', symbol: Icons.monitor_heart_outlined, seiten: [
+          // Das Lagebild aus isp-admin.html (js/noc-cockpit.js)
+          _seite('noc', mitFach('Lagebild', 'NOC'), Icons.monitor_heart_outlined, (_) => TkNocReiter(api: api, dienste: dienste)),
+          _seite('maint', 'Wartungen', Icons.campaign_outlined, (_) => TkWartungSeite(api: api, laufend: (n) => _setze('maint', n), fehlerAnzeige: _fehler)),
+          _seite('pvemsg', 'Host-Meldungen', Icons.dvr_outlined, (_) => TkHostMeldungenSeite(api: api, ungelesen: (n) => _setze('pvemsg', n), fehlerAnzeige: _fehler)),
+          _seite('appstand', 'App-Versionen', Icons.system_update_outlined, (_) => TkAppStandSeite(api: api, veraltet: (n) => _setze('appstand', n), fehlerAnzeige: _fehler)),
+          // Problemmeldungen und Zugriffsprotokoll gibt der Server nur der Gruppe Technik – der Präsident sieht sie nicht (wie im Web)
+          _seite('problem', 'Problemmeldungen', Icons.sos_outlined, (_) => TkProblemSeite(api: api, dienste: dienste, offen: (n) => _setze('problem', n)), sichtbar: _nurTechnik),
+          // netzwerk.html: der Server verlangt Admin-Rechte und zeigt sonst 403
+          _seite('netzwerk', 'Netzwerk', Icons.hub_outlined, (_) => TkNetzwerkSeite(api: api, dienste: dienste)),
+        ]),
+        TkNaviGruppe(id: 'nachweise', titel: 'Nachweise', symbol: Icons.fact_check_outlined, seiten: [
+          _seite('zugriffe', 'Zugriffsprotokoll', Icons.manage_search, (_) => TkZugriffeSeite(api: api, dienste: dienste), sichtbar: _nurTechnik),
+          _seite('verbindungen', 'Verbindungsnachweis', Icons.receipt_long_outlined, (_) => TkVerbindungenSeite(api: api, dienste: dienste)),
+          _seite('dmarc', mitFach('Mail-Berichte', 'DMARC'), Icons.verified_user_outlined, (_) => TkDmarcSeite(api: api)),
+        ]),
+      ],
+    );
+  }
 }
 
 /// Fehler beim Laden einer Technik-Liste: ein 403 als ruhiger Hinweis (die Rolle fehlt oder wurde
@@ -252,13 +226,62 @@ Future<bool> _tkAktion(
   }
 }
 
+/// «Abschliessen» eines Antrags auf Erschliessung (die positive Handlung: der Anschluss besteht und ist
+/// aktiv – das prueft der Server). true = ausgefuehrt, der Aufrufer laedt neu.
+Future<bool> tkErschlAbschliessen(BuildContext context, IspApi api, TkErschlAntrag a) => _tkAktion(context,
+    titel: 'Antrag abschliessen?',
+    zusammenfassung: 'Erschliessung ${a.wohnung ?? '#${a.id}'} als erledigt markieren.',
+    folgen: const [
+      'Geht nur, wenn der Anschluss für die Wohnung angelegt und aktiv ist.',
+      'Die Person sieht den Antrag danach als erledigt.',
+    ],
+    ja: 'Erledigt',
+    gefaehrlich: false,
+    aktion: (_) => api.tkErschlErledigen(a.id));
+
+/// «Ablehnen» eines Antrags auf Erschliessung, mit Grund. true = ausgefuehrt, der Aufrufer laedt neu.
+Future<bool> tkErschlAblehnen(BuildContext context, IspApi api, TkErschlAntrag a) => _tkAktion(context,
+    titel: 'Antrag ablehnen?',
+    zusammenfassung: 'Erschliessung ${a.wohnung ?? '#${a.id}'} von ${a.email ?? 'unbekannt'} ablehnen.',
+    folgen: const ['Die Person sieht die Ablehnung und den Grund.'],
+    grundLabel: 'Grund der Ablehnung (sieht die Person)',
+    ja: Tun.ablehnen,
+    aktion: (grund) => api.tkErschlAblehnen(a.id, grund ?? ''));
+
+/// «Bewilligen» eines Geraets an einem allgemeinen Anschluss: der Dialog der Seite (Anschluss waehlen,
+/// Adresse, Auskunft von UniFi). [daten]: die Liste der allgemeinen Anschluesse aus [TechnikApi.tkAllgemein].
+/// true = bewilligt (oder wartet auf die Bestaetigung per E-Mail), der Aufrufer laedt neu.
+Future<bool> tkAllgBewilligen(BuildContext context, IspApi api, TkAllgAntrag a, {required TkAllgDaten daten}) async =>
+    await tkDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _FreigebenDialog(api: api, antrag: a, daten: daten),
+    ) ==
+    true;
+
+/// «Ablehnen» eines Geraets an einem allgemeinen Anschluss, mit Grund. true = ausgefuehrt, der Aufrufer laedt neu.
+Future<bool> tkAllgAblehnen(BuildContext context, IspApi api, TkAllgAntrag a) => _tkAktion(context,
+    titel: 'Antrag ablehnen?',
+    zusammenfassung: '${a.bezeichnung} (${a.mac}) für ${a.fuer} ablehnen.',
+    folgen: const ['Der Bewohner sieht die Ablehnung und den Grund.', 'Am Netz ändert sich nichts.'],
+    grundLabel: 'Grund der Ablehnung (sieht der Bewohner)',
+    ja: Tun.ablehnen,
+    aktion: (grund) => api.tkAllgAblehnen(a.id, grund ?? ''));
+
+/// Was [TkErschliessungSeite] zeigt: beides untereinander (wie bisher), nur die Antraege auf
+/// Erschliessung oder nur die Liste der Anschluesse.
+enum TkErschlTeil { alles, antraege, anschluesse }
+
 /// Reiter «Erschliessung» (Thema ANSCHLUSS, kein Netzwerk-Antrag): Antraege auf Erschliessung
 /// ansehen, abschliessen, ablehnen; darunter alle Anschluesse mit Live-Zustand, erfassen,
-/// bearbeiten (mit Adressblock und Reservierungen), loeschen.
+/// bearbeiten (mit Adressblock und Reservierungen), loeschen. Mit [teil] nur das eine oder das andere.
 class TkErschliessungSeite extends StatefulWidget {
-  const TkErschliessungSeite({super.key, required this.api, this.offen});
+  const TkErschliessungSeite({super.key, required this.api, this.offen, this.teil = TkErschlTeil.alles});
   final IspApi api;
+
+  /// Zahl der offenen Antraege; bei [TkErschlTeil.anschluesse] nicht gemeldet (die Antraege werden dann nicht geladen).
   final ValueChanged<int>? offen;
+  final TkErschlTeil teil;
 
   @override
   State<TkErschliessungSeite> createState() => _TkErschliessungSeiteState();
@@ -276,17 +299,23 @@ class _TkErschliessungSeiteState extends State<TkErschliessungSeite> {
     _laden();
   }
 
+  bool get _mitAntraegen => widget.teil != TkErschlTeil.anschluesse;
+  bool get _mitAnschluessen => widget.teil != TkErschlTeil.antraege;
+
   Future<void> _laden() async {
     setState(() => _fehler = null);
-    try {
-      final a = await widget.api.tkErschliessung();
-      if (!mounted) return;
-      setState(() => _antraege = a);
-      widget.offen?.call(a.where((x) => x.offen).length);
-    } catch (e) {
-      if (mounted) setState(() => _fehler = e);
-      return;
+    if (_mitAntraegen) {
+      try {
+        final a = await widget.api.tkErschliessung();
+        if (!mounted) return;
+        setState(() => _antraege = a);
+        widget.offen?.call(a.where((x) => x.offen).length);
+      } catch (e) {
+        if (mounted) setState(() => _fehler = e);
+        return;
+      }
     }
+    // Auch wenn nur die Antraege zu sehen sind: «Öffnen und aktiv setzen» braucht die Anschluesse.
     await _anschluesseLaden();
   }
 
@@ -330,44 +359,29 @@ class _TkErschliessungSeiteState extends State<TkErschliessungSeite> {
   }
 
   Future<void> _erledigen(TkErschlAntrag a) async {
-    final ok = await _tkAktion(context,
-        titel: 'Antrag abschliessen?',
-        zusammenfassung: 'Erschliessung ${a.wohnung ?? '#${a.id}'} als erledigt markieren.',
-        folgen: const [
-          'Geht nur, wenn der Anschluss für die Wohnung angelegt und aktiv ist.',
-          'Die Person sieht den Antrag danach als erledigt.',
-        ],
-        ja: 'Erledigt',
-        gefaehrlich: false,
-        aktion: (_) => widget.api.tkErschlErledigen(a.id));
-    if (ok) await _laden();
+    if (await tkErschlAbschliessen(context, widget.api, a) && mounted) await _laden();
   }
 
   Future<void> _ablehnen(TkErschlAntrag a) async {
-    final ok = await _tkAktion(context,
-        titel: 'Antrag ablehnen?',
-        zusammenfassung: 'Erschliessung ${a.wohnung ?? '#${a.id}'} von ${a.email ?? 'unbekannt'} ablehnen.',
-        folgen: const ['Die Person sieht die Ablehnung und den Grund.'],
-        grundLabel: 'Grund der Ablehnung (sieht die Person)',
-        ja: Tun.ablehnen,
-        aktion: (grund) => widget.api.tkErschlAblehnen(a.id, grund ?? ''));
-    if (ok) await _laden();
+    if (await tkErschlAblehnen(context, widget.api, a) && mounted) await _laden();
   }
 
   @override
   Widget build(BuildContext context) {
     if (_fehler != null) return TkFehler(fehler: _fehler!, nochmals: _laden);
-    final antraege = _antraege;
+    final antraege = _mitAntraegen ? _antraege : const <TkErschlAntrag>[];
     if (antraege == null) return const LadeAnzeige();
     final f = Theme.of(context).colorScheme;
     final t = Theme.of(context).textTheme;
     return RefreshIndicator(
       onRefresh: _laden,
       child: ListView(padding: const EdgeInsets.all(16), children: [
-        const Erklaerung('Hier stehen Anträge von Personen, deren Wohnung noch keinen Anschluss hat. '
-            'Lege zuerst den Anschluss an und setze ihn aktiv. Schliesse danach den Antrag hier ab.'),
-        const SizedBox(height: 12),
-        if (antraege.isEmpty) Text('Keine Anträge.', style: TextStyle(color: f.onSurfaceVariant)),
+        if (_mitAntraegen) ...[
+          const Erklaerung('Hier stehen Anträge von Personen, deren Wohnung noch keinen Anschluss hat. '
+              'Lege zuerst den Anschluss an und setze ihn aktiv. Schliesse danach den Antrag hier ab.'),
+          const SizedBox(height: 12),
+          if (antraege.isEmpty) Text('Keine Anträge.', style: TextStyle(color: f.onSurfaceVariant)),
+        ],
         for (final a in antraege)
           Card(
             key: ValueKey('erschl-${a.id}'),
@@ -421,19 +435,21 @@ class _TkErschliessungSeiteState extends State<TkErschliessungSeite> {
               ]),
             ),
           ),
-        const SizedBox(height: 16),
-        Row(children: [
-          Expanded(child: Text('Anschlüsse', style: t.titleSmall)),
-          FilledButton.icon(onPressed: () => _anschlussOeffnen(const TkAnschluss()), icon: const Icon(Icons.add), label: const Text('Anschluss erfassen')),
-        ]),
-        const SizedBox(height: 4),
-        if (_anschlussFehler != null) ...[
-          Text('Die Anschlüsse liessen sich nicht laden (${fehlerText(_anschlussFehler!)}).', style: TextStyle(color: f.error)),
-          Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: _anschluesseLaden, child: const Text('Nochmals versuchen'))),
-        ] else if (_anschluesse == null)
-          const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()))
-        else
-          TkAnschlussListe(anschluesse: _anschluesse!, bearbeiten: _anschlussOeffnen, loeschen: _anschlussLoeschen),
+        if (_mitAnschluessen) ...[
+          if (_mitAntraegen) const SizedBox(height: 16),
+          Row(children: [
+            Expanded(child: Text('Anschlüsse', style: t.titleSmall)),
+            FilledButton.icon(onPressed: () => _anschlussOeffnen(const TkAnschluss()), icon: const Icon(Icons.add), label: const Text('Anschluss erfassen')),
+          ]),
+          const SizedBox(height: 4),
+          if (_anschlussFehler != null) ...[
+            Text('Die Anschlüsse liessen sich nicht laden (${fehlerText(_anschlussFehler!)}).', style: TextStyle(color: f.error)),
+            Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: _anschluesseLaden, child: const Text('Nochmals versuchen'))),
+          ] else if (_anschluesse == null)
+            const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()))
+          else
+            TkAnschlussListe(anschluesse: _anschluesse!, bearbeiten: _anschlussOeffnen, loeschen: _anschlussLoeschen),
+        ],
       ]),
     );
   }
@@ -473,23 +489,11 @@ class _TkAllgemeinSeiteState extends State<TkAllgemeinSeite> {
   }
 
   Future<void> _freigeben(TkAllgAntrag a) async {
-    final ok = await tkDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => _FreigebenDialog(api: widget.api, antrag: a, daten: _daten!),
-    );
-    if (ok == true) await _laden();
+    if (await tkAllgBewilligen(context, widget.api, a, daten: _daten!) && mounted) await _laden();
   }
 
   Future<void> _ablehnen(TkAllgAntrag a) async {
-    final ok = await _tkAktion(context,
-        titel: 'Antrag ablehnen?',
-        zusammenfassung: '${a.bezeichnung} (${a.mac}) für ${a.fuer} ablehnen.',
-        folgen: const ['Der Bewohner sieht die Ablehnung und den Grund.', 'Am Netz ändert sich nichts.'],
-        grundLabel: 'Grund der Ablehnung (sieht der Bewohner)',
-        ja: Tun.ablehnen,
-        aktion: (grund) => widget.api.tkAllgAblehnen(a.id, grund ?? ''));
-    if (ok) await _laden();
+    if (await tkAllgAblehnen(context, widget.api, a) && mounted) await _laden();
   }
 
   Future<void> _entziehen(TkAllgAntrag a) async {

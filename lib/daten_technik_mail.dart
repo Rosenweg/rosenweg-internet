@@ -47,6 +47,7 @@ class TkMailRelay {
     this.smtpsName,
     this.smtpsHost,
     this.smtpsPort = 465,
+    this.erstellt,
   });
   final int id;
   final String domain;
@@ -80,6 +81,9 @@ class TkMailRelay {
   final String? smtpsHost;
   final int smtpsPort;
 
+  /// Zeitpunkt, zu dem die Domain erfasst wurde (`created_at`, ISO).
+  final String? erstellt;
+
   factory TkMailRelay.aus(Map<String, dynamic> j) => TkMailRelay(
         id: _z(j['id']) ?? 0,
         domain: _t(j['domain']) ?? '',
@@ -106,6 +110,7 @@ class TkMailRelay {
         smtpsName: _t(j['smtps_sni_hostname']),
         smtpsHost: _t(j['smtps_host']),
         smtpsPort: _z(j['smtps_port']) ?? 465,
+        erstellt: _t(j['created_at']),
       );
 
   /// Marke wie im Web.
@@ -115,10 +120,10 @@ class TkMailRelay {
   /// Wohin Mailfilter und TCP-Relay nach der Freigabe verbinden (steht in der Rueckfrage).
   List<String> get ziele => ['$zielHost:$zielPort', if (imapHost != null) 'IMAPS $imapHost:$imapPort', if (smtpsHost != null) 'SMTPS $smtpsHost:$smtpsPort'];
 
-  /// «IMAPS imap.x → 100.64.2.33:993», je eingerichtetem TCP-Relay.
+  /// «IMAPS imap.x › 100.64.2.33:993», je eingerichtetem TCP-Relay.
   List<String> get tcp => [
-        if (imapName != null) 'IMAPS $imapName → ${imapHost ?? '?'}:$imapPort',
-        if (smtpsName != null) 'SMTPS $smtpsName → ${smtpsHost ?? '?'}:$smtpsPort',
+        if (imapName != null) 'IMAPS $imapName › ${imapHost ?? '?'}:$imapPort',
+        if (smtpsName != null) 'SMTPS $smtpsName › ${smtpsHost ?? '?'}:$smtpsPort',
       ];
 }
 
@@ -139,6 +144,7 @@ class TkMailbox {
     this.grund,
     this.passwort,
     this.hatPasswort = false,
+    this.erstellt,
   });
   final int id;
   final String lokal;
@@ -161,6 +167,9 @@ class TkMailbox {
   final String? passwort;
   final bool hatPasswort;
 
+  /// Zeitpunkt des Antrags (`created_at`, ISO).
+  final String? erstellt;
+
   factory TkMailbox.aus(Map<String, dynamic> j) => TkMailbox(
         id: _z(j['id']) ?? 0,
         lokal: _t(j['local_part']) ?? '',
@@ -176,6 +185,7 @@ class TkMailbox {
         grund: _t(j['approval_reason']),
         passwort: _t(j['initial_password']),
         hatPasswort: j['has_initial_password'] == true,
+        erstellt: _t(j['created_at']),
       );
 
   String get adresse => '$lokal@$domain';

@@ -71,8 +71,8 @@ class TkLive {
   /// «Port up · MAC aa:… ✓ · IP 100.64.… (≠Soll)» – im Web der Tooltip, hier eine Zeile.
   String get details => [
         if (portUp != null) 'Port ${portUp! ? 'verbunden' : 'ohne Verbindung'}',
-        if (mac != null) 'MAC $mac${macOk == false ? ' (≠Soll)' : macOk == true ? ' ✓' : ''}',
-        if (ip != null) 'IP $ip${ipOk == false ? ' (≠Soll)' : ipOk == true ? ' ✓' : ''}',
+        if (mac != null) 'MAC $mac${macOk == false ? ' (≠Soll)' : macOk == true ? ' (stimmt)' : ''}',
+        if (ip != null) 'IP $ip${ipOk == false ? ' (≠Soll)' : ipOk == true ? ' (stimmt)' : ''}',
         if (macFilter) 'MAC-Filter aktiv',
         if (dot1x != null && dot1x != 'force_authorized') '802.1X=$dot1x',
       ].join(' · ');
@@ -164,7 +164,7 @@ class TkAnschluss {
   String get ort => '${switchName ?? '—'}${switchPort != null ? ' :$switchPort' : ''}';
 
   /// «1000↓ 1000↑»
-  String get bandbreite => [if (down != null && down != 0) '$down↓', if (up != null && up != 0) '$up↑'].join(' ');
+  String get bandbreite => [if (down != null && down != 0) 'Down $down', if (up != null && up != 0) 'Up $up'].join(' ');
 }
 
 /// Statuswerte und Typen des Formulars, in der Reihenfolge des Web.
@@ -196,7 +196,7 @@ class TkSwitchPort {
     if (!routeros) return TkSwitchPort(idx: idx, titel: '$idx: $name${_t(p['media']) != null ? ' [${p['media']}]' : ''}');
     // MikroTik: Name, Kommentar, Zustand und die VLAN-Interfaces des Ports mit ihrer Bridge
     final uplink = p['uplink'] == true;
-    final vlans = [for (final v in _objekte(p['vlans'])) '${v['vlan']}→${_t(v['bridge']) ?? 'keine Bridge'}${v['juro'] == true ? ' (Juro)' : ''}'];
+    final vlans = [for (final v in _objekte(p['vlans'])) '${v['vlan']}›${_t(v['bridge']) ?? 'keine Bridge'}${v['juro'] == true ? ' (Juro)' : ''}'];
     return TkSwitchPort(
       idx: idx,
       uplink: uplink,

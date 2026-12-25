@@ -82,6 +82,7 @@ class TkNetzAntrag {
     this.hatWlanPasswort = false,
     this.ablehnungGrund,
     this.notizen,
+    this.erstellt,
   });
   final int id;
 
@@ -121,6 +122,9 @@ class TkNetzAntrag {
   final String? ablehnungGrund;
   final String? notizen;
 
+  /// Zeitpunkt des Antrags (`created_at`, ISO).
+  final String? erstellt;
+
   factory TkNetzAntrag.aus(Map<String, dynamic> j) {
     final router = _z(j['assigned_router_id']);
     return TkNetzAntrag(
@@ -153,6 +157,7 @@ class TkNetzAntrag {
       hatWlanPasswort: j['has_wlan_password'] == true,
       ablehnungGrund: _t(j['ablehnung_grund']),
       notizen: _t(j['notizen_technik']),
+      erstellt: _t(j['created_at']),
     );
   }
 
@@ -229,12 +234,12 @@ class TkProvErgebnis {
       ok: j['ok'] == true,
       schritte: [
         for (final s in _objekte(j['steps']))
-          '${s['ok'] == true ? '✓' : '✗'} ${s['step'] ?? '?'}'
+          '${s['ok'] == true ? 'ok' : 'Fehler'}: ${s['step'] ?? '?'}'
               '${_t(s['skipped']) != null ? ' (${s['skipped']})' : ''}'
               '${_t(s['unifi_network_id']) != null ? ' — net=${netz(s['unifi_network_id'])}' : ''}'
               '${s['run_manually'] == true ? ' — von Hand ausführen (Script unten)' : ''}',
       ],
-      fehler: [for (final e in _objekte(j['errors'])) '✗ ${e['step'] ?? '?'}: ${e['error'] ?? '?'}'],
+      fehler: [for (final e in _objekte(j['errors'])) 'Fehler: ${e['step'] ?? '?'}: ${e['error'] ?? '?'}'],
       hatWlanPasswort: j['has_wlan_password'] == true,
       script: _t(j['router_lxc_script']),
     );
@@ -267,8 +272,8 @@ class TkProvPlan {
     );
   }
 
-  String get unifiText => unifiNeu ? '→ wird angelegt' : 'bereits vorhanden';
-  String get ppskText => ppskNeu ? '→ wird hinzugefügt' : (mitWlan ? 'Passwort bereits gesetzt' : 'kein WLAN beantragt');
+  String get unifiText => unifiNeu ? '› wird angelegt' : 'bereits vorhanden';
+  String get ppskText => ppskNeu ? '› wird hinzugefügt' : (mitWlan ? 'Passwort bereits gesetzt' : 'kein WLAN beantragt');
 }
 
 extension TechnikNetzApi on IspApi {

@@ -14,6 +14,58 @@ import 'vxlan.dart';
 const _rahmen = OutlineInputBorder();
 const _fest = TextStyle(fontFamily: 'monospace');
 
+/// Rueckfrage mit den Folgen, dann ausfuehren. true = der Server wurde gefragt (auch bei einem Fehler),
+/// der Aufrufer laedt neu; false = abgebrochen.
+Future<bool> _netzAktion(
+  BuildContext context, {
+  required String titel,
+  required String zusammenfassung,
+  required List<String> folgen,
+  required Future<void> Function(String? grund) aktion,
+  String? grundLabel,
+  required String ja,
+  bool gefaehrlich = true,
+}) async {
+  try {
+    final r = await heikleAktion<bool>(context, titel: titel, zusammenfassung: zusammenfassung, folgen: folgen, grundLabel: grundLabel, ja: ja, gefaehrlich: gefaehrlich,
+        aktion: (grund) async {
+      await aktion(grund);
+      return true;
+    });
+    if (r.abgebrochen) return false;
+  } catch (e) {
+    if (context.mounted) tkZeigeFehler(context, e);
+  }
+  return true;
+}
+
+/// «Bewilligen» eines eigenen Netzes: der Dialog der Seite (VLAN, Router, Subnetz – vom Server vorbelegt).
+/// [router]: die aktiven Router fuer eigene Netze zur Auswahl. Hat der Server gleich eingerichtet, zeigt
+/// die Funktion danach das Ergebnis. true = der Server wurde gefragt, der Aufrufer laedt neu. Mit
+/// [neuLaden] laedt die Funktion selbst, und zwar bevor das Ergebnis erscheint (so macht es die Seite) –
+/// der Aufrufer laedt dann nicht nochmals.
+Future<bool> tkNetzBewilligen(BuildContext context, IspApi api, TkNetzAntrag a, {required List<TkRouter> router, Future<void> Function()? neuLaden}) async {
+  final r = await tkDialog<Object>(context: context, builder: (_) => _GenehmigenDialog(api: api, antrag: a, router: router));
+  if (r == null || !context.mounted) return false;
+  await neuLaden?.call();
+  if (r is TkProvErgebnis && context.mounted) {
+    await showDialog<void>(
+      context: context,
+      builder: (_) => _ErgebnisDialog(titel: r.ok ? 'Bewilligt und eingerichtet' : 'Bewilligt, Einrichten nur teilweise gelungen', ergebnis: r),
+    );
+  }
+  return true;
+}
+
+/// «Ablehnen» eines eigenen Netzes, mit Grund. true = der Server wurde gefragt, der Aufrufer laedt neu.
+Future<bool> tkNetzAblehnen(BuildContext context, IspApi api, TkNetzAntrag a) => _netzAktion(context,
+    titel: 'Eigenes Netz #${a.id} ablehnen?',
+    zusammenfassung: '${a.titel} · von ${a.antragsteller ?? '?'}',
+    folgen: const ['Der Antragsteller sieht die Ablehnung und den Grund.', 'Es wird nichts eingerichtet.'],
+    grundLabel: 'Grund der Ablehnung (sieht der Antragsteller)',
+    ja: Tun.ablehnen,
+    aktion: (grund) => api.tkNetzAblehnen(a.id, grund ?? ''));
+
 /// Reiter «Netzwerk-Anträge» der Technik: Antraege auf eigene Netze und VLANs genehmigen (mit
 /// VLAN, Router, Subnetz), ablehnen, provisionieren, von Hand als eingerichtet markieren,
 /// Mitnutzer und Router aendern, das WLAN-Passwort eines fremden Netzes ansehen (wird protokolliert).
@@ -81,38 +133,15 @@ class _TkNetzSeiteState extends State<TkNetzSeite> {
     required String ja,
     bool gefaehrlich = true,
   }) async {
-    try {
-      final r = await heikleAktion<bool>(context, titel: titel, zusammenfassung: zusammenfassung, folgen: folgen, grundLabel: grundLabel, ja: ja, gefaehrlich: gefaehrlich,
-          aktion: (grund) async {
-        await aktion(grund);
-        return true;
-      });
-      if (r.abgebrochen) return;
-    } catch (e) {
-      if (mounted) tkZeigeFehler(context, e);
-    }
-    if (mounted) await _laden();
+    final gefragt = await _netzAktion(context, titel: titel, zusammenfassung: zusammenfassung, folgen: folgen, aktion: aktion, grundLabel: grundLabel, ja: ja, gefaehrlich: gefaehrlich);
+    if (gefragt && mounted) await _laden();
   }
 
-  Future<void> _genehmigen(TkNetzAntrag a) async {
-    final r = await tkDialog<Object>(context: context, builder: (_) => _GenehmigenDialog(api: widget.api, antrag: a, router: _aktive));
-    if (r == null || !mounted) return;
-    await _laden();
-    if (r is TkProvErgebnis && mounted) {
-      await showDialog<void>(
-        context: context,
-        builder: (_) => _ErgebnisDialog(titel: r.ok ? 'Bewilligt und eingerichtet' : 'Bewilligt, Einrichten nur teilweise gelungen', ergebnis: r),
-      );
-    }
-  }
+  Future<void> _genehmigen(TkNetzAntrag a) => tkNetzBewilligen(context, widget.api, a, router: _aktive, neuLaden: _laden);
 
-  Future<void> _ablehnen(TkNetzAntrag a) => _aktion(
-      titel: 'Eigenes Netz #${a.id} ablehnen?',
-      zusammenfassung: '${a.titel} · von ${a.antragsteller ?? '?'}',
-      folgen: const ['Der Antragsteller sieht die Ablehnung und den Grund.', 'Es wird nichts eingerichtet.'],
-      grundLabel: 'Grund der Ablehnung (sieht der Antragsteller)',
-      ja: Tun.ablehnen,
-      aktion: (grund) => widget.api.tkNetzAblehnen(a.id, grund ?? ''));
+  Future<void> _ablehnen(TkNetzAntrag a) async {
+    if (await tkNetzAblehnen(context, widget.api, a) && mounted) await _laden();
+  }
 
   Future<void> _deployed(TkNetzAntrag a) => _aktion(
       titel: 'Antrag #${a.id} von Hand als eingerichtet markieren?',
@@ -191,7 +220,7 @@ class _TkNetzSeiteState extends State<TkNetzSeite> {
               Tooltip(message: 'Client-VLAN ${a.routerClientVlan ?? '?'}, ${a.routerGeraet}', child: StatusSchild('Router: ${a.routerBezeichnung}', art: StatusArt.info)),
               if (a.vxlan) StatusSchild(a.vxlanText ?? 'VXLAN', art: StatusArt.info) else if (a.subnet) StatusSchild(mitFach('${Wort.netzeRedenKurz} ${a.vrfName ?? 'eigene'}', Wort.netzeRedenFach), art: StatusArt.grau),
             ] else if (a.laeuft)
-              const StatusSchild('⚠ kein Router', art: StatusArt.warn),
+              const StatusSchild('kein Router', art: StatusArt.warn),
           ]),
           const SizedBox(height: 4),
           Text('Zweck: ${a.zweck}', style: t.bodyMedium),
@@ -250,7 +279,7 @@ class _ErgebnisBlock extends StatelessWidget {
     final t = Theme.of(context).textTheme;
     final e = ergebnis;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      for (final s in e.schritte) Text(s, style: t.bodySmall?.copyWith(color: s.startsWith('✓') ? RosenwegFarben.gut : f.error)),
+      for (final s in e.schritte) Text(s, style: t.bodySmall?.copyWith(color: s.startsWith('ok:') ? RosenwegFarben.gut : f.error)),
       for (final s in e.fehler) Text(s, style: t.bodySmall?.copyWith(color: f.error)),
       if (e.hatWlanPasswort) Text('WLAN-Passwort ist gesetzt – in der Liste über «Anzeigen» (wird protokolliert).', style: t.bodySmall),
       if (e.script != null) _Script(script: e.script!),
@@ -462,7 +491,7 @@ class _GenehmigenDialogState extends State<_GenehmigenDialog> {
                       border: _rahmen,
                     ),
                   ),
-                  if (v.fehler != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text('⚠ Subnet-Zuteilung: ${v.fehler}', style: t.bodySmall?.copyWith(color: f.error))),
+                  if (v.fehler != null) Padding(padding: const EdgeInsets.only(top: 4), child: Text('Subnet-Zuteilung: ${v.fehler}', style: t.bodySmall?.copyWith(color: f.error))),
                   if (a.subnet) ...[
                     const SizedBox(height: 12),
                     FormularRaster(spalten: 3, children: [
@@ -724,7 +753,7 @@ class _ProvDialogState extends State<_ProvDialog> {
                   if (p.hindernisse.isEmpty)
                     const Hinweis('Alle Voraussetzungen erfüllt.', art: HinweisArt.gut)
                   else ...[
-                    Text('⚠ Voraussetzungen fehlen:', style: t.labelLarge?.copyWith(color: f.error)),
+                    Text('Voraussetzungen fehlen:', style: t.labelLarge?.copyWith(color: f.error)),
                     for (final h in p.hindernisse) Text('• $h', style: t.bodySmall?.copyWith(color: f.error)),
                   ],
                   const SizedBox(height: 8),
@@ -733,7 +762,7 @@ class _ProvDialogState extends State<_ProvDialog> {
                   Text('Router: ${p.router ?? '— kein Router zugewiesen'}', style: t.bodySmall?.copyWith(color: p.router == null ? RosenwegFarben.warnung : null)),
                   if (e != null) ...[
                     const Divider(height: 20),
-                    Text(e.ok ? '✓ Eingerichtet' : '⚠ Nur teilweise eingerichtet', style: t.labelLarge?.copyWith(color: e.ok ? RosenwegFarben.gut : RosenwegFarben.warnung)),
+                    Text(e.ok ? 'Eingerichtet' : 'Nur teilweise eingerichtet', style: t.labelLarge?.copyWith(color: e.ok ? RosenwegFarben.gut : RosenwegFarben.warnung)),
                     _ErgebnisBlock(ergebnis: e),
                   ] else if (p.script != null)
                     _Script(script: p.script!),

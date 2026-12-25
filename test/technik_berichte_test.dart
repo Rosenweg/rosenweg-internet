@@ -6,6 +6,7 @@ import 'package:rosenweg_internet/app.dart';
 import 'package:rosenweg_internet/attrappe.dart';
 import 'package:rosenweg_internet/dienste.dart';
 import 'package:rosenweg_internet/seiten/haupt.dart';
+import 'technik_hilfe.dart';
 
 /// Technik-Reiter «Problemmeldungen» und «Zugriffsprotokoll» (beide nur Gruppe Technik).
 void main() {
@@ -33,10 +34,7 @@ void main() {
     await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Technik')));
     await t.pumpAndSettle();
     if (reiter == null) return a;
-    await t.ensureVisible(find.text(reiter));
-    await t.pumpAndSettle();
-    await t.tap(find.text(reiter));
-    await t.pumpAndSettle();
+    await tkOeffnen(t, reiter);
     return a;
   }
 
@@ -132,7 +130,7 @@ void main() {
     expect(inZugriff(0, '×3'), findsOneWidget);
     expect(inZugriff(0, 'verwaltung · Protokoll.odt'), findsOneWidget);
     expect(inZugriff(1, 'umbenannt'), findsOneWidget);
-    expect(inZugriff(1, 'verwaltung · Entwurf.odt → Protokoll.odt'), findsOneWidget);
+    expect(inZugriff(1, 'verwaltung · Entwurf.odt › Protokoll.odt'), findsOneWidget);
     expect(inZugriff(2, 'Nextcloud'), findsOneWidget);
     expect(inZugriff(2, 'gelöscht'), findsOneWidget);
     expect(inZugriff(3, 'Anmeldung fehlgeschlagen'), findsOneWidget);
@@ -234,7 +232,7 @@ void main() {
     expect(find.byKey(const ValueKey('problem-5')), findsOneWidget);
 
     a.tk.berichteVerboten = true;
-    await tippen(t, find.text('Zugriffsprotokoll'));
+    await tkOeffnen(t, 'Zugriffsprotokoll');
     expect(find.text('Keine Berechtigung: Dieser Bereich ist nur für die Technik.'), findsOneWidget);
     expect(find.byKey(const ValueKey('zugriff-0')), findsNothing);
     a.tk.berichteVerboten = false;
@@ -244,6 +242,7 @@ void main() {
 
   testWidgets('Praesident: Technik-Bereich ja, aber weder Problemmeldungen noch Zugriffsprotokoll', (t) async {
     final a = await zeigen(t, reiter: null, technik: false, praesident: true);
+    await tkMenue(t);
     expect(find.text('Wartungen'), findsOneWidget);
     expect(find.text('Problemmeldungen'), findsNothing);
     expect(find.text('Zugriffsprotokoll'), findsNothing);

@@ -418,7 +418,7 @@ class _VxlanSeiteState extends State<VxlanSeite> {
         for (final g in v.gegenstellen)
           Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 6, children: [
             SelectableText(g.adresse, style: fest),
-            if (g.transferIp != null) Text('→ ${g.transferIp}', style: klein),
+            if (g.transferIp != null) Text('› ${g.transferIp}', style: klein),
             if (g.bezeichnung != null) Text(g.bezeichnung!, style: klein),
             if (g.statusText != null) Text(g.statusText!, style: klein?.copyWith(color: g.freigabe == 'abgelehnt' ? f.error : f.tertiary)),
             if (g.freigabe == 'abgelehnt' && v.istBesitzer)

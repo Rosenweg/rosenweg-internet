@@ -48,11 +48,12 @@ void main() {
     if (ziel != null) await schriften();
   });
 
-  Future<void> zeigen(WidgetTester t, Size groesse, {Phase? phase}) async {
+  Future<void> zeigen(WidgetTester t, Size groesse, {Phase? phase, bool technik = false}) async {
     t.view.physicalSize = groesse * 2;
     t.view.devicePixelRatio = 2;
     addTearDown(t.view.reset);
-    final s = RosenwegSitzung(appAngaben, transport: Attrappe());
+    await t.pumpWidget(const SizedBox()); // sonst bleibt der Zustand der vorigen Ansicht stehen
+    final s = RosenwegSitzung(appAngaben, transport: Attrappe()..technik = technik);
     await s.starten();
     if (phase != null) s.phase = phase;
     await t.pumpWidget(RepaintBoundary(child: RosenwegRahmen(sitzung: s, inhalt: (_) => Haupt(sitzung: s, dienste: attrappeDienste()))));
@@ -73,5 +74,21 @@ void main() {
     await foto(t, 'rosenweg-internet-station.png');
     await zeigen(t, const Size(412, 860), phase: Phase.abgemeldet);
     await foto(t, 'rosenweg-internet-anmelden.png');
+    // Technik (Welle D1): Seitenleiste am Desktop in zwei Breiten, Menue am Handy
+    for (final (groesse, name) in [(const Size(1280, 800), '1280'), (const Size(2000, 1100), '2000'), (const Size(412, 860), 'handy')]) {
+      await zeigen(t, groesse, technik: true);
+      await t.tap(find.text('Technik').last);
+      await t.pumpAndSettle();
+      await foto(t, 'rosenweg-internet-technik-$name.png');
+      if (name == 'handy') {
+        await t.tap(find.byKey(const Key('tk-navi-kopf')));
+        await t.pumpAndSettle();
+        await foto(t, 'rosenweg-internet-technik-handy-menue.png');
+      } else {
+        await t.tap(find.byKey(const Key('tk-navi-portfreigaben')));
+        await t.pumpAndSettle();
+        await foto(t, 'rosenweg-internet-technik-$name-ports.png');
+      }
+    }
   }, skip: ziel == null);
 }

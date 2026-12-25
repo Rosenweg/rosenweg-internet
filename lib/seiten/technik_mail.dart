@@ -15,6 +15,119 @@ const _rahmen = OutlineInputBorder();
 const _fest = TextStyle(fontFamily: 'monospace');
 const _sogo = 'https://mailcow.rosenweg9.ch/SOGo';
 
+/// Rueckfrage mit den Folgen, dann ausfuehren. `gefragt` = der Server wurde gefragt (auch bei einem
+/// Fehler; der Aufrufer laedt neu), `wert` = das Ergebnis oder null (Fehler, wartet auf die Bestaetigung per E-Mail).
+Future<({bool gefragt, T? wert})> _mailAktion<T extends Object>(
+  BuildContext context, {
+  required String titel,
+  required String zusammenfassung,
+  required List<String> folgen,
+  required Future<T> Function(String grund) aktion,
+  required String ja,
+  bool gefaehrlich = true,
+  String? grundLabel,
+}) async {
+  T? wert;
+  try {
+    final r = await heikleAktion<T>(context,
+        titel: titel, zusammenfassung: zusammenfassung, folgen: folgen, ja: ja, gefaehrlich: gefaehrlich, grundLabel: grundLabel, aktion: (g) => aktion((g ?? '').trim()));
+    if (r.abgebrochen) return (gefragt: false, wert: null);
+    wert = r.wert;
+  } catch (e) {
+    if (context.mounted) tkZeigeFehler(context, e);
+  }
+  return (gefragt: true, wert: wert);
+}
+
+/// Passwort einer geteilten Mailbox: nur auf Tipp, mit Bildschirmschutz, nie gespeichert.
+Future<void> _mailPasswortZeigen(BuildContext context, Dienste dienste, String adresse, String passwort) => showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: Text(adresse),
+        content: Geheim(
+          schutz: dienste.schutz,
+          kind: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Passwort der geteilten Mailbox. Sicher notieren (Passwortmanager) und nur den Berechtigten weitergeben.'),
+            const SizedBox(height: 12),
+            SelectableText(passwort, style: const TextStyle(fontFamily: 'monospace', fontSize: 18)),
+          ]),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              await Clipboard.setData(ClipboardData(text: passwort));
+              if (ctx.mounted) zeigeMeldung(ctx, 'Kopiert.');
+            },
+            child: const Text('Kopieren'),
+          ),
+          FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Fertig')),
+        ],
+      ),
+    );
+
+/// Nach Bewilligen, Erstellen, Passwort neu: geteilte Mailbox = Passwort zeigen; sonst nur der Satz,
+/// dass es fuer die Person bereitliegt (der Server schickt es der Technik dann gar nicht).
+Future<void> _mailErgebnisZeigen(BuildContext context, Dienste dienste, TkMailboxErgebnis e, {required String sonst}) async {
+  if (!context.mounted) return;
+  final pw = e.passwort;
+  if (pw != null) {
+    await _mailPasswortZeigen(context, dienste, e.adresse, pw);
+  } else {
+    zeigeMeldung(context, sonst);
+  }
+}
+
+/// «Bewilligen» einer Mailbox: Rueckfrage der Seite (mit Notiz), dann legt der Server sie an. Bei einer
+/// geteilten Mailbox zeigt die Funktion danach das Anfangspasswort ([dienste]: Bildschirmschutz).
+/// true = der Server wurde gefragt, der Aufrufer laedt neu. Mit [neuLaden] laedt die Funktion selbst,
+/// bevor das Ergebnis erscheint (so macht es die Seite) – der Aufrufer laedt dann nicht nochmals.
+Future<bool> tkMailboxBewilligen(BuildContext context, IspApi api, TkMailbox m, {required Dienste dienste, Future<void> Function()? neuLaden}) async {
+  final r = await _mailAktion<TkMailboxErgebnis>(context,
+      titel: 'Mailbox bewilligen?',
+      zusammenfassung: '${m.adresse} · Antrag von ${m.antragsteller ?? '?'}',
+      folgen: [
+        'Die Mailbox wird sofort im Mailserver angelegt (${m.quotaMb} MB).',
+        m.geteilt ? 'Geteilte Mailbox: das Anfangspasswort wird dir danach gezeigt.' : 'Das Anfangspasswort liegt danach für die Person unter «Mail» bereit; die Technik sieht es nicht.',
+      ],
+      ja: Tun.bewilligen,
+      gefaehrlich: false,
+      grundLabel: 'Notiz (optional)',
+      aktion: (g) => api.tkMailboxGenehmigen(m.id, g));
+  if (!r.gefragt) return false;
+  if (context.mounted) await neuLaden?.call();
+  final e = r.wert;
+  if (e != null && context.mounted) await _mailErgebnisZeigen(context, dienste, e, sonst: 'Mailbox ${m.adresse} angelegt. Das Anfangspasswort liegt für die Person bereit.');
+  return true;
+}
+
+/// «Ablehnen» eines Mailbox-Antrags, mit Grund. true = der Server wurde gefragt, der Aufrufer laedt neu.
+Future<bool> tkMailboxAblehnen(BuildContext context, IspApi api, TkMailbox m) async => (await _mailAktion<bool>(context,
+        titel: 'Mailbox-Antrag ablehnen?',
+        zusammenfassung: '${m.adresse} · Antrag von ${m.antragsteller ?? '?'}',
+        folgen: const ['Der Antrag wird abgelehnt; es wird keine Mailbox angelegt.', 'Der Grund steht danach beim Antrag.'],
+        ja: Tun.ablehnen,
+        grundLabel: 'Grund der Ablehnung',
+        aktion: (g) async {
+          await api.tkMailboxAblehnen(m.id, g);
+          return true;
+        }))
+    .gefragt;
+
+/// «Bewilligen» einer eigenen Mail-Domain (Mail-Relay): Rueckfrage der Seite, dann schaltet der Server sie ein.
+/// true = der Server wurde gefragt, der Aufrufer laedt neu.
+Future<bool> tkMailDomainBewilligen(BuildContext context, IspApi api, TkMailRelay r) async => (await _mailAktion<bool>(context,
+        titel: 'Eigene Mail-Domain bewilligen?',
+        zusammenfassung: '${r.domain} · Besitzer ${r.besitzer ?? '—'}',
+        folgen: ['Die Mail-Domain wird bewilligt und sofort eingeschaltet (Mail-Relay).', 'Mailfilter und TCP-Relay verbinden danach zu: ${r.ziele.join(', ')}'],
+        ja: Tun.bewilligen,
+        gefaehrlich: false,
+        aktion: (_) async {
+          await api.tkMailRelayGenehmigen(r.id);
+          return true;
+        }))
+    .gefragt;
+
 /// Reiter «Mailserver/PMG» der Technik: Stand von Mailfilter und Postfach-Server, Mail-Relays aller
 /// und Mailbox-Antraege samt Mailboxen. Alles Netzwirksame fragt nach; Passwoerter geteilter Mailboxen
 /// erscheinen nur auf Tipp, mit Bildschirmschutz, und werden nie gespeichert.
@@ -74,17 +187,10 @@ class _TkMailSeiteState extends State<TkMailSeite> {
     bool gefaehrlich = true,
     String? grundLabel,
   }) async {
-    T? wert;
-    try {
-      final r = await heikleAktion<T>(context,
-          titel: titel, zusammenfassung: zusammenfassung, folgen: folgen, ja: ja, gefaehrlich: gefaehrlich, grundLabel: grundLabel, aktion: (g) => aktion((g ?? '').trim()));
-      if (r.abgebrochen) return null;
-      wert = r.wert;
-    } catch (e) {
-      if (mounted) tkZeigeFehler(context, e);
-    }
+    final r = await _mailAktion<T>(context, titel: titel, zusammenfassung: zusammenfassung, folgen: folgen, aktion: aktion, ja: ja, gefaehrlich: gefaehrlich, grundLabel: grundLabel);
+    if (!r.gefragt) return null;
     if (mounted) await _laden();
-    return wert;
+    return r.wert;
   }
 
   /// Ohne Rueckfrage (nur Abfragen): ausfuehren, Meldung, neu laden.
@@ -100,43 +206,9 @@ class _TkMailSeiteState extends State<TkMailSeite> {
     if (mounted) await _laden();
   }
 
-  Future<void> _passwortZeigen(String adresse, String passwort) => showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (ctx) => AlertDialog(
-          title: Text(adresse),
-          content: Geheim(
-            schutz: widget.dienste.schutz,
-            kind: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Passwort der geteilten Mailbox. Sicher notieren (Passwortmanager) und nur den Berechtigten weitergeben.'),
-              const SizedBox(height: 12),
-              SelectableText(passwort, style: const TextStyle(fontFamily: 'monospace', fontSize: 18)),
-            ]),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () async {
-                await Clipboard.setData(ClipboardData(text: passwort));
-                if (ctx.mounted) zeigeMeldung(ctx, 'Kopiert.');
-              },
-              child: const Text('Kopieren'),
-            ),
-            FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Fertig')),
-          ],
-        ),
-      );
+  Future<void> _passwortZeigen(String adresse, String passwort) => _mailPasswortZeigen(context, widget.dienste, adresse, passwort);
 
-  /// Nach Bewilligen, Erstellen, Passwort neu: geteilte Mailbox = Passwort zeigen; sonst nur der Satz,
-  /// dass es fuer die Person bereitliegt (der Server schickt es der Technik dann gar nicht).
-  Future<void> _ergebnisZeigen(TkMailboxErgebnis e, {required String sonst}) async {
-    if (!mounted) return;
-    final pw = e.passwort;
-    if (pw != null) {
-      await _passwortZeigen(e.adresse, pw);
-    } else {
-      zeigeMeldung(context, sonst);
-    }
-  }
+  Future<void> _ergebnisZeigen(TkMailboxErgebnis e, {required String sonst}) => _mailErgebnisZeigen(context, widget.dienste, e, sonst: sonst);
 
   // ── Mail-Relays ──────────────────────────────────────────────────────────
 
@@ -165,20 +237,13 @@ class _TkMailSeiteState extends State<TkMailSeite> {
     await _laden();
   }
 
-  Future<void> _relayGenehmigen(TkMailRelay r) => _aktion<bool>(
-      titel: 'Eigene Mail-Domain bewilligen?',
-      zusammenfassung: '${r.domain} · Besitzer ${r.besitzer ?? '—'}',
-      folgen: ['Die Mail-Domain wird bewilligt und sofort eingeschaltet (Mail-Relay).', 'Mailfilter und TCP-Relay verbinden danach zu: ${r.ziele.join(', ')}'],
-      ja: Tun.bewilligen,
-      gefaehrlich: false,
-      aktion: (_) async {
-        await widget.api.tkMailRelayGenehmigen(r.id);
-        return true;
-      });
+  Future<void> _relayGenehmigen(TkMailRelay r) async {
+    if (await tkMailDomainBewilligen(context, widget.api, r) && mounted) await _laden();
+  }
 
   Future<void> _relayLoeschen(TkMailRelay r) => _aktion<bool>(
       titel: 'Eigene Mail-Domain löschen?',
-      zusammenfassung: '${r.domain} → ${r.zielHost}:${r.zielPort}',
+      zusammenfassung: '${r.domain} › ${r.zielHost}:${r.zielPort}',
       folgen: const ['Der Eintrag wird gelöscht – das Relay für diese Domain gibt es danach nicht mehr.', 'Rückgängig machen lässt sich das nicht; es müsste neu erfasst und geprüft werden.'],
       ja: Tun.loeschen,
       aktion: (_) async {
@@ -202,31 +267,11 @@ class _TkMailSeiteState extends State<TkMailSeite> {
 
   String _wer(TkMailbox m) => '${m.adresse} · ${m.geteilt ? 'geteilte Mailbox' : m.zugeordnet}';
 
-  Future<void> _boxGenehmigen(TkMailbox m) async {
-    final e = await _aktion<TkMailboxErgebnis>(
-        titel: 'Mailbox bewilligen?',
-        zusammenfassung: '${m.adresse} · Antrag von ${m.antragsteller ?? '?'}',
-        folgen: [
-          'Die Mailbox wird sofort im Mailserver angelegt (${m.quotaMb} MB).',
-          m.geteilt ? 'Geteilte Mailbox: das Anfangspasswort wird dir danach gezeigt.' : 'Das Anfangspasswort liegt danach für die Person unter «Mail» bereit; die Technik sieht es nicht.',
-        ],
-        ja: Tun.bewilligen,
-        gefaehrlich: false,
-        grundLabel: 'Notiz (optional)',
-        aktion: (g) => widget.api.tkMailboxGenehmigen(m.id, g));
-    if (e != null) await _ergebnisZeigen(e, sonst: 'Mailbox ${m.adresse} angelegt. Das Anfangspasswort liegt für die Person bereit.');
-  }
+  Future<void> _boxGenehmigen(TkMailbox m) => tkMailboxBewilligen(context, widget.api, m, dienste: widget.dienste, neuLaden: _laden);
 
-  Future<void> _boxAblehnen(TkMailbox m) => _aktion<bool>(
-      titel: 'Mailbox-Antrag ablehnen?',
-      zusammenfassung: '${m.adresse} · Antrag von ${m.antragsteller ?? '?'}',
-      folgen: const ['Der Antrag wird abgelehnt; es wird keine Mailbox angelegt.', 'Der Grund steht danach beim Antrag.'],
-      ja: Tun.ablehnen,
-      grundLabel: 'Grund der Ablehnung',
-      aktion: (g) async {
-        await widget.api.tkMailboxAblehnen(m.id, g);
-        return true;
-      });
+  Future<void> _boxAblehnen(TkMailbox m) async {
+    if (await tkMailboxAblehnen(context, widget.api, m) && mounted) await _laden();
+  }
 
   Future<void> _boxPasswort(TkMailbox m) async {
     final e = await _aktion<TkMailboxErgebnis>(
@@ -321,7 +366,7 @@ class _TkMailSeiteState extends State<TkMailSeite> {
               Text('Host: ${dns?.pmgHostname ?? 'pmg.rosenweg4303.ch'} · MX-Ziel für alle unten erfassten Domains', style: t.bodySmall),
               if (dns != null)
                 for (final e in dns.aufgeloest.entries) ...[
-                  SelectableText('${e.key} → IPv4 ${e.value.ipv4.isEmpty ? 'kein A' : e.value.ipv4.join(', ')}${e.value.ipv6.isEmpty ? '' : ' · IPv6 ${e.value.ipv6.join(', ')}'}', style: _fest.merge(t.bodySmall)),
+                  SelectableText('${e.key} › IPv4 ${e.value.ipv4.isEmpty ? 'kein A' : e.value.ipv4.join(', ')}${e.value.ipv6.isEmpty ? '' : ' · IPv6 ${e.value.ipv6.join(', ')}'}', style: _fest.merge(t.bodySmall)),
                   if (e.value.ipv6.isEmpty) Text('${e.key}: kein AAAA – IPv6 fehlt', style: t.bodySmall?.copyWith(color: f.error)),
                 ],
             ]),
@@ -365,10 +410,10 @@ class _TkMailSeiteState extends State<TkMailSeite> {
                   StatusSchild(r.aktiv ? 'aktiv' : 'inaktiv', art: r.aktiv ? StatusArt.gut : StatusArt.grau),
                   if (r.verwaltet) const StatusSchild('Rosenweg-managed', art: StatusArt.info),
                   if (r.smarthost) const StatusSchild('Smarthost', art: StatusArt.info),
-                  if (r.versendet != null) Tooltip(message: 'Ausgehende Mails diesen Monat (über PMG → SMTP2GO)', child: Text('${r.versendet} versendet', style: t.bodySmall)),
+                  if (r.versendet != null) Tooltip(message: 'Ausgehende Mails diesen Monat (über PMG › SMTP2GO)', child: Text('${r.versendet} versendet', style: t.bodySmall)),
                 ]),
                 Text('Besitzer: ${r.besitzer ?? '—'}', style: grau),
-                SelectableText('→ ${r.zielHost}:${r.zielPort}${r.zielMx ? ' · MX-Lookup' : ''}', style: _fest.merge(t.bodySmall)),
+                SelectableText('› ${r.zielHost}:${r.zielPort}${r.zielMx ? ' · MX-Lookup' : ''}', style: _fest.merge(t.bodySmall)),
                 if (r.dkimSelector != null) Text('DKIM-Selector: ${r.dkimSelector}', style: grau),
                 for (final z in r.tcp) SelectableText(z, style: _fest.merge(t.bodySmall)),
                 if (r.gruppen.isNotEmpty) Text('Erlaubte Gruppen: ${r.gruppen.join(', ')}', style: grau),
@@ -376,14 +421,14 @@ class _TkMailSeiteState extends State<TkMailSeite> {
                   const SizedBox(height: 6),
                   Row(children: [
                     Expanded(
-                      child: Text('Ausgang über SMTP2GO · DKIM: ${r.dkimGeprueft ? '✓' : 'offen'} · Return-Path: ${r.rueckwegGeprueft ? '✓' : 'offen'}',
+                      child: Text('Ausgang über SMTP2GO · DKIM: ${r.dkimGeprueft ? 'geprüft' : 'offen'} · Return-Path: ${r.rueckwegGeprueft ? 'geprüft' : 'offen'}',
                           style: t.bodySmall?.copyWith(color: r.smarthostFertig ? RosenwegFarben.gut : f.tertiary, fontWeight: FontWeight.w600)),
                     ),
                     TextButton(onPressed: () => _relaySmarthost(r), child: const Text('Neu prüfen')),
                   ]),
                   if (!r.smarthostFertig && r.eintraege.isNotEmpty) ...[
                     Text('Die Besitzerin trägt diese Einträge in ihrer DNS-Zone ein:', style: t.bodySmall),
-                    for (final e in r.eintraege) SelectableText('${e.zweck} · ${e.typ} · ${e.name} → ${e.wert}', style: _fest.merge(t.bodySmall)),
+                    for (final e in r.eintraege) SelectableText('${e.zweck} · ${e.typ} · ${e.name} › ${e.wert}', style: _fest.merge(t.bodySmall)),
                   ],
                   if (r.letztePruefung != null) Text('Zuletzt geprüft: ${tkZeit(r.letztePruefung)}', style: grau),
                 ],
@@ -550,7 +595,7 @@ class _RelayFormularState extends State<_RelayFormular> {
     final pmg = widget.dns?.pmgHostname ?? 'pmg.rosenweg4303.ch';
     return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (_r == null) ...[
-        Erklaerung('Im DNS der Domain muss stehen: MX 10 → $pmg. Der Mailfilter nimmt die Mails an, filtert Spam und Viren und reicht sie an den Ziel-Host weiter. Der Eintrag wird alle 5 Minuten geprüft.'),
+        Erklaerung('Im DNS der Domain muss stehen: MX 10 › $pmg. Der Mailfilter nimmt die Mails an, filtert Spam und Viren und reicht sie an den Ziel-Host weiter. Der Eintrag wird alle 5 Minuten geprüft.'),
         const SizedBox(height: 12),
       ],
       _feld('rel-dom', _dom, 'Domain *', hint: 'meinedomain.ch'),
@@ -574,7 +619,7 @@ class _RelayFormularState extends State<_RelayFormular> {
       Text('Mailboxen und Ausgang', style: t.titleSmall),
       _haken('rel-managed', _verwaltet, 'Mailboxen verwaltet der Rosenweg (über Mailcow)', (v) => _verwaltet = v),
       _feld('rel-groups', _gruppen, 'Erlaubte Gruppen', hint: 'r9-eigentuemer, stweg3-eigentuemer', hilfe: 'Mit Komma getrennt; leer = alle mit Mail-Zugang.'),
-      _haken('rel-smarthost', _smarthost, 'Versand über den Rosenweg (Smarthost: PMG → SMTP2GO)', (v) => _smarthost = v,
+      _haken('rel-smarthost', _smarthost, 'Versand über den Rosenweg (Smarthost: PMG › SMTP2GO)', (v) => _smarthost = v,
           hilfe: 'Beim Einschalten wird die Domain bei SMTP2GO als Absender-Domain angemeldet. Die Besitzerin trägt danach die DKIM-/Return-Path-Einträge in ihrer DNS-Zone ein; '
               'ihr Mailserver sendet über relayhost = [$pmg]:25.'),
     ]);

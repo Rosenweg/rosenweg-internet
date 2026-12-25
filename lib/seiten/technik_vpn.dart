@@ -398,7 +398,7 @@ class _KonfigDialogState extends State<_KonfigDialog> {
               ]),
               if (_text) Padding(padding: const EdgeInsets.only(top: 8), child: SelectableText(konfig, style: _fest.merge(t.bodySmall))),
               const SizedBox(height: 8),
-              Text('Unter Linux: Datei sichern, dann «nmcli connection import type wireguard file ${widget.dateiName}» – oder Einstellungen → Netzwerk → VPN → «+» → «Aus Datei importieren…».',
+              Text('Unter Linux: Datei sichern, dann «nmcli connection import type wireguard file ${widget.dateiName}» – oder Einstellungen › Netzwerk › VPN › «+» › «Aus Datei importieren…».',
                   style: t.bodySmall),
             ]),
           ),

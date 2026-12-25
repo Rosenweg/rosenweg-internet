@@ -43,6 +43,7 @@ class TkPortfreigabe {
   const TkPortfreigabe({
     required this.basis,
     this.erstelltVon,
+    this.erstellt,
     this.anschluss,
     this.antrag,
     this.wohnung,
@@ -57,6 +58,9 @@ class TkPortfreigabe {
   /// Was auch der Bewohner sieht (Ziel, Umfang, Status, Wege, Hinweise).
   final Portfreigabe basis;
   final String? erstelltVon;
+
+  /// Zeitpunkt des Antrags (`created_at`, ISO).
+  final String? erstellt;
   final int? anschluss;
 
   /// Netzwerk-Antrag des eigenen Netzes, in dem das Ziel steht.
@@ -74,6 +78,7 @@ class TkPortfreigabe {
   factory TkPortfreigabe.aus(Map<String, dynamic> j) => TkPortfreigabe(
         basis: Portfreigabe.aus(j),
         erstelltVon: _t(j['erstellt_von']),
+        erstellt: _t(j['created_at']),
         anschluss: _z(j['subscriber_id']),
         antrag: _z(j['vlan_request_id']),
         wohnung: _t(j['wohnung_bezeichnung']),
@@ -104,8 +109,8 @@ class TkPortfreigabe {
         'Haus ${haus ?? '?'}',
       ].join(' · ');
 
-  /// «→ 100.64.99.31:631 TCP · [2a02:…]»
-  String get wegText => '→ ${basis.zielIp}:${basis.zielPort ?? '?'} ${basis.protokollText}${basis.zielIp6 != null ? ' · [${basis.zielIp6}]' : ''}';
+  /// «› 100.64.99.31:631 TCP · [2a02:…]»
+  String get wegText => '› ${basis.zielIp}:${basis.zielPort ?? '?'} ${basis.protokollText}${basis.zielIp6 != null ? ' · [${basis.zielIp6}]' : ''}';
 
   /// «nur im Rosenweg-Netz · aus Häuser 9, 13 · öffentlicher Port 40001 · über 203.0.113.7»
   String get umfangText => [

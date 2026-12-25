@@ -63,6 +63,10 @@ class Attrappe implements Transport {
   /// `erzwungen['GET /api/wifi'] = (status: 503, json: null);`
   final erzwungen = <String, ApiAntwort>{};
 
+  /// Wie [erzwungen], gilt aber fuer jede Anfrage auf dem Pfad, bis der Eintrag entfernt wird
+  /// (z. B. eine entzogene Rolle: der Pfad antwortet jedem Abruf mit 403).
+  final erzwungenImmer = <String, ApiAntwort>{};
+
   /// Ohne Wohnung: kein Anschluss, kein Haus-WLAN, kein VPN (Test fuer "nicht bewohnt").
   bool ohneWohnung = false;
 
@@ -349,7 +353,7 @@ class Attrappe implements Transport {
   @override
   Future<ApiAntwort> senden(String methode, String pfad, {Object? koerper}) async {
     anfragen.add((methode: methode, pfad: pfad, koerper: koerper));
-    final z = erzwungen.remove('$methode $pfad');
+    final z = erzwungen.remove('$methode $pfad') ?? erzwungenImmer['$methode $pfad'];
     if (z != null) return z;
     final k = koerper is Map ? koerper : const {};
     final t = tk.anfrage(methode, pfad, k, darf: technik || praesident, nurTechnik: technik);

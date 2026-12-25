@@ -176,38 +176,41 @@ class _HauptState extends State<Haupt> with WidgetsBindingObserver {
         child: Image.asset('assets/logo/rosenweg-internet-klein.png', semanticLabel: 'Logo'),
       ),
       sitzung: sitzung,
+      // Die Technik nutzt die ganze Breite (Seitenleiste + Listen, Welle D1); die Seiten der Bewohner
+      // bleiben bei der lesbaren Breite – darum begrenzt hier jede Seite selbst.
+      maxBreite: null,
       einstellungen: (_) => const [IspEinstellungen()],
       ziele: [
         GeruestZiel(
           titel: 'Übersicht',
           symbol: Icons.home_outlined,
           gewaehltSymbol: Icons.home,
-          seite: (_) => _uebersicht(),
+          seite: (_) => RosenwegInhalt(child: _uebersicht()),
         ),
         GeruestZiel(
           titel: 'WLAN',
           symbol: Icons.wifi_outlined,
           gewaehltSymbol: Icons.wifi,
-          seite: (_) => WlanSeite(api: _api, dienste: _dienste),
+          seite: (_) => RosenwegInhalt(child: WlanSeite(api: _api, dienste: _dienste)),
         ),
         GeruestZiel(
           titel: 'Netz',
           symbol: Icons.lan_outlined,
           gewaehltSymbol: Icons.lan,
-          seite: (_) => NetzSeite(api: _api, dienste: _dienste),
+          seite: (_) => RosenwegInhalt(child: NetzSeite(api: _api, dienste: _dienste)),
         ),
         ...[
           GeruestZiel(
             titel: 'VPN',
             symbol: Icons.vpn_key_outlined,
             gewaehltSymbol: Icons.vpn_key,
-            seite: (_) => VpnSeite(api: _api, dienste: _dienste),
+            seite: (_) => RosenwegInhalt(child: VpnSeite(api: _api, dienste: _dienste)),
           ),
           GeruestZiel(
             titel: 'Mail',
             symbol: Icons.mail_outline,
             gewaehltSymbol: Icons.mail,
-            seite: (_) => MailSeite(api: _api, dienste: _dienste, name: _name),
+            seite: (_) => RosenwegInhalt(child: MailSeite(api: _api, dienste: _dienste, name: _name)),
           ),
         ],
         if (technik)

@@ -108,7 +108,7 @@ void main() {
     expect(inKarte('route-61', 'cloud.beispiel.example'), findsOneWidget);
     expect(inKarte('route-61', 'DNS prüft'), findsOneWidget);
     expect(inKarte('route-61', 'nur intern (über VPN) · verschlüsselt (https) · mit Anmeldung'), findsOneWidget);
-    expect(inKarte('route-61', '→ http://192.168.99.20:8080'), findsOneWidget);
+    expect(inKarte('route-61', '› http://192.168.99.20:8080'), findsOneWidget);
     expect(inKarte('route-61', 'DNS zeigt noch nicht auf uns'), findsOneWidget);
     expect(inKarte('route-62', 'im Internet erreichbar · verschlüsselt (https)'), findsOneWidget);
     // fremde oeffentliche Route: nur Anzeige (wie im Web), ohne Ziel und ohne Knoepfe
@@ -118,7 +118,7 @@ void main() {
     expect(inKarte('route-63', 'DNS prüfen'), findsNothing);
     expect(inKarte('umleitung-64', 'alt.beispiel.example'), findsOneWidget);
     expect(inKarte('umleitung-64', 'aktiv'), findsOneWidget);
-    expect(inKarte('umleitung-64', '→ https://www.beispiel.example/neu'), findsOneWidget);
+    expect(inKarte('umleitung-64', '› https://www.beispiel.example/neu'), findsOneWidget);
     expect(inKarte('umleitung-64', '301 dauerhaft'), findsOneWidget);
     expect(inKarte('umleitung-64', 'DNS prüfen'), findsNothing); // schon aktiv
     // die festen Adressen stehen zugeklappt bereit
@@ -256,7 +256,7 @@ void main() {
     final post = l.letzte('POST');
     expect(post.pfad, '/api/isp/reverse-proxy/62/dns-einrichten');
     expect(post.koerper, <String, dynamic>{});
-    expect(find.text('CNAME nas.haus9.example → public.beispiel.example angelegt'), findsOneWidget);
+    expect(find.text('CNAME nas.haus9.example › public.beispiel.example angelegt'), findsOneWidget);
     expect(find.text('Zeigt auf uns'), findsOneWidget);
     expect(find.text('DNS jetzt einrichten'), findsNothing);
     await t.tap(find.text('Schliessen'));
@@ -369,18 +369,18 @@ void main() {
     expect(find.textContaining('Der MX-Eintrag zeigt auf pmg.rosenweg4303.ch, Rosenweg filtert Spam'), findsOneWidget);
     expect(inKarte('relay-65', 'muster-verein.example'), findsOneWidget);
     expect(inKarte('relay-65', 'MX prüft'), findsOneWidget);
-    expect(inKarte('relay-65', '→ mail.muster-verein.example:25'), findsOneWidget);
+    expect(inKarte('relay-65', '› mail.muster-verein.example:25'), findsOneWidget);
     expect(inKarte('relay-65', 'MX prüfen'), findsOneWidget);
     expect(inKarte('relay-65', 'Mails versenden über Rosenweg (Smarthost)'), findsNothing);
     expect(inKarte('relay-66', 'aktiv'), findsOneWidget);
-    expect(inKarte('relay-66', '→ 192.168.99.25:587'), findsOneWidget);
+    expect(inKarte('relay-66', '› 192.168.99.25:587'), findsOneWidget);
     expect(inKarte('relay-66', 'MX prüfen'), findsNothing);
     expect(inKarte('relay-66', 'Diesen Monat versendet: 42'), findsOneWidget);
     expect(find.textContaining('DKIM geprüft').evaluate().single.widget, isA<Text>().having((w) => w.data, 'Text', endsWith(': ja')));
     expect(find.textContaining('Return-Path geprüft').evaluate().single.widget, isA<Text>().having((w) => w.data, 'Text', endsWith(': nein')));
     expect(find.text('Trage diese CNAMEs in deiner DNS-Zone ein:'), findsOneWidget);
     expect(find.text('s1234._domainkey.haus9.example'), findsOneWidget);
-    expect(find.text('→ return.versand.example'), findsOneWidget);
+    expect(find.text('› return.versand.example'), findsOneWidget);
     expect(find.textContaining('relayhost'), findsNothing);
     expect(find.textContaining('GEHEIM'), findsNothing);
 

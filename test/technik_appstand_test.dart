@@ -6,6 +6,7 @@ import 'package:rosenweg_internet/app.dart';
 import 'package:rosenweg_internet/attrappe.dart';
 import 'package:rosenweg_internet/dienste.dart';
 import 'package:rosenweg_internet/seiten/haupt.dart';
+import 'technik_hilfe.dart';
 
 /// Technik-Reiter «App-Versionen» (GET /api/isp/apps-stand, vom Kern bei der Telefonanlage geholt).
 void main() {
@@ -30,10 +31,7 @@ void main() {
     if (!technik) return a;
     await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Technik')));
     await t.pumpAndSettle();
-    await t.ensureVisible(find.text(reiter));
-    await t.pumpAndSettle();
-    await t.tap(find.text(reiter));
-    await t.pumpAndSettle();
+    await tkOeffnen(t, reiter);
     return a;
   }
 
@@ -72,7 +70,7 @@ void main() {
     final vorher = stand(a).length;
     await tippen(t, inApp('ch.rosenweg4303.notes', 'android', 'Geräte zeigen (3)'));
     expect(inApp('ch.rosenweg4303.notes', 'android', 'aaaaaaaaaaaa'), findsOneWidget);
-    expect(inApp('ch.rosenweg4303.notes', 'android', '1.1.0 (19) ⚠'), findsOneWidget);
+    expect(inApp('ch.rosenweg4303.notes', 'android', '1.1.0 (19) (veraltet)'), findsOneWidget);
     expect(inApp('ch.rosenweg4303.notes', 'android', 'Android SDK 36'), findsOneWidget);
     expect(inApp('ch.rosenweg4303.notes', 'android', 'eigenes Gerät'), findsNWidgets(2));
     expect(inApp('ch.rosenweg4303.notes', 'android', 'Telefon 2098'), findsOneWidget);

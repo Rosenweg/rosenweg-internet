@@ -6,6 +6,7 @@ import 'package:rosenweg_internet/app.dart';
 import 'package:rosenweg_internet/attrappe.dart';
 import 'package:rosenweg_internet/dienste.dart';
 import 'package:rosenweg_internet/seiten/haupt.dart';
+import 'technik_hilfe.dart';
 
 /// Technik-Reiter «Routing»: Reverse-Proxy-Routen und Umleitungen aller.
 void main() {
@@ -24,10 +25,7 @@ void main() {
     if (!technik) return a;
     await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Technik')));
     await t.pumpAndSettle();
-    await t.ensureVisible(find.text('Eigene Webadresse (Reverse-Proxy)'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Eigene Webadresse (Reverse-Proxy)'));
-    await t.pumpAndSettle();
+    await tkOeffnen(t, 'Eigene Webadresse (Reverse-Proxy)');
     return a;
   }
 
@@ -47,7 +45,7 @@ void main() {
   testWidgets('Liste: Routen und Umleitungen aller, mit Stand und Besitzer', (t) async {
     final a = await zeigen(t);
     expect(inRoute(71, 'tool.rosenweg4303.example'), findsOneWidget);
-    expect(inRoute(71, '→ http://10.0.9.20:8080'), findsOneWidget);
+    expect(inRoute(71, '› http://10.0.9.20:8080'), findsOneWidget);
     expect(inRoute(71, 'technik@example.org · 120/min'), findsOneWidget);
     expect(inRoute(71, 'mit Anmeldung'), findsOneWidget);
     expect(inRoute(71, 'Bewilligen'), findsNothing);
@@ -62,10 +60,10 @@ void main() {
     expect(inRoute(73, 'imaps'), findsOneWidget);
     expect(inRoute(73, 'System'), findsOneWidget);
     expect(inRoute(73, 'TLS'), findsNothing);
-    expect(inUmleitung(81, 'alt.beispiel.example → https://www.beispiel.example/neu'), findsOneWidget);
+    expect(inUmleitung(81, 'alt.beispiel.example › https://www.beispiel.example/neu'), findsOneWidget);
     expect(inUmleitung(81, '301'), findsOneWidget);
     expect(inUmleitung(81, 'Bewilligen'), findsNothing);
-    expect(inUmleitung(82, 'kurz.verein.example/los → https://verein.example/anmeldung'), findsOneWidget);
+    expect(inUmleitung(82, 'kurz.verein.example/los › https://verein.example/anmeldung'), findsOneWidget);
     expect(inUmleitung(82, 'Pfad bleibt'), findsOneWidget);
     expect(inUmleitung(82, 'DNS wird geprüft'), findsOneWidget);
     expect(inUmleitung(82, 'Bewilligen'), findsOneWidget);
@@ -197,10 +195,11 @@ void main() {
 
   testWidgets('403 und fehlende Rolle: ruhiger Hinweis statt Liste', (t) async {
     // Die Rolle wurde eben entzogen: der Server gibt auf dem Pfad nur noch die eigenen Eintraege (is_admin: false).
-    await zeigen(t, vorher: (a) => a.erzwungen['GET /api/isp/reverse-proxy'] = (status: 200, json: {'routes': <Object>[], 'is_admin': false}));
+    final a = await zeigen(t, vorher: (a) => a.erzwungenImmer['GET /api/isp/reverse-proxy'] = (status: 200, json: {'routes': <Object>[], 'is_admin': false}));
     expect(find.textContaining('Keine Berechtigung: Dieser Bereich ist nur für Technik und Präsident.'), findsOneWidget);
     expect(find.text('Webadresse anlegen'), findsNothing);
     expect(find.byKey(const ValueKey('route-71')), findsNothing);
+    a.erzwungenImmer.clear();
     await t.tap(find.text('Nochmals versuchen'));
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('route-71')), findsOneWidget);

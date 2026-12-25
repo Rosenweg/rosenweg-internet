@@ -9,6 +9,7 @@ import 'package:rosenweg_internet/daten.dart';
 import 'package:rosenweg_internet/daten_technik_ports.dart';
 import 'package:rosenweg_internet/dienste.dart';
 import 'package:rosenweg_internet/seiten/haupt.dart';
+import 'technik_hilfe.dart';
 
 void main() {
   setUpAll(() => Protokoll.nurKonsole = true);
@@ -27,10 +28,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Technik')));
     await t.pumpAndSettle();
-    await t.ensureVisible(find.text('Von aussen erreichbar (Portweiterleitung)'));
-    await t.pumpAndSettle();
-    await t.tap(find.text('Von aussen erreichbar (Portweiterleitung)'));
-    await t.pumpAndSettle();
+    await tkOeffnen(t, 'Von aussen erreichbar (Portweiterleitung)');
     return a;
   }
 
@@ -89,11 +87,11 @@ void main() {
     expect(d.haeuser, [9, 11, 13, 0]);
     expect(d.liste.map((x) => x.offen), [true, true, false]);
     expect(d.liste[0].zielText, 'Anschluss #5 · 13.EG.2 · Haus 13');
-    expect(d.liste[0].wegText, '→ 100.64.139.21:8080 TCP');
+    expect(d.liste[0].wegText, '› 100.64.139.21:8080 TCP');
     expect(d.liste[0].umfangText, 'nur für Nachbarn im Rosenweg · aus Haus 13');
     expect(d.liste[0].quellHaeuser, [13]);
     expect(d.liste[1].zielText, 'Eigenes Netz büro (Antrag #12) · RW9-3.OG · Haus 9');
-    expect(d.liste[1].wegText, '→ 10.99.12.5:443 TCP+UDP');
+    expect(d.liste[1].wegText, '› 10.99.12.5:443 TCP+UDP');
     expect(d.liste[1].umfangText, 'aus dem Internet · aus keine Häuser · öffentlicher Port 40001 · über 203.0.113.7');
     expect(d.liste[2].bewilligtVon, 'technik@example.org');
     expect(tkHausName(0), 'Kooperation (RK)');
@@ -135,10 +133,7 @@ void main() {
     final a = await zeigen(t);
     a.erzwungen['GET /api/isp/portfreigaben'] = (status: 403, json: {'error': 'Nur Technik/Präsident'});
     for (final reiter in ['Erschliessung', 'Von aussen erreichbar (Portweiterleitung)']) {
-      await t.ensureVisible(find.text(reiter));
-      await t.pumpAndSettle();
-      await t.tap(find.text(reiter));
-      await t.pumpAndSettle();
+      await tkOeffnen(t, reiter);
     }
     expect(find.textContaining('Keine Berechtigung: Dieser Bereich ist nur für Technik und Präsident.'), findsOneWidget);
     expect(find.byKey(const ValueKey('pf-91')), findsNothing);

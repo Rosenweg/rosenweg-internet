@@ -66,8 +66,8 @@ class TkDmarcZeile {
         spf = _t(j['spf']),
         headerFrom = _t(j['headerFrom']),
         details = [
-          for (final d in _liste(j['authDkim'])) 'DKIM: ${_t(d['domain'])} (${_t(d['selector'])}) → ${_t(d['result'])}',
-          for (final s in _liste(j['authSpf'])) 'SPF: ${_t(s['domain'])} → ${_t(s['result'])}',
+          for (final d in _liste(j['authDkim'])) 'DKIM: ${_t(d['domain'])} (${_t(d['selector'])}) › ${_t(d['result'])}',
+          for (final s in _liste(j['authSpf'])) 'SPF: ${_t(s['domain'])} › ${_t(s['result'])}',
         ];
 
   final String quellIp, disposition, dkim, spf, headerFrom;

@@ -156,7 +156,7 @@ class _TkWartungSeiteState extends State<TkWartungSeite> {
                   if (m.unifiAuto) const StatusSchild('UniFi-Auto', art: StatusArt.info),
                 ]),
                 Text(m.bereich, style: grau),
-                Text('${m.start != null ? tkZeit(m.start!.toIso8601String()) : '—'} → ${m.ende != null ? tkZeit(m.ende!.toIso8601String()) : '—'}', style: t.bodySmall),
+                Text('${m.start != null ? tkZeit(m.start!.toIso8601String()) : '—'} › ${m.ende != null ? tkZeit(m.ende!.toIso8601String()) : '—'}', style: t.bodySmall),
                 if (m.beschreibung != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(m.beschreibung!)),
                 const SizedBox(height: 4),
                 Text('Kanäle: ${m.benachrichtigt ? m.kanaele : '—'} · gesendet: ${m.gesendet.isEmpty ? 'noch nichts' : m.gesendet}', style: grau),

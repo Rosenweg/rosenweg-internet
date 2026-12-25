@@ -178,7 +178,7 @@ class _PortKarte extends StatelessWidget {
             const SizedBox(height: 4),
             SelectableText(
                 [
-                  '→ ${x.zielIp}:${x.zielPort ?? '?'}',
+                  '› ${x.zielIp}:${x.zielPort ?? '?'}',
                   if (x.zielIp6 != null) '[${x.zielIp6}]:${x.zielPort ?? '?'}',
                   x.protokollText,
                   if (x.oeffentlicherPort != null) 'Port ${x.oeffentlicherPort}',

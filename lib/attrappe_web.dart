@@ -193,7 +193,7 @@ class WebAttrappe {
       gesetzt = {'ok': true, 'unveraendert': true, 'grund': 'Zeigt bereits auf $cnameZiel'};
     } else {
       dnsStimmt.add(host);
-      gesetzt = {'ok': true, 'grund': 'CNAME $host → $cnameZiel angelegt'};
+      gesetzt = {'ok': true, 'grund': 'CNAME $host › $cnameZiel angelegt'};
     }
     final p = _pruefung(host);
     if (p['matches'] == true) {

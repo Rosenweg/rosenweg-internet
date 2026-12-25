@@ -169,7 +169,7 @@ class _RelayKarte extends StatelessWidget {
         SelectableText(m.domain, style: _fest.merge(t.titleSmall)),
         Text(m.statusText, style: TextStyle(color: freigabeFarbe(context, m.status), fontWeight: FontWeight.w600)),
         const SizedBox(height: 4),
-        SelectableText('→ ${m.zielHost}:${m.zielPort}', style: _fest.merge(t.bodySmall)),
+        SelectableText('› ${m.zielHost}:${m.zielPort}', style: _fest.merge(t.bodySmall)),
         if (m.zielMx) Text('Ziel über den MX-Eintrag nachgeschlagen', style: t.bodySmall),
         if (m.smarthost && m.versendet != null) Text('Diesen Monat versendet: ${m.versendet}', style: t.bodySmall),
         if (m.grund != null) Text(m.grund!, style: klein?.copyWith(fontStyle: FontStyle.italic)),
@@ -231,7 +231,7 @@ class _Smarthost extends StatelessWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text('${e.zweck} · ${e.typ}', style: klein),
                 SelectableText(e.name, style: _fest.merge(t.bodySmall)),
-                SelectableText('→ ${e.wert}', style: _fest.merge(t.bodySmall)),
+                SelectableText('› ${e.wert}', style: _fest.merge(t.bodySmall)),
               ]),
             ),
         ] else ...[

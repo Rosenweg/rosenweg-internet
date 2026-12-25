@@ -10,6 +10,63 @@ import 'technik_senden.dart';
 const _rahmen = OutlineInputBorder();
 const _fest = TextStyle(fontFamily: 'monospace');
 
+/// Rueckfrage mit den Folgen, dann ausfuehren. `gefragt` = der Server wurde gefragt (auch wenn er
+/// abgelehnt hat: auch ein halb gelungenes Einrichten aendert den Stand, der Aufrufer laedt neu);
+/// `erledigt` = ohne Fehler ausgefuehrt.
+Future<({bool gefragt, bool erledigt})> _pfAktion(
+  BuildContext context, {
+  required String titel,
+  required String zusammenfassung,
+  required List<String> folgen,
+  required Future<void> Function(String? grund) aktion,
+  String? grundLabel,
+  required String ja,
+  bool gefaehrlich = true,
+}) async {
+  var erledigt = false;
+  try {
+    final r = await heikleAktion<bool>(context,
+        titel: titel,
+        zusammenfassung: zusammenfassung,
+        folgen: folgen,
+        grundLabel: grundLabel,
+        grundPflicht: grundLabel != null,
+        ja: ja,
+        gefaehrlich: gefaehrlich,
+        aktion: (grund) async {
+          await aktion(grund);
+          return true;
+        });
+    if (r.abgebrochen) return (gefragt: false, erledigt: false);
+    erledigt = r.erledigt;
+  } catch (e) {
+    if (context.mounted) tkZeigeFehler(context, e);
+  }
+  return (gefragt: true, erledigt: erledigt);
+}
+
+/// «Bewilligen» einer Portweiterleitung (oder nach einem Fehler erneut einrichten): der Dialog der Seite
+/// mit der Haeuserwahl. [haeuser]: die waehlbaren Quell-Haeuser aus [TkPortDaten.haeuser].
+/// true = der Server wurde gefragt, der Aufrufer laedt neu.
+Future<bool> tkPortBewilligen(BuildContext context, IspApi api, TkPortfreigabe f, {required List<int> haeuser}) async {
+  final ok = await tkDialog<bool>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => _BewilligenDialog(api: api, freigabe: f, haeuser: haeuser),
+  );
+  return ok != null;
+}
+
+/// «Ablehnen» einer Portweiterleitung, mit Grund. true = der Server wurde gefragt, der Aufrufer laedt neu.
+Future<bool> tkPortAblehnen(BuildContext context, IspApi api, TkPortfreigabe f) async => (await _pfAktion(context,
+        titel: 'Portweiterleitung ablehnen?',
+        zusammenfassung: '#${f.id} ${f.basis.bezeichnung} · ${f.zielText}',
+        folgen: const ['Der Bewohner sieht die Ablehnung und den Grund.', 'War sie nach einem Fehler halb eingerichtet, wird sie zuerst abgebaut.'],
+        grundLabel: 'Grund der Ablehnung (sieht der Bewohner)',
+        ja: Tun.ablehnen,
+        aktion: (grund) => api.tkPfAblehnen(f.id, grund ?? '')))
+    .gefragt;
+
 /// Reiter «Portweiterleitungen» der Technik: Antraege der Bewohner bewilligen (und einrichten)
 /// oder ablehnen, bestehende loeschen, direkt anlegen, Firewall und Router abgleichen.
 /// Netzwerk-Thema; mit ANSCHLUESSEN hat es nur das Ziel gemeinsam.
@@ -57,45 +114,19 @@ class _TkPortSeiteState extends State<TkPortSeite> {
     required String ja,
     bool gefaehrlich = true,
   }) async {
-    var erledigt = false;
-    try {
-      final r = await heikleAktion<bool>(context,
-          titel: titel,
-          zusammenfassung: zusammenfassung,
-          folgen: folgen,
-          grundLabel: grundLabel,
-          grundPflicht: grundLabel != null,
-          ja: ja,
-          gefaehrlich: gefaehrlich,
-          aktion: (grund) async {
-            await aktion(grund);
-            return true;
-          });
-      if (r.abgebrochen) return false;
-      erledigt = r.erledigt;
-    } catch (e) {
-      if (mounted) tkZeigeFehler(context, e);
-    }
+    final r = await _pfAktion(context, titel: titel, zusammenfassung: zusammenfassung, folgen: folgen, aktion: aktion, grundLabel: grundLabel, ja: ja, gefaehrlich: gefaehrlich);
+    if (!r.gefragt) return false;
     if (mounted) await _laden();
-    return erledigt;
+    return r.erledigt;
   }
 
   Future<void> _bewilligen(TkPortfreigabe f) async {
-    final ok = await tkDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => _BewilligenDialog(api: widget.api, freigabe: f, haeuser: _daten!.haeuser),
-    );
-    if (ok != null && mounted) await _laden();
+    if (await tkPortBewilligen(context, widget.api, f, haeuser: _daten!.haeuser) && mounted) await _laden();
   }
 
-  Future<void> _ablehnen(TkPortfreigabe f) => _aktion(
-      titel: 'Portweiterleitung ablehnen?',
-      zusammenfassung: '#${f.id} ${f.basis.bezeichnung} · ${f.zielText}',
-      folgen: const ['Der Bewohner sieht die Ablehnung und den Grund.', 'War sie nach einem Fehler halb eingerichtet, wird sie zuerst abgebaut.'],
-      grundLabel: 'Grund der Ablehnung (sieht der Bewohner)',
-      ja: Tun.ablehnen,
-      aktion: (grund) => widget.api.tkPfAblehnen(f.id, grund ?? ''));
+  Future<void> _ablehnen(TkPortfreigabe f) async {
+    if (await tkPortAblehnen(context, widget.api, f) && mounted) await _laden();
+  }
 
   Future<void> _loeschen(TkPortfreigabe f) => _aktion(
       titel: 'Portweiterleitung #${f.id} löschen?',
@@ -359,7 +390,7 @@ class _DirektDialogState extends State<_DirektDialog> {
     };
     final ja = await frageHeikel(context,
         titel: 'Portweiterleitung anlegen und einrichten?',
-        zusammenfassung: '${_bez.text.trim()} → ${_ip.text.trim()}:${_port.text.trim()} ${_protokoll == 'beide' ? 'TCP+UDP' : _protokoll.toUpperCase()}',
+        zusammenfassung: '${_bez.text.trim()} › ${_ip.text.trim()}:${_port.text.trim()} ${_protokoll == 'beide' ? 'TCP+UDP' : _protokoll.toUpperCase()}',
         folgen: [
           'Sie gilt sofort als bewilligt und wird gleich eingerichtet (Firewall, bei eigenen Netzen der Router).',
           if (internet) 'Das Gerät ist danach aus dem Internet erreichbar.' else 'Das Gerät ist danach aus den gewählten Häusern erreichbar.',

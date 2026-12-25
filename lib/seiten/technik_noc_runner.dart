@@ -145,7 +145,7 @@ class NocRunnerBlock extends StatelessWidget {
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
                       const Expanded(child: Text('ACTIONS · OFFENE LÄUFE', style: _label)),
-                      Text('alle Läufe →', style: _klein.copyWith(color: _cyan)),
+                      Text('alle Läufe ›', style: _klein.copyWith(color: _cyan)),
                     ]),
                     Wrap(spacing: 12, crossAxisAlignment: WrapCrossAlignment.center, children: [
                       Text('${d.offenAnzahl}', style: _mittel),
@@ -233,7 +233,7 @@ class _TkNocActionsAnsichtState extends State<TkNocActionsAnsicht> {
       decoration: BoxDecoration(color: _kachelGrund, border: Border(left: BorderSide(color: farbe, width: 4), top: const BorderSide(color: _rand), right: const BorderSide(color: _rand), bottom: const BorderSide(color: _rand))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Expanded(child: Text('${l.kopf}${l.url == null ? '' : ' ↗'}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _hell), overflow: TextOverflow.ellipsis)),
+          Expanded(child: Text('${l.kopf}${l.url == null ? '' : ' ›'}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _hell), overflow: TextOverflow.ellipsis)),
           Text(l.dauer, style: _fest.copyWith(fontSize: 12, color: _text)),
         ]),
         Row(children: [
@@ -267,7 +267,7 @@ class _TkNocActionsAnsichtState extends State<TkNocActionsAnsicht> {
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 2),
               child: Row(children: [
-                Expanded(child: Text('${e.text}${e.url == null ? '' : ' ↗'}', style: _klein.copyWith(color: farbe ?? _text), overflow: TextOverflow.ellipsis)),
+                Expanded(child: Text('${e.text}${e.url == null ? '' : ' ›'}', style: _klein.copyWith(color: farbe ?? _text), overflow: TextOverflow.ellipsis)),
                 Text(e.rechts, style: _klein),
               ]),
             ),
@@ -289,7 +289,7 @@ class _TkNocActionsAnsichtState extends State<TkNocActionsAnsicht> {
     return ListView(key: const ValueKey('noc-actions'), padding: const EdgeInsets.all(16), children: [
       Wrap(spacing: 10, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, alignment: WrapAlignment.spaceBetween, children: [
         Wrap(spacing: 10, crossAxisAlignment: WrapCrossAlignment.center, children: [
-          TextButton(onPressed: widget.zurueck, style: TextButton.styleFrom(foregroundColor: _cyan), child: const Text('← Lagebild')),
+          TextButton(onPressed: widget.zurueck, style: TextButton.styleFrom(foregroundColor: _cyan), child: const Text('‹ Lagebild')),
           const Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
             Text('ROSENWEG LAGEBILD — GITHUB ACTIONS', style: TextStyle(fontSize: 11, letterSpacing: 1.2, color: _cyan)),
             Text('Laufende und wartende Läufe', style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: _hell)),

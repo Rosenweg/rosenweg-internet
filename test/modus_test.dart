@@ -44,7 +44,11 @@ void main() {
     // Der Anschluss steht nicht mehr auf Start
     expect(find.text('Anschluss RW9-3.OG'), findsNothing);
 
+    // Welle C2: der Knopf öffnet den geführten Weg; zurück steht man im Reiter «Anschluss»
     await t.tap(find.byKey(const ValueKey('start-geraet')));
+    await t.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, 'Gerät anschliessen'), findsOneWidget);
+    await t.tap(find.byType(BackButton));
     await t.pumpAndSettle();
     expect(gewaehlt(t), Reiter.anschluss);
     expect(find.text('Anschluss RW9-3.OG'), findsOneWidget); // Name der Erschliessung
@@ -63,7 +67,11 @@ void main() {
     expect(find.text('Meine VPN-Konten'), findsOneWidget);
 
     await reiter(t, 'Start');
+    // Welle C2: gleich der Antrag; dahinter die Liste mit dem Stand
     await t.tap(find.byKey(const ValueKey('start-vonAussen')));
+    await t.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, 'Gerät von aussen erreichbar machen'), findsOneWidget);
+    await t.tap(find.byType(BackButton));
     await t.pumpAndSettle();
     expect(find.widgetWithText(AppBar, 'Von aussen erreichbar'), findsOneWidget);
     expect(find.text('Drucker für Haus 13'), findsOneWidget);
@@ -71,6 +79,9 @@ void main() {
     await t.pumpAndSettle();
 
     await t.tap(find.byKey(const ValueKey('start-netz')));
+    await t.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, 'Eigenes Netz beantragen'), findsOneWidget);
+    await t.tap(find.byType(BackButton));
     await t.pumpAndSettle();
     expect(find.widgetWithText(AppBar, 'Eigenes Netz'), findsOneWidget);
     expect(find.text('Werkstatt'), findsOneWidget);
@@ -138,6 +149,23 @@ void main() {
     await t.pumpAndSettle();
     final ziele = t.widgetList<NavigationDestination>(find.byType(NavigationDestination)).map((d) => d.label).toList();
     expect(ziele, ['Start', 'Anschluss', 'WLAN', 'VPN & Mail', 'Mehr', 'Technik']);
+  });
+
+  testWidgets('Technik-Person: «Mehr» zeigt bei Webadresse und Mail-Domain keine Zahl (der Server liefert ihr alle)', (t) async {
+    t.view.physicalSize = const Size(412, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final a = Attrappe()..technik = true;
+    final s = RosenwegSitzung(appAngaben, transport: a);
+    await s.starten();
+    await t.pumpWidget(RosenwegRahmen(sitzung: s, inhalt: (_) => Haupt(sitzung: s, dienste: Dienste(vpn: SpeicherVpnSpeicher()))));
+    await t.pumpAndSettle();
+    await reiter(t, 'Mehr');
+    for (final id in ['web', 'maildomain']) {
+      expect(find.byKey(ValueKey('mehr-$id')), findsOneWidget, reason: id); // der Eintrag bleibt
+      expect(find.byKey(ValueKey('mehr-$id-stand')), findsNothing, reason: id);
+    }
+    expect(find.byKey(const ValueKey('mehr-netz-stand')), findsOneWidget); // eigene Netze: nur die eigenen
   });
 
   testWidgets('Geteiltes Telefon: nach dem Personenwechsel gilt wieder «Einfach»', (t) async {

@@ -5,6 +5,7 @@ import 'package:rosenweg_basis/rosenweg_basis.dart';
 
 import '../daten.dart';
 import '../dienste.dart';
+import '../modus.dart';
 import 'anschluss.dart' show AngabeZeile;
 import '../texte.dart';
 
@@ -402,6 +403,8 @@ class _MailNeuSeiteState extends State<MailNeuSeite> {
                       ),
                       const SizedBox(height: 12),
                       TextField(controller: _name, decoration: const InputDecoration(labelText: 'Anzeigename (freiwillig)', border: OutlineInputBorder())),
+                      // Einfach: Platz und Notiz bleiben bei der Vorgabe – dann wird sofort eingerichtet
+                      if (experte.value) ...[
                       const SizedBox(height: 12),
                       TextField(
                         controller: _quota,
@@ -416,9 +419,13 @@ class _MailNeuSeiteState extends State<MailNeuSeite> {
                         decoration: const InputDecoration(
                             labelText: 'Notizen (nur bei Sonderwunsch)', helperText: 'Leer lassen, dann wird sofort eingerichtet.', border: OutlineInputBorder()),
                       ),
+                      ],
                       const SizedBox(height: 8),
-                      const Erklaerung('Eine gewöhnliche Adresse (1024 MB, ohne Notiz) wird sofort eingerichtet: du bekommst das Passwort einmal angezeigt. '
-                          'Zuerst von der Technik geprüft werden Funktionsadressen wie info@ oder technik@ '
+                      Erklaerung(
+                          titel: 'Sofort oder nach Prüfung',
+                          '${experte.value ? 'Sofort eingerichtet wird eine gewöhnliche Adresse (1024 MB, ohne Notiz)' : 'Sofort eingerichtet wird eine gewöhnliche Adresse, zum Beispiel dein Name'}: '
+                          'du bekommst das Passwort einmal angezeigt.\n'
+                          'Die Technik prüft zuerst Funktionsadressen wie info@ oder technik@ '
                           'und jede weitere Mailbox, wenn du schon drei hast. Solche Anträge stehen in der Liste als „Wartet auf die Technik“.'),
                       const SizedBox(height: 16),
                       FilledButton(onPressed: _arbeitet ? null : _senden, child: const Text('Beantragen')),

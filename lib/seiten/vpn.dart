@@ -8,6 +8,7 @@ import 'package:rosenweg_basis/rosenweg_basis.dart';
 
 import '../daten.dart';
 import '../dienste.dart';
+import '../modus.dart';
 import '../qr_bild.dart';
 import '../wireguard.dart';
 import '../texte.dart';
@@ -24,6 +25,21 @@ class VpnSeite extends StatefulWidget {
   final bool eingebettet;
   final IspApi api;
   final Dienste dienste;
+
+  /// Geführter Weg «Von unterwegs ins Heimnetz» (Welle C2): legt ein VPN-Konto an und zeigt gleich
+  /// QR-Code und Datei. Liefert true, wenn ein Konto angelegt wurde.
+  static Future<bool> neuAnlegen(BuildContext context, {required IspApi api, required Dienste dienste}) async {
+    final nav = Navigator.of(context);
+    final neu = await nav.push<VpnNeu>(MaterialPageRoute(builder: (_) => VpnNeuSeite(api: api, dienste: dienste)));
+    if (neu == null) return false;
+    try {
+      final k = (await api.vpnKonten()).where((k) => k.id == neu.id).firstOrNull;
+      if (k != null && nav.mounted) await nav.push(MaterialPageRoute(builder: (_) => VpnKontoSeite(konto: k, api: api, dienste: dienste, sofort: neu.konfig)));
+    } on Object catch (e) {
+      if (nav.mounted) zeigeFehler(nav.context, e);
+    }
+    return true;
+  }
 
   @override
   State<VpnSeite> createState() => _VpnSeiteState();
@@ -60,9 +76,8 @@ class _VpnSeiteState extends State<VpnSeite> {
   }
 
   Future<void> _neu() async {
-    final neu = await Navigator.of(context).push<VpnNeu>(MaterialPageRoute(builder: (_) => VpnNeuSeite(api: widget.api, dienste: widget.dienste)));
-    await _laden();
-    if (neu != null && mounted) _oeffnen(_konten?.where((k) => k.id == neu.id).firstOrNull, sofort: neu.konfig);
+    await VpnSeite.neuAnlegen(context, api: widget.api, dienste: widget.dienste);
+    if (mounted) await _laden();
   }
 
   Future<void> _oeffnen(VpnKonto? k, {String? sofort}) async {
@@ -275,6 +290,9 @@ class _VpnNeuSeiteState extends State<VpnNeuSeite> {
                       else
                         Text('Ziel: ${o.first.name}'),
                       const SizedBox(height: 12),
+                      // Einfach: ein Knopf, der Schlüssel entsteht hier. Die zwei anderen Wege (eigener
+                      // Schlüssel, Schlüssel vom Server) gibt es im Experten-Modus.
+                      if (experte.value)
                       DropdownButtonFormField<VpnSchluesselWeg>(
                         initialValue: _weg,
                         isExpanded: true,
@@ -288,7 +306,7 @@ class _VpnNeuSeiteState extends State<VpnNeuSeite> {
                         ],
                         onChanged: _arbeitet ? null : (v) => setState(() => _weg = v ?? VpnSchluesselWeg.geraet),
                       ),
-                      const SizedBox(height: 12),
+                      if (experte.value) const SizedBox(height: 12),
                       if (_weg == VpnSchluesselWeg.eigener) ...[
                         TextField(
                           controller: _eigener,

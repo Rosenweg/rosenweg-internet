@@ -396,6 +396,19 @@ class Attrappe implements Transport {
                   ],
           }
         );
+      case 'GET /api/isp/subscribers/me/1/gesehen':
+        final schon = {_mac, for (final r in _reserviert.values) r['mac']};
+        return (
+          status: 200,
+          json: {
+            'geraete': [
+              {'mac': '3c:52:82:10:20:30', 'name': 'Drucker-Buero', 'hersteller': 'HP', 'zuletzt': '2026-12-26T09:12:00.000Z', 'eingetragen': schon.contains('3c:52:82:10:20:30')},
+              {'mac': '00:11:32:aa:bb:cc', 'name': null, 'hersteller': 'Synology', 'zuletzt': '2026-12-26T08:40:00.000Z', 'eingetragen': schon.contains('00:11:32:aa:bb:cc')},
+              {'mac': _mac, 'name': 'router', 'hersteller': null, 'zuletzt': '2026-12-26T09:14:00.000Z', 'eingetragen': true},
+            ],
+            'text': null,
+          }
+        );
       case 'PUT /api/isp/subscribers/me/1/mac':
         _mac = '${k['mac']}';
         return (status: 200, json: {'ok': true, 'mac': _mac});

@@ -83,9 +83,11 @@ Unten am Handy, links am Computer:
 
 ### Einfach oder Experte
 
-Die App zeigt zuerst die einfache Ansicht: Alltagswörter, keine Fachwörter. Mit dem Schalter
-**«Experten-Ansicht»** (oben im Reiter «Mehr» und in den Einstellungen) stehen die Fachwörter
-dahinter, zum Beispiel «Netze verbinden (VXLAN)». Es fehlt in keiner der beiden Ansichten etwas.
+Die App zeigt zuerst die einfache Ansicht: Alltagswörter, keine Fachwörter, und geführte Wege mit
+wenigen Fragen. Mit dem Schalter **«Experten-Ansicht»** (oben im Reiter «Mehr» und in den
+Einstellungen) stehen die Fachwörter dahinter, zum Beispiel «Netze verbinden (VXLAN)», und die
+Formulare zeigen gleich alle Felder. Es fehlt in keiner der beiden Ansichten etwas: in der
+einfachen Ansicht führt ein Knopf («Weitere Angaben», «Alle Felder zeigen») zu den übrigen Feldern.
 Die Wahl gilt für dieses Gerät. Auf einem geteilten Telefon beginnt die nächste Person wieder mit
 der einfachen Ansicht. Diese Anleitung nennt die Fachwörter in Klammern.
 
@@ -94,6 +96,23 @@ der einfachen Ansicht. Diese Anleitung nennt die Fachwörter in Klammern.
 **Was möchtest du tun?** Sechs Knöpfe für die häufigen Anliegen: Gerät anschliessen,
 WLAN-Passwort zeigen, von unterwegs ins Heimnetz, Mailadresse, Gerät von aussen erreichbar
 machen, eigenes WLAN oder eigenes Netz. Jeder führt an die richtige Stelle.
+
+- **Gerät anschliessen.** Die App zeigt die Geräte, die gerade am Kabel an deiner Netzwerkdose
+  hängen. Tippe dein Gerät an, gib ihm einen Namen, fertig. Steht es nicht in der Liste (Gerät im
+  WLAN, hinter einem eigenen Router, oder die Liste ist gerade nicht zu haben), trägst du die
+  MAC-Adresse von Hand ein. Die Liste zeigt nur deine eigene Dose.
+- **Von unterwegs ins Heimnetz.** Name des Geräts, ein Knopf, dann QR-Code und Datei für die
+  WireGuard-App. Der Schlüssel entsteht auf deinem Gerät. Die zwei anderen Wege (eigener Schlüssel,
+  Schlüssel vom Server) gibt es in der Experten-Ansicht.
+- **Gerät von aussen erreichbar machen.** Gerät, Port, Name. Die Vorgabe ist «nur für Nachbarn im
+  Rosenweg», aus allen Häusern; «Auch aus dem Internet» ist ein eigener Schalter mit Warnung.
+  Ist noch kein Gerät eingetragen, führt ein Knopf zuerst dorthin.
+- **Eigenes WLAN oder eigenes Netz.** Drei Fragen: für welche Wohnung, wozu, wie viele Geräte.
+  Die App wählt daraus die Grösse (bis 6, 14, 30 oder 254 Geräte; ohne Zahl wählt die Technik) und
+  nimmt sonst die Vorgaben des vollen Formulars: fertiges Netz, für sich allein, mit Internet,
+  eigenes WLAN-Passwort nur auf Wunsch. Vor dem Absenden siehst du alles zusammengefasst.
+- **Mailadresse.** Eine gewöhnliche Adresse wird sofort eingerichtet; Funktionsadressen und die
+  vierte Mailbox prüft zuerst die Technik.
 
 **Lage.** Hier stehen Wartungen und Störungen, die dein Haus betreffen. Schau zuerst hier nach,
 wenn etwas nicht geht. Legt die Technik eine Wartung oder Störung an, bekommst du eine Meldung

@@ -13,6 +13,8 @@ import 'anschluss_seite.dart';
 import 'mehr.dart';
 import 'netz.dart';
 import 'start.dart';
+import 'vpn.dart';
+import 'weg_geraet.dart';
 import 'technik.dart';
 import 'vorfuehr_person.dart';
 import 'vpn_mail.dart';
@@ -84,16 +86,24 @@ class _HauptState extends State<Haupt> with WidgetsBindingObserver {
 
   void _gehe(StartZiel ziel) {
     switch (ziel) {
+      // Die geführten Wege (Welle C2). Nach «Gerät» und «VPN» steht man im passenden Reiter und
+      // sieht dort das Ergebnis; «von aussen» und «Netz» zeigen dahinter ihre Liste mit dem Stand.
       case StartZiel.geraet:
-        _zuReiter(Reiter.anschluss);
+        unawaited(GeraetWegSeite.oeffnen(context, api: _api).then((_) {
+          if (mounted) _zuReiter(Reiter.anschluss);
+        }));
       case StartZiel.wlan:
         _zuReiter(Reiter.wlan);
-      case StartZiel.vpn || StartZiel.mail:
+      case StartZiel.vpn:
+        unawaited(VpnSeite.neuAnlegen(context, api: _api, dienste: _dienste).then((_) {
+          if (mounted) _zuReiter(Reiter.vpnMail);
+        }));
+      case StartZiel.mail:
         _zuReiter(Reiter.vpnMail);
       case StartZiel.vonAussen:
-        unawaited(NetzSeite.oeffnen(context, api: _api, dienste: _dienste, teil: NetzTeil.ports));
+        unawaited(NetzSeite.oeffnen(context, api: _api, dienste: _dienste, teil: NetzTeil.ports, gleichNeu: true));
       case StartZiel.netz:
-        unawaited(NetzSeite.oeffnen(context, api: _api, dienste: _dienste, teil: NetzTeil.netze));
+        unawaited(NetzSeite.oeffnen(context, api: _api, dienste: _dienste, teil: NetzTeil.netze, gleichNeu: true));
     }
   }
 
@@ -259,7 +269,7 @@ class _HauptState extends State<Haupt> with WidgetsBindingObserver {
         GeruestZiel(
           titel: 'Mehr',
           symbol: Icons.more_horiz,
-          seite: (_) => RosenwegInhalt(child: MehrSeite(api: _api, dienste: _dienste)),
+          seite: (_) => RosenwegInhalt(child: MehrSeite(api: _api, dienste: _dienste, technik: technik)),
         ),
         if (technik)
           GeruestZiel(

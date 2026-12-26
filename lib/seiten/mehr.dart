@@ -16,8 +16,12 @@ import 'web_routing.dart';
 /// Eintrag öffnet seine Seite und zeigt, wie viel es dort schon gibt und ob etwas auf die Technik
 /// wartet. Oben der Schalter Einfach/Experte (steht auch in den Einstellungen).
 class MehrSeite extends StatefulWidget {
-  const MehrSeite({super.key, required this.api, required this.dienste});
+  const MehrSeite({super.key, required this.api, required this.dienste, this.technik = false});
   final IspApi api;
+
+  /// Technik-Person: bei Webadresse und Mail-Domain liefert der Server ihr ALLE Einträge. Die eigenen
+  /// lassen sich daraus nicht herauslesen, darum steht dort keine Zahl (Teamleiter 26.12.2026).
+  final bool technik;
   final Dienste dienste;
 
   @override
@@ -62,11 +66,11 @@ class _MehrSeiteState extends State<MehrSeite> {
         final v = await widget.api.v6Praefixe();
         return (anzahl: v.antraege.length, wartet: 0);
       }),
-      eine('web', () async {
+      if (!widget.technik) eine('web', () async {
         final w = await widget.api.webRouten();
         return (anzahl: w.length, wartet: w.where((r) => r.status == 'pending_admin').length);
       }),
-      eine('maildomain', () async {
+      if (!widget.technik) eine('maildomain', () async {
         final m = await widget.api.mailRelays();
         return (anzahl: m.length, wartet: m.where((r) => r.status == 'pending_admin').length);
       }),

@@ -15,11 +15,15 @@ import '../texte.dart';
 /// WLAN-Passwort). Das ist NICHT der Anschluss (Dose der Wohnung, siehe anschluss.dart).
 /// Die Technik genehmigt jeden Antrag; die Regeln prueft der Server.
 class EigeneNetzeTeil extends StatelessWidget {
-  const EigeneNetzeTeil({super.key, required this.api, required this.dienste, required this.antraege, required this.geaendert});
+  const EigeneNetzeTeil({super.key, required this.api, required this.dienste, required this.antraege, required this.geaendert, this.neu});
   final IspApi api;
   final Dienste dienste;
   final List<NetzAntrag> antraege;
   final Future<void> Function() geaendert;
+
+  /// Neuer Antrag: die Seite entscheidet (Einfach: geführter Weg, Experte: volles Formular); ohne
+  /// Angabe das volle Formular.
+  final Future<void> Function()? neu;
 
   Future<void> _formular(BuildContext context, [NetzAntrag? alt]) async {
     final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => NetzAntragSeite(api: api, alt: alt)));
@@ -41,7 +45,7 @@ class EigeneNetzeTeil extends StatelessWidget {
         if (antraege.isEmpty) Text('Noch kein eigenes Netz.', style: TextStyle(color: f.onSurfaceVariant)),
         for (final a in antraege) NetzKarte(antrag: a, api: api, dienste: dienste, geaendert: geaendert, aendern: () => _formular(context, a)),
         const SizedBox(height: 8),
-        FilledButton.icon(onPressed: () => _formular(context), icon: const Icon(Icons.add), label: const Text('Netz beantragen')),
+        FilledButton.icon(onPressed: neu ?? () => _formular(context), icon: const Icon(Icons.add), label: const Text('Netz beantragen')),
       ]),
     );
   }

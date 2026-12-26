@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rosenweg_basis/rosenweg_basis.dart';
 
 import '../daten.dart';
+import '../modus.dart';
 import '../texte.dart';
+import 'weg_geraet.dart';
 
 /// Der Anschluss (Titel: Name der Erschliessung): die Netzwerkdose der Wohnung. Zustand, Angaben, Gastnetz an der Dose
 /// und der Adressblock der Einheit (Adresse fuer ein Geraet reservieren oder loesen).
@@ -52,6 +54,12 @@ class _AnschlussKarteState extends State<AnschlussKarte> {
   }
 
   Future<void> _reservieren({BlockAdresse? adresse, String? mac}) async {
+    // Einfach: der geführte Weg (Gerät aus der Liste an der Dose antippen). Experte und die Zeilen
+    // des Adressblocks: gleich der Dialog mit allen Feldern.
+    if (adresse == null && mac == null && !experte.value) {
+      if (await GeraetWegSeite.oeffnen(context, api: widget.api, anschluss: widget.anschluss.id)) await widget.geaendert();
+      return;
+    }
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => ReservierenDialog(api: widget.api, anschluss: widget.anschluss, adresse: adresse, mac: mac),
@@ -271,7 +279,7 @@ class _AdressZeile extends StatelessWidget {
 /// [mac] fest, wenn das Geraet die Adresse schon benutzt. Schickt selbst ab und zeigt die
 /// Antwort des Servers im Dialog; Ergebnis true = reserviert.
 class ReservierenDialog extends StatefulWidget {
-  const ReservierenDialog({super.key, required this.api, required this.anschluss, this.adresse, this.mac, this.senden, this.hinweis});
+  const ReservierenDialog({super.key, required this.api, required this.anschluss, this.adresse, this.mac, this.senden, this.hinweis, this.bezeichnung, this.macHinweis});
   final IspApi api;
   final Anschluss anschluss;
   final BlockAdresse? adresse;
@@ -283,13 +291,19 @@ class ReservierenDialog extends StatefulWidget {
   /// Satz unter den Feldern; sonst der Hinweis fuer Bewohner.
   final String? hinweis;
 
+  /// Vorschlag für die Bezeichnung (Weg «Gerät anschliessen»: der Name, den das Gerät im Netz nennt).
+  final String? bezeichnung;
+
+  /// Satz unter der festen MAC; sonst «Das Gerät, das die Adresse gerade benutzt.»
+  final String? macHinweis;
+
   @override
   State<ReservierenDialog> createState() => _ReservierenDialogState();
 }
 
 class _ReservierenDialogState extends State<ReservierenDialog> {
   late final _mac = TextEditingController(text: widget.mac ?? '');
-  final _bez = TextEditingController();
+  late final _bez = TextEditingController(text: widget.bezeichnung ?? '');
   late String? _ip = widget.adresse?.ip ?? widget.anschluss.adressblock?.freie.firstOrNull?.ip;
   String? _macFehler;
   String? _bezFehler;
@@ -342,6 +356,9 @@ class _ReservierenDialogState extends State<ReservierenDialog> {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (widget.adresse != null)
             Text(widget.adresse!.ip, style: const TextStyle(fontFamily: 'monospace', fontWeight: FontWeight.w600))
+          else if (!experte.value && _ip != null)
+            // Einfach: die nächste freie Adresse; die Wahl gibt es im Experten-Modus
+            Text('Feste Adresse: $_ip', key: const Key('reservieren-adresse'))
           else
             DropdownButtonFormField<String>(
               initialValue: _ip,
@@ -358,7 +375,7 @@ class _ReservierenDialogState extends State<ReservierenDialog> {
             decoration: InputDecoration(
               labelText: 'MAC-Adresse des Geräts',
               hintText: '94:2a:6f:1c:3b:af',
-              helperText: widget.mac != null ? 'Das Gerät, das die Adresse gerade benutzt.' : 'Steht auf dem Gerät (Aufkleber) oder in seinen Netzwerk-Einstellungen.',
+              helperText: widget.mac != null ? (widget.macHinweis ?? 'Das Gerät, das die Adresse gerade benutzt.') : 'Steht auf dem Gerät (Aufkleber) oder in seinen Netzwerk-Einstellungen.',
               helperMaxLines: 2,
               errorText: _macFehler,
               errorMaxLines: 3,

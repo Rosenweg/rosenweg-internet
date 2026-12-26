@@ -7,7 +7,10 @@ import '../dienste.dart';
 import 'anschluss.dart';
 import 'eigenes_netz.dart';
 import 'ipv6.dart';
+import '../modus.dart';
 import '../texte.dart';
+import 'weg_geraet.dart';
+import 'weg_netz.dart';
 
 /// Netz: was ueber den Anschluss hinausgeht. Eigene Netze (Netzwerk-Antraege),
 /// Portweiterleitungen (Geraet von aussen erreichbar machen) und IPv6 fuer den eigenen Router. Die Regeln prueft der Server; jede
@@ -17,12 +20,16 @@ import '../texte.dart';
 enum NetzTeil { netze, ports, v6 }
 
 class NetzSeite extends StatefulWidget {
-  const NetzSeite({super.key, required this.api, required this.dienste, required this.teil});
+  const NetzSeite({super.key, required this.api, required this.dienste, required this.teil, this.gleichNeu = false});
   final IspApi api;
   final NetzTeil teil;
 
+  /// Geführter Weg von «Start» (Welle C2): nach dem Laden gleich den Antrag öffnen, wenn das geht
+  /// (bei [NetzTeil.ports] und [NetzTeil.netze]). Die Liste dahinter zeigt danach den Stand.
+  final bool gleichNeu;
+
   /// Öffnet einen Teil als eigene Seite mit Titel und Zurück-Pfeil.
-  static Future<void> oeffnen(BuildContext context, {required IspApi api, required Dienste dienste, required NetzTeil teil}) =>
+  static Future<void> oeffnen(BuildContext context, {required IspApi api, required Dienste dienste, required NetzTeil teil, bool gleichNeu = false}) =>
       Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => Scaffold(
           appBar: AppBar(
@@ -31,7 +38,7 @@ class NetzSeite extends StatefulWidget {
             NetzTeil.ports => mitFach(Wort.vonAussenKurz, Wort.vonAussenFach),
             NetzTeil.v6 => mitFach(Wort.v6Router, Wort.v6RouterFach),
           })),
-          body: RosenwegInhalt(child: NetzSeite(api: api, dienste: dienste, teil: teil)),
+          body: RosenwegInhalt(child: NetzSeite(api: api, dienste: dienste, teil: teil, gleichNeu: gleichNeu)),
         ),
       ));
 
@@ -50,7 +57,30 @@ class _NetzSeiteState extends State<NetzSeite> {
   @override
   void initState() {
     super.initState();
-    _laden();
+    _laden().then((_) {
+      if (!mounted || !widget.gleichNeu || _daten == null) return;
+      if (widget.teil == NetzTeil.ports && _daten!.hatZiele && !_voll) _neu();
+      if (widget.teil == NetzTeil.netze) _netzNeu();
+    });
+  }
+
+  bool get _voll => _daten != null && _daten!.freigaben.where((x) => x.status != 'abgelehnt').length >= _daten!.max;
+
+  /// Einfach: der Weg mit drei Fragen; Experte: das volle Formular.
+  Future<void> _netzNeu() async {
+    final ok = experte.value
+        ? await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => NetzAntragSeite(api: widget.api)))
+        : await NetzWegSeite.oeffnen(context, api: widget.api);
+    if (ok != true) return;
+    await _laden();
+    if (mounted) zeigeMeldung(context, 'Dein Antrag ist bei der Technik. Sie bewilligt ihn und richtet das Netz ein.');
+  }
+
+  /// Noch kein Gerät eingetragen: der Weg «Gerät anschliessen», danach geht es hier weiter.
+  Future<void> _geraetEintragen() async {
+    if (!await GeraetWegSeite.oeffnen(context, api: widget.api)) return;
+    await _laden();
+    if (mounted && _daten != null && _daten!.hatZiele && !_voll) await _neu();
   }
 
   Future<void> _laden() async {
@@ -95,13 +125,13 @@ class _NetzSeiteState extends State<NetzSeite> {
     final d = _daten;
     if (d == null) return const LadeAnzeige();
     final f = Theme.of(context).colorScheme;
-    final voll = d.freigaben.where((x) => x.status != 'abgelehnt').length >= d.max;
+    final voll = _voll;
     return RefreshIndicator(
       onRefresh: _laden,
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          if (widget.teil == NetzTeil.netze) EigeneNetzeTeil(api: widget.api, dienste: widget.dienste, antraege: _netze, geaendert: _laden),
+          if (widget.teil == NetzTeil.netze) EigeneNetzeTeil(api: widget.api, dienste: widget.dienste, antraege: _netze, geaendert: _laden, neu: _netzNeu),
           if (widget.teil == NetzTeil.ports)
           Abschnitt(
             titel: mitFach(Wort.vonAussenKurz, Wort.vonAussenFach),
@@ -116,10 +146,11 @@ class _NetzSeiteState extends State<NetzSeite> {
               if (!d.hatZiele)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
-                  child: Text(
-                      'Zuerst im Reiter «Anschluss» das Gerät eintragen. '
-                      'Ohne Wohnung im Rosenweg geht das nicht.',
-                      style: TextStyle(color: f.onSurfaceVariant)),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Zuerst das Gerät eintragen, dann geht es hier weiter. Ohne Wohnung im Rosenweg geht das nicht.', style: TextStyle(color: f.onSurfaceVariant)),
+                    const SizedBox(height: 4),
+                    OutlinedButton.icon(key: const Key('ports-geraet-eintragen'), onPressed: _geraetEintragen, icon: const Icon(Icons.add), label: const Text(Tun.geraetEintragen)),
+                  ]),
                 )
               else if (voll)
                 Padding(
@@ -226,6 +257,11 @@ class _PortNeuSeiteState extends State<PortNeuSeite> {
   late Set<int> _haeuser = widget.daten.haeuser.toSet();
   String? _ipFehler, _portFehler, _bezFehler, _fehler;
   bool _arbeitet = false;
+
+  /// Einfach: Protokoll (Vorgabe TCP), Häuser (Vorgabe alle) und IPv6 stehen unter «Weitere Angaben».
+  /// Experte: alles gleich sichtbar. Die Vorgaben sind in beiden Fällen dieselben.
+  bool _mehrOffen = false;
+  bool get _mehr => experte.value || _mehrOffen;
 
   @override
   void dispose() {
@@ -344,10 +380,17 @@ class _PortNeuSeiteState extends State<PortNeuSeite> {
               child: TextField(
                 controller: _port,
                 keyboardType: TextInputType.number,
-                decoration: InputDecoration(labelText: 'Port am Gerät', hintText: '443', errorText: _portFehler, border: rahmen),
+                decoration: InputDecoration(
+                    labelText: 'Port am Gerät',
+                    hintText: '443',
+                    helperText: _mehr ? null : 'Die Nummer steht in der Anleitung des Geräts, z. B. 443 für eine Webseite mit https.',
+                    helperMaxLines: 3,
+                    errorText: _portFehler,
+                    border: rahmen),
               ),
             ),
-            const SizedBox(width: 12),
+            if (_mehr) const SizedBox(width: 12),
+            if (_mehr)
             Expanded(
               child: DropdownButtonFormField<String>(
                 initialValue: _protokoll,
@@ -395,6 +438,17 @@ class _PortNeuSeiteState extends State<PortNeuSeite> {
                 Expanded(child: Text(internetWarnung, style: TextStyle(color: f.onErrorContainer))),
               ]),
             ),
+          if (!_mehr)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                key: const Key('port-weitere-angaben'),
+                onPressed: () => setState(() => _mehrOffen = true),
+                icon: const Icon(Icons.tune),
+                label: const Text('Weitere Angaben (Protokoll, Häuser, IPv6)'),
+              ),
+            ),
+          if (_mehr) ...[
           Text(_internet ? 'Zusätzlich aus diesen Häusern (ohne Auswahl: nur aus dem Internet)' : 'Aus welchen Häusern (mindestens eines)', style: t.bodyMedium),
           const SizedBox(height: 4),
           Wrap(spacing: 6, runSpacing: 4, children: [
@@ -432,6 +486,7 @@ class _PortNeuSeiteState extends State<PortNeuSeite> {
                 for (final v in geraet.ipv6Vorschlaege) ActionChip(label: Text(v, style: const TextStyle(fontFamily: 'monospace', fontSize: 12)), onPressed: () => setState(() => _ip6.text = v)),
               ]),
             ),
+          ],
           if (_fehler != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_fehler!, style: TextStyle(color: f.error))),
           const SizedBox(height: 16),
           FilledButton(onPressed: _arbeitet ? null : _senden, child: Text(_arbeitet ? 'Sende …' : 'Beantragen')),

@@ -119,6 +119,72 @@ class Anschluss {
   String? get bandbreite => downMbps == null ? null : '$downMbps/${upMbps ?? downMbps} Mbit/s';
 }
 
+/// Name oder Hersteller eines fremden Geräts für die Anzeige: Der Text kommt aus dem Netz (das Gerät
+/// nennt ihn selbst) und wird nur als Text gezeigt. Steuer-, unsichtbare und Richtungszeichen
+/// (U+202E dreht die Schrift um und täuscht einen anderen Namen vor) fallen weg; leer → null.
+String? anzeigeName(Object? wert, {int laenge = 60}) {
+  if (wert == null) return null;
+  final s = '$wert'
+      .replaceAll(RegExp(r'[\u0000-\u001f\u007f-\u009f]'), ' ')
+      .replaceAll(RegExp(r'[\u00ad\u061c\u115f\u1160\u180b-\u180f\u200b-\u200f\u2028-\u202e\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0]'), '')
+      // Tag-Zeichen (U+E0000–E007F) und weitere Variantenwähler (U+E0100–E01EF)
+      .replaceAll(RegExp(r'[\u{E0000}-\u{E007F}\u{E0100}-\u{E01EF}]', unicode: true), '')
+      .replaceAll(RegExp(r'\s+'), ' ')
+      .trim();
+  if (s.isEmpty) return null;
+  return s.length > laenge ? s.substring(0, laenge) : s;
+}
+
+/// Ein Gerät, das gerade am Kabel an der eigenen Dose hängt (GET …/subscribers/me/:id/gesehen).
+class GesehenesGeraet {
+  const GesehenesGeraet({required this.mac, this.name, this.hersteller, this.zuletzt, this.eingetragen = false});
+  final String mac;
+  final String? name;
+  final String? hersteller;
+  final DateTime? zuletzt;
+
+  /// Schon an diesem Anschluss eingetragen.
+  final bool eingetragen;
+
+  /// Was in der Liste steht: der Name aus dem Netz, sonst der Hersteller, sonst «Gerät».
+  String get titel => name ?? (hersteller == null ? 'Gerät' : 'Gerät von $hersteller');
+
+  /// Vorschlag für die Bezeichnung beim Eintragen: der Name ohne die Zeichen, die der Server dort
+  /// ablehnt (< und >); die Person kann ihn ändern.
+  String? get vorschlag {
+    final v = name?.replaceAll(RegExp('[<>]'), '').trim();
+    return v == null || v.isEmpty ? null : v;
+  }
+}
+
+/// Antwort der Abfrage «gesehen». [geraete] null: keine Auskunft (Anlage nicht erreichbar oder der
+/// Server kennt die Abfrage noch nicht) – dann bleibt die MAC von Hand.
+class GesehenDaten {
+  const GesehenDaten({this.geraete, this.text});
+  final List<GesehenesGeraet>? geraete;
+  final String? text;
+
+  factory GesehenDaten.aus(Map<String, dynamic> j) {
+    final l = j['geraete'];
+    if (l is! List) return GesehenDaten(text: _text(j['text']));
+    final mac = RegExp(r'^[0-9a-f]{2}(:[0-9a-f]{2}){5}$');
+    return GesehenDaten(
+      text: _text(j['text']),
+      geraete: [
+        for (final g in l)
+          if (g is Map<String, dynamic> && mac.hasMatch('${g['mac'] ?? ''}'.toLowerCase()))
+            GesehenesGeraet(
+              mac: '${g['mac']}'.toLowerCase(),
+              name: anzeigeName(g['name']),
+              hersteller: anzeigeName(g['hersteller'], laenge: 40),
+              zuletzt: DateTime.tryParse('${g['zuletzt'] ?? ''}')?.toLocal(),
+              eingetragen: g['eingetragen'] == true,
+            ),
+      ],
+    );
+  }
+}
+
 /// Der Adressblock einer Einheit im Hausnetz (Feld `adressblock` von GET /api/isp/subscribers/me):
 /// zehn Adressen, die erste gibt die Technik vor, die anderen kann man fuer Geraete reservieren.
 class Adressblock {
@@ -971,6 +1037,18 @@ class IspApi {
   }
 
   Future<void> macSetzen(int id, String mac) => api.put('/api/isp/subscribers/me/$id/mac', {'mac': mac});
+
+  /// Geräte, die gerade am Kabel an der Dose dieses Anschlusses zu sehen sind (Weg «Gerät anschliessen»,
+  /// Welle C). Kennt der Server die Abfrage noch nicht oder geht sie nicht, kommt `geraete: null` zurück:
+  /// die Seite fällt dann auf die MAC von Hand zurück.
+  Future<GesehenDaten> gesehen(int id) async {
+    try {
+      return GesehenDaten.aus(await api.objekt('/api/isp/subscribers/me/$id/gesehen'));
+    } on Object catch (e) {
+      Protokoll.schreiben('Gesehene Geräte', e);
+      return const GesehenDaten();
+    }
+  }
 
   /// Adresse im eigenen Block fuer ein Geraet reservieren. Der Server prueft Block, MAC,
   /// ob die Adresse frei ist und ob das Geraet an der eigenen Dose bzw. im Haus haengt.

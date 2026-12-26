@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Welle C1: fünf Reiter, Start mit «Was möchtest du tun?», Reiter «Mehr», «VPN & Mail» und der
+// Welle C1: fünf Reiter, Start mit «Was möchten Sie tun?», Reiter «Mehr», «VPN & Mail» und der
 // Schalter Einfach/Experte (Vorgabe «Einfach»).
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -37,7 +37,7 @@ void main() {
 
   testWidgets('Start: sechs Knöpfe führen in den passenden Reiter oder auf die Seite', (t) async {
     await zeigen(t, const Size(412, 2400));
-    expect(find.text('Was möchtest du tun?'), findsOneWidget);
+    expect(find.text('Was möchten Sie tun?'), findsOneWidget);
     for (final z in ['geraet', 'wlan', 'vpn', 'mail', 'vonAussen', 'netz']) {
       expect(find.byKey(ValueKey('start-$z')), findsOneWidget, reason: z);
     }

@@ -500,7 +500,7 @@ class _NeuFormularState extends State<_NeuFormular> {
           controller: _email,
           autocorrect: false,
           keyboardType: TextInputType.emailAddress,
-          decoration: const InputDecoration(labelText: 'E-Mail der Person', hintText: 'optional', helperText: 'Leer = du selbst; die Technik darf für andere anlegen.', border: _rahmen),
+          decoration: const InputDecoration(labelText: 'E-Mail der Person', hintText: 'optional', helperText: 'Leer = Sie selbst; die Technik darf für andere anlegen.', border: _rahmen),
         ),
         const SizedBox(height: 12),
         Text(

@@ -102,13 +102,13 @@ class _MailRelaySeiteState extends State<MailRelaySeite> {
     return RefreshIndicator(
       onRefresh: _laden,
       child: ListView(padding: const EdgeInsets.all(16), children: [
-        Erklaerung('Für eine eigene Mail-Domain: Der MX-Eintrag zeigt auf ${_dns.mx}, Rosenweg filtert Spam und reicht die Mails an deinen Mailserver weiter.'),
+        Erklaerung('Für eine eigene Mail-Domain: Der MX-Eintrag zeigt auf ${_dns.mx}, Rosenweg filtert Spam und reicht die Mails an Ihren Mailserver weiter.'),
         const SizedBox(height: 16),
         Abschnitt(
           titel: mitFach('Eigene Mail-Domains', Wort.mailDomainFach),
           symbol: Icons.forward_to_inbox_outlined,
-          erklaerung: 'Der MX-Eintrag steht im DNS deiner Domain (dem Adressbuch des Internets) und sagt, welcher Server ihre Mails annimmt. '
-              'Du setzt ihn bei dem Anbieter, bei dem deine Domain liegt. '
+          erklaerung: 'Der MX-Eintrag steht im DNS Ihrer Domain (dem Adressbuch des Internets) und sagt, welcher Server ihre Mails annimmt. '
+              'Sie setzen ihn bei dem Anbieter, bei dem Ihre Domain liegt. '
               'Eine neue Mail-Domain läuft erst, wenn der MX-Eintrag stimmt und die Technik das Ziel bewilligt hat; geprüft wird alle fünf Minuten von selbst.',
           kind: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (relays.isEmpty) Text('Noch keine eigene Mail-Domain.', style: TextStyle(color: f.onSurfaceVariant)),
@@ -218,13 +218,13 @@ class _Smarthost extends StatelessWidget {
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('Mails versenden über Rosenweg (Smarthost)', style: t.labelLarge),
-        Text('Ausgehende Mails deiner Domain gehen über den Mailfilter an einen Versanddienst. Damit sie nicht als Spam gelten, braucht es zwei Nachweise im DNS.', style: klein),
+        Text('Ausgehende Mails Ihrer Domain gehen über den Mailfilter an einen Versanddienst. Damit sie nicht als Spam gelten, braucht es zwei Nachweise im DNS.', style: klein),
         const SizedBox(height: 4),
-        stand('DKIM geprüft (Signatur, die zeigt, dass eine Mail von deiner Domain kommt)', m.dkimGeprueft),
+        stand('DKIM geprüft (Signatur, die zeigt, dass eine Mail von Ihrer Domain kommt)', m.dkimGeprueft),
         stand('Return-Path geprüft (Adresse für Rückläufer)', m.rueckwegGeprueft),
         const SizedBox(height: 4),
         if (!m.smarthostFertig && m.eintraege.isNotEmpty) ...[
-          Text('Trage diese CNAMEs in deiner DNS-Zone ein:', style: t.bodySmall?.copyWith(fontWeight: FontWeight.w600)),
+          Text('Tragen Sie diese CNAMEs in Ihrer DNS-Zone ein:', style: t.bodySmall?.copyWith(fontWeight: FontWeight.w600)),
           for (final e in m.eintraege)
             Padding(
               padding: const EdgeInsets.only(top: 4),
@@ -235,7 +235,7 @@ class _Smarthost extends StatelessWidget {
               ]),
             ),
         ] else ...[
-          Text('Auf deinem Mailserver:', style: klein),
+          Text('Auf Ihrem Mailserver:', style: klein),
           SelectableText('relayhost = [$mailfilter]:25', style: _fest.merge(t.bodySmall)),
         ],
         Align(alignment: Alignment.centerRight, child: TextButton(onPressed: prueft ? null : pruefen, child: const Text('Erneut prüfen'))),
@@ -359,14 +359,14 @@ class _MailRelayNeuSeiteState extends State<MailRelayNeuSeite> {
       appBar: AppBar(title: const Text('Mail-Domain erfassen')),
       body: RosenwegInhalt(
         child: ListView(padding: const EdgeInsets.all(16), children: [
-          Erklaerung('DNS für deine Domain: MX-Eintrag mit Priorität 10 auf $mx. '
-              'Der Mailfilter von Rosenweg nimmt die Mails an, filtert Spam und Viren und reicht sie an deinen Ziel-Host weiter. '
+          Erklaerung('DNS für Ihre Domain: MX-Eintrag mit Priorität 10 auf $mx. '
+              'Der Mailfilter von Rosenweg nimmt die Mails an, filtert Spam und Viren und reicht sie an Ihren Ziel-Host weiter. '
               'Die Mail-Domain läuft erst, wenn der MX-Eintrag stimmt und die Technik das Ziel bewilligt hat.'),
           const SizedBox(height: 12),
           feld(_domain, 'domain', 'Domain', hint: 'meinedomain.ch', hilfe: 'Die Domain, für die Rosenweg Mails annehmen soll (der Teil nach dem @).'),
           const SizedBox(height: 12),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(flex: 2, child: feld(_host, 'target_host', 'Ziel-Host', hint: 'mail.meinedomain.ch', hilfe: 'Dein eigener Mailserver: Name oder IP-Adresse.')),
+            Expanded(flex: 2, child: feld(_host, 'target_host', 'Ziel-Host', hint: 'mail.meinedomain.ch', hilfe: 'Ihr eigener Mailserver: Name oder IP-Adresse.')),
             const SizedBox(width: 12),
             Expanded(child: feld(_port, 'target_port', 'Port', hilfe: '25 ist üblich.', zahl: true)),
           ]),
@@ -379,7 +379,7 @@ class _MailRelayNeuSeiteState extends State<MailRelayNeuSeite> {
           ),
           const SizedBox(height: 8),
           feld(_dkim, 'dkim_selector', 'DKIM-Selector (freiwillig)',
-              hint: 'default', hilfe: 'DKIM ist eine Signatur, die zeigt, dass eine Mail wirklich von deiner Domain kommt; der Selector ist der Name des Schlüssels. Leer = keine Signatur.'),
+              hint: 'default', hilfe: 'DKIM ist eine Signatur, die zeigt, dass eine Mail wirklich von Ihrer Domain kommt; der Selector ist der Name des Schlüssels. Leer = keine Signatur.'),
           const SizedBox(height: 8),
           Theme(
             data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
@@ -390,8 +390,8 @@ class _MailRelayNeuSeiteState extends State<MailRelayNeuSeite> {
               title: Text('Optional: Postfach-Zugriff (IMAP/SMTPS)', style: t.bodyLarge),
               children: [
                 Text(
-                    'Mailprogramme verbinden sich dann mit Rosenweg statt direkt mit deinem Server: über IMAP (Mails abholen) und SMTPS (Mails verschlüsselt einliefern). '
-                    'Dein Server braucht dafür ein gültiges Zertifikat; die Verschlüsselung wird unverändert bis zu ihm durchgereicht.',
+                    'Mailprogramme verbinden sich dann mit Rosenweg statt direkt mit Ihrem Server: über IMAP (Mails abholen) und SMTPS (Mails verschlüsselt einliefern). '
+                    'Ihr Server braucht dafür ein gültiges Zertifikat; die Verschlüsselung wird unverändert bis zu ihm durchgereicht.',
                     style: klein),
                 const SizedBox(height: 12),
                 Row(crossAxisAlignment: CrossAxisAlignment.start, children: [

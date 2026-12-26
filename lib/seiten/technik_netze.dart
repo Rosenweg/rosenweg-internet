@@ -194,7 +194,7 @@ class _TkNetzSeiteState extends State<TkNetzSeite> {
     return RefreshIndicator(
       onRefresh: _laden,
       child: ListView(padding: const EdgeInsets.all(16), children: [
-        if (_routerFehler) const Hinweis('Die Liste der Router für eigene Netze (Usernetz-Router) lässt sich nicht laden. Du kannst darum gerade keinen Router wählen.', art: HinweisArt.warnung),
+        if (_routerFehler) const Hinweis('Die Liste der Router für eigene Netze (Usernetz-Router) lässt sich nicht laden. Sie können darum gerade keinen Router wählen.', art: HinweisArt.warnung),
         TkListe<TkNetzAntrag>(
           name: 'netz',
           eintraege: liste,
@@ -674,7 +674,7 @@ class _RouterDialogState extends State<_RouterDialog> {
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Text('${a.titel} · von ${a.antragsteller ?? '?'}', style: t.bodySmall),
           const SizedBox(height: 4),
-          Text('Hier merkst du nur vor, welcher Router es sein soll. Eingerichtet wird er erst beim Bewilligen oder über «Einrichten».', style: t.bodySmall),
+          Text('Hier merken Sie nur vor, welcher Router es sein soll. Eingerichtet wird er erst beim Bewilligen oder über «Einrichten».', style: t.bodySmall),
           const SizedBox(height: 12),
           DropdownButtonFormField<int?>(
             key: const ValueKey('netz-router'),

@@ -44,13 +44,13 @@ class _AnschlussKarteState extends State<AnschlussKarte> {
 
   Future<void> _gastnetz(bool an) async {
     if (an) {
-      final ja = await frage(context, 'Gast-WLAN über deinen eigenen WLAN-Sender ausstrahlen?',
-          'Das Gast-WLAN „Rosenweg-Guest“ kommt dann zusätzlich an deiner Netzwerkdose an. '
-              'Dein eigener WLAN-Sender (Router oder Access Point) muss es ausstrahlen können (Fachwort: VLAN 8, getaggt).',
+      final ja = await frage(context, 'Gast-WLAN über Ihren eigenen WLAN-Sender ausstrahlen?',
+          'Das Gast-WLAN „Rosenweg-Guest“ kommt dann zusätzlich an Ihrer Netzwerkdose an. '
+              'Ihr eigener WLAN-Sender (Router oder Access Point) muss es ausstrahlen können (Fachwort: VLAN 8, getaggt).',
           ja: 'Einschalten');
       if (!ja || !mounted) return;
     }
-    await _tun(() => widget.api.gastnetzSetzen(widget.anschluss.id, an), danach: an ? 'Das Gast-WLAN liegt jetzt an deiner Dose an.' : 'Das Gast-WLAN ist an deiner Dose ausgeschaltet.');
+    await _tun(() => widget.api.gastnetzSetzen(widget.anschluss.id, an), danach: an ? 'Das Gast-WLAN liegt jetzt an Ihrer Dose an.' : 'Das Gast-WLAN ist an Ihrer Dose ausgeschaltet.');
   }
 
   Future<void> _reservieren({BlockAdresse? adresse, String? mac}) async {
@@ -65,14 +65,14 @@ class _AnschlussKarteState extends State<AnschlussKarte> {
       builder: (_) => ReservierenDialog(api: widget.api, anschluss: widget.anschluss, adresse: adresse, mac: mac),
     );
     if (ok != true || !mounted) return;
-    zeigeMeldung(context, 'Das Gerät ist eingetragen. Es bekommt immer diese Adresse und darf an deine Netzwerkdose.');
+    zeigeMeldung(context, 'Das Gerät ist eingetragen. Es bekommt immer diese Adresse und darf an Ihre Netzwerkdose.');
     await widget.geaendert();
   }
 
   Future<void> _loesen(BlockAdresse a) async {
     final ja = await frage(context, 'Gerät entfernen?',
         '${a.ip}${a.name != null ? ' (${a.name})' : ''}: Das Gerät bekommt danach wieder eine beliebige Adresse '
-            'und darf nicht mehr an deine Netzwerkdose.',
+            'und darf nicht mehr an Ihre Netzwerkdose.',
         ja: Tun.geraetEntfernen, gefaehrlich: true);
     if (!ja || !mounted) return;
     await _tun(() => widget.api.reservierungLoesen(widget.anschluss.id, a.eigeneReservierung!), danach: 'Das Gerät ist entfernt.');
@@ -92,7 +92,7 @@ class _AnschlussKarteState extends State<AnschlussKarte> {
       // Stefan 24.12.2026: nie «Mein Anschluss», immer der Name der Erschliessung (z. B. «RW9-3.OG»)
       titel: a.name == 'Anschluss' ? 'Anschluss' : 'Anschluss ${a.name}',
       symbol: Icons.router_outlined,
-      erklaerung: 'Die Netzwerkdose deiner Wohnung und die Geräte, die daran hängen.',
+      erklaerung: 'Die Netzwerkdose Ihrer Wohnung und die Geräte, die daran hängen.',
       kind: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (_arbeitet) const LinearProgressIndicator(),
         ListTile(
@@ -124,7 +124,7 @@ class _AnschlussKarteState extends State<AnschlussKarte> {
                 padding: const EdgeInsets.only(top: 4, bottom: 8),
                 child: Text(
                     [
-                      'Per DHCP bekommst du dieselbe Adresse von selbst. Von Hand ist nur nötig, wenn das Gerät kein DHCP kann.',
+                      'Per DHCP bekommen Sie dieselbe Adresse von selbst. Von Hand ist nur nötig, wenn das Gerät kein DHCP kann.',
                       if (v6Zeilen(s['ipv6']).isNotEmpty) v6Hinweis,
                     ].join('\n'),
                     style: Theme.of(context).textTheme.bodySmall),
@@ -144,17 +144,17 @@ class _AnschlussKarteState extends State<AnschlussKarte> {
           contentPadding: EdgeInsets.zero,
           title: const Text(Wort.gastUeberEigenenSender),
           subtitle: Text(!a.hatPort
-              ? 'Dein Anschluss ist noch nicht fertig eingerichtet. Bitte bei der Technik melden.'
+              ? 'Ihr Anschluss ist noch nicht fertig eingerichtet. Bitte bei der Technik melden.'
               : a.gastnetz
-                  ? 'Ein. „Rosenweg-Guest“ liegt an deiner Dose an (VLAN 8, getaggt).'
-                  : 'Aus. Einschalten, wenn dein eigener WLAN-Sender das Gast-WLAN ausstrahlen soll.'),
+                  ? 'Ein. „Rosenweg-Guest“ liegt an Ihrer Dose an (VLAN 8, getaggt).'
+                  : 'Aus. Einschalten, wenn Ihr eigener WLAN-Sender das Gast-WLAN ausstrahlen soll.'),
           value: a.gastnetz,
           onChanged: a.hatPort && !_arbeitet ? _gastnetz : null,
         ),
         if (block == null)
           Padding(
             padding: const EdgeInsets.only(top: 8),
-            child: Text('${a.adressblockHinweis ?? 'Deine Wohnung hat noch keine festen Adressen'}. Geräte eintragen geht erst danach.',
+            child: Text('${a.adressblockHinweis ?? 'Ihre Wohnung hat noch keine festen Adressen'}. Geräte eintragen geht erst danach.',
                 style: TextStyle(color: f.onSurfaceVariant)),
           )
         else
@@ -195,8 +195,8 @@ class _BlockTeil extends StatelessWidget {
       expandedCrossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-            'Hier trägst du Geräte ein, die immer dieselbe Adresse haben sollen, zum Beispiel einen Drucker. '
-            'Ein eingetragenes Gerät darf auch an deine Netzwerkdose. '
+            'Hier tragen Sie Geräte ein, die immer dieselbe Adresse haben sollen, zum Beispiel einen Drucker. '
+            'Ein eingetragenes Gerät darf auch an Ihre Netzwerkdose. '
             '«Gerät entfernen» nimmt beides zurück. Die erste Adresse gibt die Technik vor.',
             style: t.bodySmall?.copyWith(color: f.onSurfaceVariant)),
         const SizedBox(height: 8),
@@ -390,7 +390,7 @@ class _ReservierenDialogState extends State<ReservierenDialog> {
             decoration: InputDecoration(labelText: 'Bezeichnung', hintText: 'z. B. Drucker Büro', errorText: _bezFehler, border: const OutlineInputBorder()),
             onSubmitted: (_) => _senden(),
           ),
-          Text(widget.hinweis ?? 'Das Gerät muss zu deiner Wohnung gehören: am Kabel an deiner Netzwerkdose oder im WLAN deines Hauses.',
+          Text(widget.hinweis ?? 'Das Gerät muss zu Ihrer Wohnung gehören: am Kabel an Ihrer Netzwerkdose oder im WLAN Ihres Hauses.',
               style: Theme.of(context).textTheme.bodySmall?.copyWith(color: f.onSurfaceVariant)),
           if (_fehler != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_fehler!, style: TextStyle(color: f.error))),
         ]),
@@ -455,9 +455,9 @@ class _MacDialogState extends State<_MacDialog> {
   Widget build(BuildContext context) => AlertDialog(
         title: const Text('Geräte-MAC'),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Die MAC-Adresse ist die Kennung deines Geräts. '
+          const Text('Die MAC-Adresse ist die Kennung Ihres Geräts. '
               'Sie steht auf dem Router (Aufkleber) oder in seinen Einstellungen. '
-              'Mit einem neuen Router trägst du hier die neue ein.'),
+              'Mit einem neuen Router tragen Sie hier die neue ein.'),
           const SizedBox(height: 12),
           TextField(
             controller: _c,

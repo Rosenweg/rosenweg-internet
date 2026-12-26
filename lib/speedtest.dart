@@ -101,7 +101,7 @@ class Speedtest {
     } on Object catch (e) {
       Protokoll.schreiben('Speedtest', e);
       throw SpeedtestFehler(
-          'Der Speedtest-Server im Haus ist gerade nicht erreichbar. Bist du im Rosenweg-Netz? '
+          'Der Speedtest-Server im Haus ist gerade nicht erreichbar. Sind Sie im Rosenweg-Netz? '
           'Sonst die Messung bitte später nochmals starten.');
     } finally {
       if (client == null) c.close();

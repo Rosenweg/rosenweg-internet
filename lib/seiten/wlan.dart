@@ -54,7 +54,7 @@ class _WlanSeiteState extends State<WlanSeite> {
         padding: const EdgeInsets.all(16),
         children: [
           if (d.karten.isEmpty)
-            const Erklaerung('Für dich ist kein Haus-WLAN hinterlegt. Das gibt es für Bewohner ab dem Einzug. '
+            const Erklaerung('Für Sie ist kein Haus-WLAN hinterlegt. Das gibt es für Bewohner ab dem Einzug. '
                 'Besuch und alle anderen nehmen das Gast-WLAN unten.'),
           for (final k in d.karten) ...[
             _HausKarte(karte: k, schutz: widget.dienste.schutz),
@@ -105,7 +105,7 @@ class _HausKarteState extends State<_HausKarte> {
               child: Column(children: [
                 QrBild(data: wlanQrText(k.ssid, k.passwort), groesse: 220, beschreibung: 'QR-Code zum Verbinden mit ${k.ssid}'),
                 const SizedBox(height: 4),
-                Text('Zum Scannen mit deinem anderen Gerät. Nicht weitergeben.', style: TextStyle(color: f.onSurfaceVariant)),
+                Text('Zum Scannen mit Ihrem anderen Gerät. Nicht weitergeben.', style: TextStyle(color: f.onSurfaceVariant)),
               ]),
             ),
           ),
@@ -186,7 +186,7 @@ class _GastKarte extends StatelessWidget {
   Widget build(BuildContext context) => Abschnitt(
         titel: 'Gast-WLAN',
         symbol: Icons.people_outline,
-        erklaerung: 'Für Besuch: offen, ohne Passwort. Das Passwort des Haus-WLAN gibst du nicht weiter.',
+        erklaerung: 'Für Besuch: offen, ohne Passwort. Das Passwort des Haus-WLAN geben Sie bitte nicht weiter.',
         kind: Column(children: [
           QrBild(data: wlanQrText(ssid, null), groesse: 240, beschreibung: 'QR-Code zum Verbinden mit dem Gast-WLAN'),
           const SizedBox(height: 8),

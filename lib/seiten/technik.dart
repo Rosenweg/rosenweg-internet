@@ -410,7 +410,7 @@ class _TkErschliessungSeiteState extends State<TkErschliessungSeite> {
       child: ListView(padding: const EdgeInsets.all(16), children: [
         if (_mitAntraegen) ...[
           const Erklaerung('Hier stehen Anträge von Personen, deren Wohnung noch keinen Anschluss hat. '
-              'Lege zuerst den Anschluss an und setze ihn aktiv. Schliesse danach den Antrag hier ab.'),
+              'Legen Sie zuerst den Anschluss an und setzen Sie ihn aktiv. Schliessen Sie danach den Antrag hier ab.'),
           const SizedBox(height: 12),
           if (antraege.isEmpty) Text('Keine Anträge.', style: TextStyle(color: f.onSurfaceVariant)),
         ],
@@ -588,8 +588,8 @@ class _TkAllgemeinSeiteState extends State<TkAllgemeinSeite> {
       child: ListView(padding: const EdgeInsets.all(16), children: [
         const Erklaerung('Allgemeine Anschlüsse sind Netzwerkdosen, die zu keiner Wohnung gehören (z. B. Zivilschutz, Veloraum). '
             'Bewohner melden dort eigene Geräte an. '
-            'Wenn du bewilligst, bekommt das Gerät eine feste Adresse aus dem Bereich der Wohnung und darf an diesen Anschluss. '
-            'Am Switch ändert sich dabei nichts: Die Dose stellst du von Hand ins Hausnetz der Wohnung.'),
+            'Wenn Sie bewilligen, bekommt das Gerät eine feste Adresse aus dem Bereich der Wohnung und darf an diesen Anschluss. '
+            'Am Switch ändert sich dabei nichts: Die Dose stellen Sie von Hand ins Hausnetz der Wohnung.'),
         const SizedBox(height: 12),
         Text('Anträge', style: t.titleSmall),
         const SizedBox(height: 4),
@@ -786,7 +786,7 @@ class _FreigebenDialogState extends State<_FreigebenDialog> {
         width: 480,
         child: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('${a.bezeichnung} (${a.mac}) für ${a.fuer}. Wenn du bewilligst, bekommt das Gerät eine feste Adresse aus dem Bereich der Wohnung (UniFi) und darf an diesen Anschluss. '
+            Text('${a.bezeichnung} (${a.mac}) für ${a.fuer}. Wenn Sie bewilligen, bekommt das Gerät eine feste Adresse aus dem Bereich der Wohnung (UniFi) und darf an diesen Anschluss. '
                 'Am Switch ändert sich nichts, auch nicht an der Dose der Wohnung.', style: t.bodySmall),
             if (a.portId == null)
               Padding(

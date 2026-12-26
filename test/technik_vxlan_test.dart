@@ -67,7 +67,7 @@ void main() {
     }
     // Zustimmungen: die Gegenstelle ausserhalb der Wohnungsbloecke wartet auf die Technik
     expect(find.text('Zustimmungen'), findsOneWidget);
-    expect(find.text('Wartet auf dich'), findsNothing);
+    expect(find.text('Wartet auf Sie'), findsNothing);
     expect(find.textContaining('Gegenstelle 100.64.1.20 (Werkhof-Switch) im Adressbereich von Technik'), findsOneWidget);
     expect(schreibend(a), isEmpty);
   });
@@ -248,7 +248,7 @@ void main() {
     expect(find.text('Technik übernimmt'), findsNothing);
     expect(find.text('Bearbeiten (Technik)'), findsNothing);
     expect(find.text('Neu abgleichen'), findsNothing);
-    expect(find.text('Wartet auf dich'), findsOneWidget);
+    expect(find.text('Wartet auf Sie'), findsOneWidget);
     await tippen(t, find.text('Zustimmen'));
     expect(schreibend(a).single.koerper, {'adresse': '100.64.99.33', 'entscheid': 'ja'});
   });

@@ -47,7 +47,7 @@ class _AllgemeinTeilState extends State<AllgemeinTeil> {
         MaterialPageRoute(builder: (_) => AllgemeinAntragSeite(api: widget.api, daten: d, anschluesse: widget.anschluesse)));
     if (ok != true) return;
     await _laden();
-    if (mounted) zeigeMeldung(context, 'Dein Antrag ist bei der Technik. Erst wenn sie ihn bewilligt, ist das Gerät eingetragen.');
+    if (mounted) zeigeMeldung(context, 'Ihr Antrag ist bei der Technik. Erst wenn sie ihn bewilligt, ist das Gerät eingetragen.');
   }
 
   Future<void> _entfernen(AllgAntrag a) async {
@@ -75,9 +75,9 @@ class _AllgemeinTeilState extends State<AllgemeinTeil> {
     return Abschnitt(
       titel: 'Gerät an einem allgemeinen Anschluss',
       symbol: Icons.settings_ethernet,
-      erklaerung: 'Steht ein eigenes Gerät an einer Netzwerkdose, die nicht zu deiner Wohnung gehört '
-          '(zum Beispiel ein Access Point im Keller)? Melde es hier an. Es bekommt eine feste Adresse aus dem '
-          'Bereich deiner Wohnung, sobald die Technik den Antrag bewilligt hat.',
+      erklaerung: 'Steht ein eigenes Gerät an einer Netzwerkdose, die nicht zu Ihrer Wohnung gehört '
+          '(zum Beispiel ein Access Point im Keller)? Melden Sie es hier an. Es bekommt eine feste Adresse aus dem '
+          'Bereich Ihrer Wohnung, sobald die Technik den Antrag bewilligt hat.',
       kind: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (d.antraege.isEmpty) Text('Kein Gerät eingetragen.', style: TextStyle(color: f.onSurfaceVariant)),
         for (final a in d.antraege) _AllgKarte(antrag: a, entfernen: () => _entfernen(a)),
@@ -269,14 +269,14 @@ class _AllgemeinAntragSeiteState extends State<AllgemeinAntragSeite> {
           ),
           abstand,
           if (frei.isEmpty)
-            Text('Für diese Wohnung ist keine Adresse mehr frei. Entferne zuerst in der Übersicht ein anderes Gerät.', style: TextStyle(color: f.error))
+            Text('Für diese Wohnung ist keine Adresse mehr frei. Entfernen Sie zuerst im Reiter «Anschluss» ein anderes Gerät.', style: TextStyle(color: f.error))
           else
             DropdownButtonFormField<String>(
               key: ValueKey(_anschluss),
               initialValue: _ip,
               isExpanded: true,
               decoration: const InputDecoration(
-                labelText: 'Adresse aus dem Bereich deiner Wohnung',
+                labelText: 'Adresse aus dem Bereich Ihrer Wohnung',
                 helperText: 'Die Technik kann beim Bewilligen eine andere wählen.',
                 border: rahmen,
               ),

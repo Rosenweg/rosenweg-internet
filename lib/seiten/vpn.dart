@@ -93,8 +93,8 @@ class _VpnSeiteState extends State<VpnSeite> {
     if (konten == null) return const LadeAnzeige();
     final f = Theme.of(context).colorScheme;
     final kinder = <Widget>[
-            const Erklaerung('Mit dem VPN bist du unterwegs im Netz deines Hauses, als wärst du zuhause. '
-                'Du brauchst dafür die WireGuard-App. Ein VPN-Konto gilt für ein Gerät: lege für jedes Gerät ein eigenes an.'),
+            const Erklaerung('Mit dem VPN sind Sie unterwegs im Netz Ihres Hauses, als wären Sie zuhause. '
+                'Sie brauchen dafür die WireGuard-App. Ein VPN-Konto gilt für ein Gerät: Legen Sie für jedes Gerät ein eigenes an.'),
             const SizedBox(height: 12),
             // Der Knopf steht im Kopf der Liste (wie im Web) – kein schwebender Knopf, der eine Karte verdeckt
             Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, runSpacing: 4, children: [
@@ -103,7 +103,7 @@ class _VpnSeiteState extends State<VpnSeite> {
             ]),
             const SizedBox(height: 8),
             if (konten.isEmpty)
-              const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('Noch kein VPN-Konto. Oben kannst du eines anlegen.'))),
+              const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('Noch kein VPN-Konto. Oben können Sie eines anlegen.'))),
             for (final k in konten)
               Card(
                 child: ListTile(
@@ -326,13 +326,13 @@ class _VpnNeuSeiteState extends State<VpnNeuSeite> {
                       Erklaerung(switch (_weg) {
                         VpnSchluesselWeg.geraet when !widget.dienste.vpn.dauerhaft => 'Der Schlüssel entsteht hier im Browser und wird nirgends gespeichert. '
                             'Rosenweg bekommt nur den öffentlichen Teil, mit dem niemand etwas anfangen kann. '
-                            'Du bekommst QR-Code und Datei für die WireGuard-App genau einmal, gleich nach dem Anlegen: halte das Gerät bereit, das ins VPN soll.',
+                            'Sie bekommen QR-Code und Datei für die WireGuard-App genau einmal, gleich nach dem Anlegen: Halten Sie das Gerät bereit, das ins VPN soll.',
                         VpnSchluesselWeg.geraet => 'Der Schlüssel entsteht auf diesem Gerät und bleibt hier. '
                             'Rosenweg bekommt nur den öffentlichen Teil, mit dem niemand etwas anfangen kann.',
                         VpnSchluesselWeg.eigener => 'Für ein anderes Gerät: Dort in der WireGuard-App ein Schlüsselpaar erzeugen und hier nur den öffentlichen Schlüssel eintragen. '
-                            'Du bekommst danach die Angaben für die WireGuard-App angezeigt, nur dieses eine Mal.',
+                            'Sie bekommen danach die Angaben für die WireGuard-App angezeigt, nur dieses eine Mal.',
                         VpnSchluesselWeg.server => 'Rückfall für ältere Geräte: Der Server erzeugt den Schlüssel und liefert Konfiguration und QR-Code. '
-                            'Der private Schlüssel liegt dann auch auf dem Server; die Konfiguration kannst du später wieder abrufen.',
+                            'Der private Schlüssel liegt dann auch auf dem Server; die Konfiguration können Sie später wieder abrufen.',
                       }),
                       const SizedBox(height: 16),
                       FilledButton.icon(
@@ -354,17 +354,17 @@ Future<void> _vorlageZeigen(BuildContext context, String vorlage) => showDialog<
         title: const Text('Angaben für die WireGuard-App'),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Der private Schlüssel bleibt auf deinem Gerät. Übernimm in der WireGuard-App die Angaben unten (Adresse, DNS, Gegenstelle); '
-                'die Zeile PrivateKey hat dein Gerät schon. Diese Angaben kommen nur jetzt: später gibt es hier keine Konfiguration, '
-                'weil der Server deinen Schlüssel nicht kennt.'),
+            const Text('Der private Schlüssel bleibt auf Ihrem Gerät. Übernehmen Sie in der WireGuard-App die Angaben unten (Adresse, DNS, Gegenstelle); '
+                'die Zeile PrivateKey hat Ihr Gerät schon. Diese Angaben kommen nur jetzt: später gibt es hier keine Konfiguration, '
+                'weil der Server Ihren Schlüssel nicht kennt.'),
             const SizedBox(height: 12),
-            SelectableText(vorlage.replaceAll(wgPlatzhalter, '<privater Schlüssel deines Geräts>'), style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
+            SelectableText(vorlage.replaceAll(wgPlatzhalter, '<privater Schlüssel Ihres Geräts>'), style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
           ]),
         ),
         actions: [
           TextButton(
             onPressed: () async {
-              await Clipboard.setData(ClipboardData(text: vorlage.replaceAll(wgPlatzhalter, '<privater Schlüssel deines Geräts>')));
+              await Clipboard.setData(ClipboardData(text: vorlage.replaceAll(wgPlatzhalter, '<privater Schlüssel Ihres Geräts>')));
               if (ctx.mounted) zeigeMeldung(ctx, 'Kopiert.');
             },
             child: const Text('Kopieren'),
@@ -404,7 +404,7 @@ class _VpnKontoSeiteState extends State<VpnKontoSeite> {
   Future<void> _verlassen() async {
     final ja = await frage(context, 'Konfiguration übernommen?',
         'QR-Code und Datei gibt es nur jetzt: der Browser speichert den Schlüssel nicht, und Rosenweg kennt ihn nicht. '
-            'Hast du den QR-Code gescannt oder die Datei gesichert? Sonst musst du dieses VPN-Konto löschen und ein neues anlegen.',
+            'Haben Sie den QR-Code gescannt oder die Datei gesichert? Sonst müssen Sie dieses VPN-Konto löschen und ein neues anlegen.',
         ja: 'Ja, schliessen');
     if (!ja || !mounted) return;
     setState(() => _verlassenErlaubt = true);
@@ -505,7 +505,7 @@ class _VpnKontoSeiteState extends State<VpnKontoSeite> {
                   Hinweis('Dieses VPN-Konto ist gesperrt${k.gesperrtGrund != null ? ' (${k.gesperrtGrund})' : ''}. Es kommt nicht mehr ins Hausnetz.', art: HinweisArt.warnung)
                 else if (konfig == null && k.vomServerAbrufbar) ...[
                   const Erklaerung('Der Schlüssel dieses VPN-Kontos liegt auf dem Server (Rückfall für ältere Geräte). '
-                      'Du kannst die Konfiguration und den QR-Code jederzeit wieder abrufen. Beides enthält den privaten Schlüssel.'),
+                      'Sie können die Konfiguration und den QR-Code jederzeit wieder abrufen. Beides enthält den privaten Schlüssel.'),
                   const SizedBox(height: 8),
                   Align(
                     alignment: Alignment.centerLeft,
@@ -521,7 +521,7 @@ class _VpnKontoSeiteState extends State<VpnKontoSeite> {
                       'Für ein weiteres Gerät (oder wenn die Datei verloren ist) lege ein neues VPN-Konto an und lösche dieses.')
                 else if (konfig == null)
                   const Erklaerung('Der Schlüssel dieses VPN-Kontos liegt nicht auf diesem Gerät. Er bleibt dort, wo das Konto angelegt wurde. '
-                      'Lege hier ein neues VPN-Konto an, wenn du dieses Gerät verbinden willst.')
+                      'Legen Sie hier ein neues VPN-Konto an, wenn Sie dieses Gerät verbinden wollen.')
                 else
                   Geheim(
                     schutz: widget.dienste.schutz,
@@ -530,7 +530,7 @@ class _VpnKontoSeiteState extends State<VpnKontoSeite> {
                         const WarnKarte(
                           key: Key('vpn-nur-jetzt'),
                           titel: 'Nur jetzt sichtbar',
-                          text: 'Der Browser speichert den Schlüssel nicht. Scanne jetzt den QR-Code oder sichere die Datei – '
+                          text: 'Der Browser speichert den Schlüssel nicht. Scannen Sie jetzt den QR-Code oder sichern Sie die Datei – '
                               'nach dem Schliessen dieser Seite gibt es beides nicht mehr.',
                         ),
                         const SizedBox(height: 12),
@@ -555,7 +555,7 @@ class _VpnKontoSeiteState extends State<VpnKontoSeite> {
                         TextButton.icon(
                           onPressed: () async {
                             await Clipboard.setData(ClipboardData(text: konfig));
-                            if (context.mounted) zeigeMeldung(context, 'Konfiguration kopiert. Sie enthält deinen privaten Schlüssel.');
+                            if (context.mounted) zeigeMeldung(context, 'Konfiguration kopiert. Sie enthält Ihren privaten Schlüssel.');
                           },
                           icon: const Icon(Icons.copy_outlined),
                           label: const Text('In Zwischenablage'),
@@ -568,7 +568,7 @@ class _VpnKontoSeiteState extends State<VpnKontoSeite> {
                       ]),
                       if (_text) Padding(padding: const EdgeInsets.only(top: 8), child: SelectableText(konfig, style: const TextStyle(fontFamily: 'monospace', fontSize: 12))),
                       const SizedBox(height: 8),
-                      Text('Der QR-Code und die Datei enthalten deinen privaten Schlüssel. Gib sie nicht weiter.', style: t.bodySmall),
+                      Text('Der QR-Code und die Datei enthalten Ihren privaten Schlüssel. Geben Sie sie nicht weiter.', style: t.bodySmall),
                     ]),
                   ),
                 const SizedBox(height: 16),

@@ -73,7 +73,7 @@ class _NetzSeiteState extends State<NetzSeite> {
         : await NetzWegSeite.oeffnen(context, api: widget.api);
     if (ok != true) return;
     await _laden();
-    if (mounted) zeigeMeldung(context, 'Dein Antrag ist bei der Technik. Sie bewilligt ihn und richtet das Netz ein.');
+    if (mounted) zeigeMeldung(context, 'Ihr Antrag ist bei der Technik. Sie bewilligt ihn und richtet das Netz ein.');
   }
 
   /// Noch kein Gerät eingetragen: der Weg «Gerät anschliessen», danach geht es hier weiter.
@@ -103,7 +103,7 @@ class _NetzSeiteState extends State<NetzSeite> {
     final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => PortNeuSeite(api: widget.api, daten: _daten!)));
     if (ok != true) return;
     await _laden();
-    if (mounted) zeigeMeldung(context, 'Dein Antrag ist bei der Technik. Erreichbar wird das Gerät erst, wenn sie ihn bewilligt.');
+    if (mounted) zeigeMeldung(context, 'Ihr Antrag ist bei der Technik. Erreichbar wird das Gerät erst, wenn sie ihn bewilligt.');
   }
 
   Future<void> _loeschen(Portfreigabe f) async {
@@ -136,8 +136,8 @@ class _NetzSeiteState extends State<NetzSeite> {
           Abschnitt(
             titel: mitFach(Wort.vonAussenKurz, Wort.vonAussenFach),
             symbol: Icons.alt_route,
-            erklaerung: 'Damit ist ein Gerät von aussen erreichbar, z. B. dein Netzwerkspeicher: für Nachbarn im Rosenweg '
-                'oder, wenn du es ausdrücklich wählst, auch aus dem Internet. Die Technik bewilligt jeden Antrag, erst dann wird er eingerichtet. '
+            erklaerung: 'Damit ist ein Gerät von aussen erreichbar, z. B. Ihr Netzwerkspeicher: für Nachbarn im Rosenweg '
+                'oder, wenn Sie es ausdrücklich wählen, auch aus dem Internet. Die Technik bewilligt jeden Antrag, erst dann wird er eingerichtet. '
                 'Löschen wirkt sofort.',
             kind: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               if (d.freigaben.isEmpty) Text('Noch kein Gerät ist von aussen erreichbar.', style: TextStyle(color: f.onSurfaceVariant)),
@@ -227,7 +227,7 @@ class _PortKarte extends StatelessWidget {
   }
 }
 
-const internetWarnung = 'Aus dem Internet erreichbar heisst: Jeder auf der Welt kann diesen Port deines Geräts ansprechen und angreifen. '
+const internetWarnung = 'Aus dem Internet erreichbar heisst: Jeder auf der Welt kann diesen Port Ihres Geräts ansprechen und angreifen. '
     'Das Gerät muss aktuell gehalten werden und ein gutes Passwort haben. '
     'Für den eigenen Zugriff von unterwegs ist ein VPN-Konto der sicherere Weg.';
 
@@ -463,7 +463,7 @@ class _PortNeuSeiteState extends State<PortNeuSeite> {
             TextButton(onPressed: _arbeitet ? null : () => setState(() => _haeuser = d.haeuser.toSet()), child: const Text('Alle')),
             TextButton(onPressed: _arbeitet ? null : () => setState(() => _haeuser = {}), child: const Text('Keine')),
           ]),
-          Text('Gilt für IPv4 und IPv6. Geräte im selben Hausnetz wie dein Gerät erreichen es direkt, ohne Router dazwischen.', style: klein),
+          Text('Gilt für IPv4 und IPv6. Geräte im selben Hausnetz wie Ihr Gerät erreichen es direkt, ohne Router dazwischen.', style: klein),
           const SizedBox(height: 12),
           TextField(
             controller: _ip6,
@@ -474,7 +474,7 @@ class _PortNeuSeiteState extends State<PortNeuSeite> {
               hintText: '2a02:16a:1400:…',
               helperMaxLines: 3,
               helperText: netz != null
-                  ? (netz.subnetV6 != null ? 'Aus deinem eigenen Netz ${netz.subnetV6} (am Gerät nachsehen).' : 'Dein eigenes Netz hat noch kein IPv6.')
+                  ? (netz.subnetV6 != null ? 'Aus Ihrem eigenen Netz ${netz.subnetV6} (am Gerät nachsehen).' : 'Ihr eigenes Netz hat noch kein IPv6.')
                   : 'Dasselbe für IPv6. Es geht nur die feste Adresse aus der MAC des Geräts (EUI-64), keine zufälligen Adressen.',
               border: rahmen,
             ),

@@ -148,7 +148,7 @@ void main() {
     expect(find.textContaining('Bitte das Ziel eintragen'), findsOneWidget);
 
     await t.enterText(feld('Name im Internet (Hostname)'), 'meine cloud');
-    await t.enterText(feld('Ziel: Adresse deines Geräts (Backend-URL)'), 'http://192.168.99.30:8080');
+    await t.enterText(feld('Ziel: Adresse Ihres Geräts (Backend-URL)'), 'http://192.168.99.30:8080');
     await t.tap(find.widgetWithText(FilledButton, 'Route anlegen'));
     await t.pumpAndSettle();
     expect(find.textContaining('kein gültiger Name'), findsOneWidget);
@@ -178,7 +178,7 @@ void main() {
     await t.tap(find.widgetWithText(FilledButton, 'Webadresse anlegen'));
     await t.pumpAndSettle();
     await t.enterText(feld('Name im Internet (Hostname)'), 'foto.beispiel.example');
-    await t.enterText(feld('Ziel: Adresse deines Geräts (Backend-URL)'), 'https://fotos.anderswo.example');
+    await t.enterText(feld('Ziel: Adresse Ihres Geräts (Backend-URL)'), 'https://fotos.anderswo.example');
     await t.tap(find.text('Im Internet erreichbar'));
     await t.tap(find.text('Anmeldung verlangen'));
     await t.enterText(feld('Notizen (freiwillig)'), 'Fotoalbum');
@@ -210,7 +210,7 @@ void main() {
     await t.tap(find.text('der Gruppe Technik').last);
     await t.pumpAndSettle();
     await t.enterText(feld('Name im Internet (Hostname)'), 'status.beispiel.example');
-    await t.enterText(feld('Ziel: Adresse deines Geräts (Backend-URL)'), 'http://192.168.99.40:3000');
+    await t.enterText(feld('Ziel: Adresse Ihres Geräts (Backend-URL)'), 'http://192.168.99.40:3000');
     await t.tap(find.widgetWithText(FilledButton, 'Route anlegen'));
     await t.pumpAndSettle();
     expect((l.letzte('POST').koerper as Map)['owner_group'], 'technik');
@@ -378,7 +378,7 @@ void main() {
     expect(inKarte('relay-66', 'Diesen Monat versendet: 42'), findsOneWidget);
     expect(find.textContaining('DKIM geprüft').evaluate().single.widget, isA<Text>().having((w) => w.data, 'Text', endsWith(': ja')));
     expect(find.textContaining('Return-Path geprüft').evaluate().single.widget, isA<Text>().having((w) => w.data, 'Text', endsWith(': nein')));
-    expect(find.text('Trage diese CNAMEs in deiner DNS-Zone ein:'), findsOneWidget);
+    expect(find.text('Tragen Sie diese CNAMEs in Ihrer DNS-Zone ein:'), findsOneWidget);
     expect(find.text('s1234._domainkey.haus9.example'), findsOneWidget);
     expect(find.text('› return.versand.example'), findsOneWidget);
     expect(find.textContaining('relayhost'), findsNothing);
@@ -388,7 +388,7 @@ void main() {
     await t.pumpAndSettle();
     expect(l.letzte('POST').pfad, '/api/isp/mail-relays/66/smarthost/recheck');
     expect(find.text('relayhost = [pmg.rosenweg4303.ch]:25'), findsOneWidget);
-    expect(find.text('Trage diese CNAMEs in deiner DNS-Zone ein:'), findsNothing);
+    expect(find.text('Tragen Sie diese CNAMEs in Ihrer DNS-Zone ein:'), findsNothing);
   });
 
   testWidgets('Mail-Domain erfassen: Domain, Ziel und Port vorab geprueft; Koerper wie im Web', (t) async {

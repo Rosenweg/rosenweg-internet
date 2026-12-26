@@ -129,7 +129,7 @@ class _OeffentlichSeiteState extends State<OeffentlichSeite> {
             Abschnitt(
               titel: 'Anschluss, WLAN, VPN und Mail',
               symbol: Icons.login,
-              erklaerung: 'Mit deinem Rosenweg-Konto. Wer auf der Rosenweg-Website angemeldet ist, ist es auch hier.',
+              erklaerung: 'Mit Ihrem Rosenweg-Konto. Wer auf der Rosenweg-Website angemeldet ist, ist es auch hier.',
               kind: Align(
                 alignment: Alignment.centerLeft,
                 child: FilledButton.icon(

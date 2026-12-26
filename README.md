@@ -31,9 +31,11 @@ Server. Der Bereich beginnt mit „Aufgaben“ (alle offenen Anträge, direkt en
 ordnet die Seiten in fünf Gruppen – am Desktop als Seitenleiste über die ganze Fensterbreite,
 am Handy als Menü (`lib/seiten/technik_navi.dart`, `technik_aufgaben.dart`). Beschrieben in der [Anleitung](docs/anleitung.md#für-die-technik).
 
-Reiter seit 0.39.0 (Welle C1): Start · Anschluss · WLAN · VPN & Mail · Mehr (· Technik). «Start» hat die Knöpfe «Was möchtest du tun?»; «Mehr» öffnet eigenes Netz, Portweiterleitung, IPv6, Webadresse, Mail-Domain und VXLAN je als eigene Seite. Schalter Einfach/Experte (`lib/modus.dart`): Vorgabe Einfach, Experte zeigt die Fachwörter.
+Reiter seit 0.39.0 (Welle C1): Start · Anschluss · WLAN · VPN & Mail · Mehr (· Technik). «Start» hat die Knöpfe «Was möchten Sie tun?»; «Mehr» öffnet eigenes Netz, Portweiterleitung, IPv6, Webadresse, Mail-Domain und VXLAN je als eigene Seite. Schalter Einfach/Experte (`lib/modus.dart`): Vorgabe Einfach, Experte zeigt die Fachwörter.
 
 Geführte Wege seit 0.40.0 (Welle C2): «Gerät anschliessen» (`lib/seiten/weg_geraet.dart`, Liste der Geräte an der eigenen Dose aus `GET /api/isp/subscribers/me/:id/gesehen`, Rückfall MAC von Hand), «Eigenes Netz» mit drei Fragen (`lib/seiten/weg_netz.dart`, Vorgaben 1:1 aus dem vollen Formular), VPN mit einem Knopf, Portweiterleitung auf einer Seite. Experte bekommt überall die vollen Formulare.
+
+Anrede seit 0.41.0: Die App spricht Nutzer per «Sie» an (Entscheid Stefan 26.12.2026, gilt für alle Rosenweg-Apps). Neue Texte in der Sie-Form schreiben. Beschriftungen in der Ich-Form («Meine Geräte») bleiben. Die Attrappe bildet Antworten des Servers nach und duzt, solange der Server es tut.
 
 | Reiter | Inhalt | API |
 |---|---|---|

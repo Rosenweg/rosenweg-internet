@@ -13,11 +13,11 @@ import '../stoerung.dart';
 import '../texte.dart';
 import 'anschluss.dart' show AngabeZeile;
 
-/// Wohin die Knöpfe «Was möchtest du tun?» führen. Welle C1: in den passenden Reiter oder auf die
+/// Wohin die Knöpfe «Was möchten Sie tun?» führen. Welle C1: in den passenden Reiter oder auf die
 /// heutige Seite; die geführten Wege selbst kommen mit C2.
 enum StartZiel { geraet, vonAussen, vpn, netz, mail, wlan }
 
-/// Reiter «Start»: Lage im Haus, die drei Lampen, «Was möchtest du tun?», "Stoerung melden"
+/// Reiter «Start»: Lage im Haus, die drei Lampen, «Was möchten Sie tun?», "Stoerung melden"
 /// (Rosenweg Reparatur) und der Speedtest ins Haus. Der Anschluss selbst steht im Reiter «Anschluss».
 class StartSeite extends StatefulWidget {
   const StartSeite({super.key, required this.api, required this.dienste, required this.gehe, this.meldungen = false, this.name, this.bisherigeAnsicht});
@@ -95,7 +95,7 @@ class _StartSeiteState extends State<StartSeite> {
     final laufend = [for (final w in _lage?.meine ?? const <Wartung>[]) if (w.laeuft) w.titel];
     if (laufend.isNotEmpty) {
       final trotzdem = await frage(context, 'Das ist schon bekannt',
-          'Im Haus läuft gerade: ${laufend.join(', ')}.\nMöchtest du trotzdem eine Störung melden?',
+          'Im Haus läuft gerade: ${laufend.join(', ')}.\nMöchten Sie trotzdem eine Störung melden?',
           ja: 'Trotzdem melden');
       if (!trotzdem || !mounted) return;
     }
@@ -185,7 +185,7 @@ class LageKarte extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${w.marke}${w.meinHaus || oeffentlich ? '' : ' · betrifft dein Haus nicht'}'.toUpperCase(),
+                  Text('${w.marke}${w.meinHaus || oeffentlich ? '' : ' · betrifft Ihr Haus nicht'}'.toUpperCase(),
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(color: farbe(w), fontWeight: FontWeight.w700)),
                   Text(w.titel, style: const TextStyle(fontWeight: FontWeight.w600)),
                   Text(w.laeuft
@@ -201,15 +201,15 @@ class LageKarte extends StatelessWidget {
   }
 }
 
-/// «Was möchtest du tun?» – die häufigen Anliegen als grosse Knöpfe (Konzept 4.1; sechster Knopf
+/// «Was möchten Sie tun?» – die häufigen Anliegen als grosse Knöpfe (Konzept 4.1; sechster Knopf
 /// «WLAN-Passwort zeigen»: Stefan 25.12.2026).
 class _Wege extends StatelessWidget {
   const _Wege({required this.gehe});
   final void Function(StartZiel) gehe;
 
   static const _knoepfe = <(StartZiel, IconData, String, String)>[
-    (StartZiel.geraet, Icons.devices_other_outlined, 'Gerät anschliessen', 'Ein Gerät an deiner Dose eintragen'),
-    (StartZiel.wlan, Icons.wifi_password_outlined, 'WLAN-Passwort zeigen', 'Für dich und für Gäste'),
+    (StartZiel.geraet, Icons.devices_other_outlined, 'Gerät anschliessen', 'Ein Gerät an Ihrer Dose eintragen'),
+    (StartZiel.wlan, Icons.wifi_password_outlined, 'WLAN-Passwort zeigen', 'Für Sie und für Gäste'),
     (StartZiel.vpn, Icons.vpn_key_outlined, 'Von unterwegs ins Heimnetz', 'VPN für ein Gerät einrichten'),
     (StartZiel.mail, Icons.mail_outline, 'Mailadresse', 'Eine Mailbox beim Rosenweg'),
     (StartZiel.vonAussen, Icons.swap_horiz, Wort.vonAussen, 'Für Nachbarn oder aus dem Internet'),
@@ -223,7 +223,7 @@ class _Wege extends StatelessWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
-        child: Text('Was möchtest du tun?', style: t.titleMedium),
+        child: Text('Was möchten Sie tun?', style: t.titleMedium),
       ),
       LayoutBuilder(builder: (context, c) {
         const abstand = 8.0;

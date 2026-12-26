@@ -75,7 +75,7 @@ class _MailSeiteState extends State<MailSeite> {
               FilledButton.tonalIcon(onPressed: _neu, icon: const Icon(Icons.add), label: const Text('Mailbox beantragen')),
             ]),
             const SizedBox(height: 8),
-            if (boxen.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('Du hast noch keine Mailbox bei Rosenweg. Oben kannst du eine beantragen.'))),
+            if (boxen.isEmpty) const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('Sie haben noch keine Mailbox bei Rosenweg. Oben können Sie eine beantragen.'))),
             for (final b in boxen) ...[
               _MailKarte(box: b, api: widget.api, dienste: widget.dienste, geaendert: _laden),
               const SizedBox(height: 8),
@@ -83,8 +83,8 @@ class _MailSeiteState extends State<MailSeite> {
             Abschnitt(
               titel: 'Spam-Quarantäne',
               symbol: Icons.shield_outlined,
-              erklaerung: 'Mails, die der Filter als Spam zurückhält, liegen in der Quarantäne. Dort kannst du sie ansehen, freigeben oder löschen. '
-                  'Die Seite fragt nach deiner Mail-Adresse und schickt dir den Anmelde-Link per Mail.',
+              erklaerung: 'Mails, die der Filter als Spam zurückhält, liegen in der Quarantäne. Dort können Sie sie ansehen, freigeben oder löschen. '
+                  'Die Seite fragt nach Ihrer Mail-Adresse und schickt Ihnen den Anmelde-Link per Mail.',
               kind: Align(
                 alignment: Alignment.centerLeft,
                 child: FilledButton.tonalIcon(
@@ -180,7 +180,7 @@ class _MailKarteState extends State<_MailKarte> {
               ),
               TextButton(onPressed: () => setState(() => _zeigen = !_zeigen), child: Text(_zeigen ? 'Verbergen' : 'Zeigen')),
             ]),
-            Text('Notiere es in deinem Passwortmanager und lösche es dann beim Server.', style: TextStyle(color: f.onSurfaceVariant)),
+            Text('Notieren Sie es in Ihrem Passwortmanager und löschen Sie es dann beim Server.', style: TextStyle(color: f.onSurfaceVariant)),
           ],
           Wrap(spacing: 8, children: [
             FilledButton.tonalIcon(onPressed: () => widget.dienste.oeffnen(Uri.parse(webmailAdresse)), icon: const Icon(Icons.open_in_new), label: const Text('Webmail')),
@@ -203,7 +203,7 @@ class _MailKarteState extends State<_MailKarte> {
               Text('Der einfache Weg: In Thunderbird, Apple Mail oder Outlook nur Name, Adresse ${b.adresse} und Passwort eingeben. '
                   'Die Einstellungen holt sich das Programm selbst. Ganz ohne Einrichtung geht es im Webmail.'),
               const SizedBox(height: 8),
-              const Text('Findet das Programm nichts, trägst du das von Hand ein:'),
+              const Text('Findet das Programm nichts, tragen Sie das von Hand ein:'),
               AngabeZeile('Benutzername', b.adresse),
               AngabeZeile('Posteingang', '${b.imapHost ?? '–'} · Port ${b.imapPort} · SSL/TLS'),
               AngabeZeile('Postausgang', '${b.smtpHost ?? '–'} · Port ${b.smtpPort} · SSL/TLS'),
@@ -276,7 +276,7 @@ Future<void> _passwortAnzeigen(BuildContext context, SchirmSchutz schutz, String
         content: Geheim(
           schutz: schutz,
           kind: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Dein Passwort. Es wird nur jetzt angezeigt; speichere es in deinem Passwortmanager.'),
+            const Text('Ihr Passwort. Es wird nur jetzt angezeigt; speichere es in Ihrem Passwortmanager.'),
             const SizedBox(height: 12),
             SelectableText(passwort, style: const TextStyle(fontFamily: 'monospace', fontSize: 18)),
           ]),
@@ -387,7 +387,7 @@ class _MailNeuSeiteState extends State<MailNeuSeite> {
               : RosenwegInhalt(
                   child: ListView(padding: const EdgeInsets.all(16), children: [
                     if (d.isEmpty)
-                      const Erklaerung('Für dich gibt es keine Mail-Adresse zum Beantragen. Das gibt es für Bewohner mit einer Wohnung im Rosenweg.')
+                      const Erklaerung('Für Sie gibt es keine Mail-Adresse zum Beantragen. Das gibt es für Bewohner mit einer Wohnung im Rosenweg.')
                     else ...[
                       TextField(
                         controller: _lokal,
@@ -423,10 +423,10 @@ class _MailNeuSeiteState extends State<MailNeuSeite> {
                       const SizedBox(height: 8),
                       Erklaerung(
                           titel: 'Sofort oder nach Prüfung',
-                          '${experte.value ? 'Sofort eingerichtet wird eine gewöhnliche Adresse (1024 MB, ohne Notiz)' : 'Sofort eingerichtet wird eine gewöhnliche Adresse, zum Beispiel dein Name'}: '
-                          'du bekommst das Passwort einmal angezeigt.\n'
+                          '${experte.value ? 'Sofort eingerichtet wird eine gewöhnliche Adresse (1024 MB, ohne Notiz)' : 'Sofort eingerichtet wird eine gewöhnliche Adresse, zum Beispiel Ihr Name'}: '
+                          'Sie bekommen das Passwort einmal angezeigt.\n'
                           'Die Technik prüft zuerst Funktionsadressen wie info@ oder technik@ '
-                          'und jede weitere Mailbox, wenn du schon drei hast. Solche Anträge stehen in der Liste als „Wartet auf die Technik“.'),
+                          'und jede weitere Mailbox, wenn Sie schon drei haben. Solche Anträge stehen in der Liste als „Wartet auf die Technik“.'),
                       const SizedBox(height: 16),
                       FilledButton(onPressed: _arbeitet ? null : _senden, child: const Text('Beantragen')),
                     ],

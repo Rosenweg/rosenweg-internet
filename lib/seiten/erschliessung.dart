@@ -43,7 +43,7 @@ class _ErschliessungTeilState extends State<ErschliessungTeil> {
     final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => ErschliessungAntragSeite(api: widget.api, daten: d)));
     if (ok != true) return;
     await _laden();
-    if (mounted) zeigeMeldung(context, 'Dein Antrag ist bei der Technik.');
+    if (mounted) zeigeMeldung(context, 'Ihr Antrag ist bei der Technik.');
   }
 
   Future<void> _entfernen(ErschlAntrag a) async {
@@ -68,7 +68,7 @@ class _ErschliessungTeilState extends State<ErschliessungTeil> {
       child: Abschnitt(
         titel: 'Anschluss beantragen (Erschliessung)',
         symbol: Icons.cable_outlined,
-        erklaerung: 'Hat deine Wohnung oder dein Raum noch keinen Anschluss? Dann kannst du ihn hier beantragen (Erschliessung). '
+        erklaerung: 'Hat Ihre Wohnung oder Ihr Raum noch keinen Anschluss? Dann können Sie ihn hier beantragen (Erschliessung). '
             'Die Technik legt den Anschluss an.',
         kind: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           for (final a in d.antraege) _ErschlKarte(antrag: a, entfernen: () => _entfernen(a)),

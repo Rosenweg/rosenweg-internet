@@ -47,7 +47,7 @@ void main() {
   testWidgets('Rechte nicht ladbar: Hinweis statt Schweigen, neuer Versuch von selbst – dann erscheint «Technik»', (t) async {
     final a = await starten(t, technik: true, vorher: (a) => a.erzwungen['GET /api/auth/me'] = (status: 503, json: null));
     expect(reiter, findsNothing);
-    expect(find.textContaining('Deine Berechtigungen liessen sich nicht laden'), findsOneWidget);
+    expect(find.textContaining('Ihre Berechtigungen liessen sich nicht laden'), findsOneWidget);
     final vorher = abrufe(a);
 
     // nach 5 Sekunden der nächste Versuch – ohne Zutun
@@ -59,7 +59,7 @@ void main() {
 
   testWidgets('Rechte mehrmals nicht ladbar: der Hinweis kommt nur einmal, die Versuche gehen weiter', (t) async {
     final a = await starten(t, technik: true, vorher: (a) => a.erzwungen['GET /api/auth/me'] = (status: 503, json: null));
-    expect(find.textContaining('Deine Berechtigungen liessen sich nicht laden'), findsOneWidget);
+    expect(find.textContaining('Ihre Berechtigungen liessen sich nicht laden'), findsOneWidget);
     // auch der zweite Versuch scheitert
     a.erzwungen['GET /api/auth/me'] = (status: 503, json: null);
     await t.pump(const Duration(seconds: 5));
@@ -68,7 +68,7 @@ void main() {
     // die erste Meldung ist inzwischen weg, eine zweite gab es nicht
     await t.pump(const Duration(seconds: 8));
     await t.pumpAndSettle();
-    expect(find.textContaining('Deine Berechtigungen liessen sich nicht laden'), findsNothing);
+    expect(find.textContaining('Ihre Berechtigungen liessen sich nicht laden'), findsNothing);
     // dritter Versuch nach weiteren 15 Sekunden gelingt
     await t.pump(const Duration(seconds: 15));
     await t.pumpAndSettle();
@@ -95,7 +95,7 @@ void main() {
     await wegUndZurueck(t);
     await t.pumpAndSettle();
     expect(reiter, findsOneWidget);
-    expect(find.textContaining('Deine Berechtigungen liessen sich nicht laden'), findsNothing);
+    expect(find.textContaining('Ihre Berechtigungen liessen sich nicht laden'), findsNothing);
     // auch nach dem nächsten Versuch steht der Bereich
     await t.pump(const Duration(seconds: 5));
     await t.pumpAndSettle();

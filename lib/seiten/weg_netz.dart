@@ -107,7 +107,7 @@ class _NetzWegSeiteState extends State<NetzWegSeite> {
             const _Zeile('Internet', 'Ja'),
             _Zeile('Eigenes WLAN', _wlan ? 'Ja, mit eigenem Passwort' : 'Nein, nur am Kabel'),
             const SizedBox(height: 8),
-            Text('Die Technik bewilligt den Antrag und richtet das Netz ein. Bis dahin kannst du ihn ändern oder zurückziehen.', style: Theme.of(ctx).textTheme.bodySmall),
+            Text('Die Technik bewilligt den Antrag und richtet das Netz ein. Bis dahin können Sie ihn ändern oder zurückziehen.', style: Theme.of(ctx).textTheme.bodySmall),
           ]),
         ),
         actions: [
@@ -157,9 +157,9 @@ class _NetzWegSeiteState extends State<NetzWegSeite> {
               : RosenwegInhalt(
                   child: ListView(padding: const EdgeInsets.all(16), children: [
                     if (e.isEmpty)
-                      const Erklaerung('Für dich ist keine Wohnung im Rosenweg erfasst, zu der ein Netz gehören könnte. Bitte bei der Verwaltung melden.')
+                      const Erklaerung('Für Sie ist keine Wohnung im Rosenweg erfasst, zu der ein Netz gehören könnte. Bitte bei der Verwaltung melden.')
                     else ...[
-                      const Erklaerung('Ein eigenes Netz ist vom Hausnetz getrennt und nur für deine Geräte da, z. B. für Smart-Home-Geräte oder ein Büro. '
+                      const Erklaerung('Ein eigenes Netz ist vom Hausnetz getrennt und nur für Ihre Geräte da, z. B. für Smart-Home-Geräte oder ein Büro. '
                           'Drei Angaben genügen, den Rest richtet die Technik ein.'),
                       const SizedBox(height: 16),
                       if (e.length > 1) ...[
@@ -176,7 +176,7 @@ class _NetzWegSeiteState extends State<NetzWegSeite> {
                         const SizedBox(height: 16),
                       ] else
                         Padding(padding: const EdgeInsets.only(bottom: 12), child: Text('Für: ${e.first.name}', style: t.titleSmall)),
-                      Text('Wozu brauchst du das Netz?', style: t.titleSmall),
+                      Text('Wozu brauchen Sie das Netz?', style: t.titleSmall),
                       const SizedBox(height: 6),
                       TextField(
                         key: const Key('weg-netz-zweck'),
@@ -193,7 +193,7 @@ class _NetzWegSeiteState extends State<NetzWegSeite> {
                         controller: _anzahl,
                         keyboardType: TextInputType.number,
                         inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(4)],
-                        decoration: InputDecoration(hintText: 'z. B. 5', helperText: 'Leer lassen, wenn du es nicht weisst: dann wählt die Technik die Grösse.', helperMaxLines: 2, errorText: _anzahlFehler, border: rahmen),
+                        decoration: InputDecoration(hintText: 'z. B. 5', helperText: 'Leer lassen, wenn Sie es nicht wissen: dann wählt die Technik die Grösse.', helperMaxLines: 2, errorText: _anzahlFehler, border: rahmen),
                       ),
                       const SizedBox(height: 8),
                       SwitchListTile(

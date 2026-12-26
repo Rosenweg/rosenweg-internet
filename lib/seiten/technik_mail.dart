@@ -89,7 +89,7 @@ Future<bool> tkMailboxBewilligen(BuildContext context, IspApi api, TkMailbox m, 
       zusammenfassung: '${m.adresse} · Antrag von ${m.antragsteller ?? '?'}',
       folgen: [
         'Die Mailbox wird sofort im Mailserver angelegt (${m.quotaMb} MB).',
-        m.geteilt ? 'Geteilte Mailbox: das Anfangspasswort wird dir danach gezeigt.' : 'Das Anfangspasswort liegt danach für die Person unter «Mail» bereit; die Technik sieht es nicht.',
+        m.geteilt ? 'Geteilte Mailbox: das Anfangspasswort wird Ihnen danach gezeigt.' : 'Das Anfangspasswort liegt danach für die Person unter «Mail» bereit; die Technik sieht es nicht.',
       ],
       ja: Tun.bewilligen,
       gefaehrlich: false,
@@ -280,7 +280,7 @@ class _TkMailSeiteState extends State<TkMailSeite> {
         zusammenfassung: _wer(m),
         folgen: [
           'Im Mailserver wird sofort ein neues Passwort gesetzt; das bisherige gilt nicht mehr.',
-          m.geteilt ? 'Geteilte Mailbox: das neue Passwort wird dir danach gezeigt.' : 'Das neue Passwort liegt danach für die Person unter «Mail» bereit; die Technik sieht es nicht.',
+          m.geteilt ? 'Geteilte Mailbox: das neue Passwort wird Ihnen danach gezeigt.' : 'Das neue Passwort liegt danach für die Person unter «Mail» bereit; die Technik sieht es nicht.',
         ],
         ja: 'Zurücksetzen',
         aktion: (_) => widget.api.tkMailboxPasswortNeu(m.id));
@@ -690,7 +690,7 @@ class _RelayFormularState extends State<_RelayFormular> {
       _feld('rel-port', _port, 'Port', zahl: true),
       _haken('rel-mx', _mx, 'Ziel über den MX-Eintrag suchen statt fester Host (MX-Lookup)', (v) => _mx = v),
       _feld('rel-dkim', _dkim, 'DKIM-Selector (optional)', hint: 'default'),
-      _feld('rel-owner', _owner, 'E-Mail der Besitzerin', hint: 'person@…', hilfe: 'Leer = du selbst.'),
+      _feld('rel-owner', _owner, 'E-Mail der Besitzerin', hint: 'person@…', hilfe: 'Leer = Sie selbst.'),
       _feld('rel-notiz', _notiz, 'Notizen', zeilen: 2),
       Text('TCP-Relay (IMAPS/SMTPS)', style: t.titleSmall),
       Padding(
@@ -763,7 +763,7 @@ class _BoxFormularState extends State<_BoxFormular> {
 
   @override
   Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Erklaerung('Ohne Person ist es eine geteilte Mailbox: Du siehst das Anfangspasswort und gibst es weiter. Mit Person ist sie persönlich: Das Passwort liegt nur für die Person unter «Mail» bereit.'),
+        const Erklaerung('Ohne Person ist es eine geteilte Mailbox: Sie sehen das Anfangspasswort und geben es weiter. Mit Person ist sie persönlich: Das Passwort liegt nur für die Person unter «Mail» bereit.'),
         const SizedBox(height: 12),
         DropdownButtonFormField<int>(
           key: const ValueKey('acm-relay'),

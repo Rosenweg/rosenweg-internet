@@ -124,7 +124,7 @@ class _TkWartungSeiteState extends State<TkWartungSeite> {
     return RefreshIndicator(
       onRefresh: _laden,
       child: ListView(padding: const EdgeInsets.all(16), children: [
-        const Erklaerung('Hier kündigst du geplante Wartungen an und meldest Störungen. '
+        const Erklaerung('Hier kündigen Sie geplante Wartungen an und melden Störungen. '
             'Die E-Mail geht an alle Bewohner im Bereich, WhatsApp nur an Personen mit aktivem Anschluss. '
             'Updates der UniFi-Geräte erkennt und meldet das System von selbst.'),
         const SizedBox(height: 8),

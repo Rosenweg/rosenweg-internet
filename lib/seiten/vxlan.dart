@@ -140,14 +140,14 @@ class _VxlanSeiteState extends State<VxlanSeite> {
       builder: (ctx) => AlertDialog(
         title: const Text('Quelle wählen'),
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Als neue Besitzerin gibst du die Quelle der Verbindung an: eine freie Adresse aus dem Adressbereich deiner Wohnung. '
+          const Text('Als neue Besitzerin geben Sie die Quelle der Verbindung an: eine freie Adresse aus dem Adressbereich Ihrer Wohnung. '
               'Der Router wird danach umgestellt.'),
           const SizedBox(height: 12),
           TextField(
             controller: c,
             autocorrect: false,
             keyboardType: TextInputType.url,
-            decoration: const InputDecoration(labelText: 'Quelle (IP-Adresse)', helperText: 'Leer = die erste Adresse deiner Wohnung', border: OutlineInputBorder()),
+            decoration: const InputDecoration(labelText: 'Quelle (IP-Adresse)', helperText: 'Leer = die erste Adresse Ihrer Wohnung', border: OutlineInputBorder()),
           ),
         ]),
         actions: [
@@ -162,7 +162,7 @@ class _VxlanSeiteState extends State<VxlanSeite> {
   Future<void> _besitzAnnehmen(int vxlan, int wohnung) async {
     final q = await _quelleFragen();
     if (q == null || !mounted) return;
-    await _tun(() => widget.api.vxBesitzAnnehmen(vxlan, wohnung, quelle: q, technik: _t), danach: _t ? 'Der Besitz ist angenommen.' : 'Du bist jetzt Besitzerin.');
+    await _tun(() => widget.api.vxBesitzAnnehmen(vxlan, wohnung, quelle: q, technik: _t), danach: _t ? 'Der Besitz ist angenommen.' : 'Sie sind jetzt Besitzerin.');
   }
 
   /// [ohneWohnung]: die Technik bearbeitet ein VXLAN der Technik, in dem noch keine Wohnung dabei ist –
@@ -203,7 +203,7 @@ class _VxlanSeiteState extends State<VxlanSeite> {
   }
 
   Future<void> _uebergeben(Vxlan v, VxWohnung w) async {
-    final rest = _t ? 'Die Wohnung muss die Übergabe annehmen.' : 'Deine Wohnung bleibt als Teilnehmerin dabei.';
+    final rest = _t ? 'Die Wohnung muss die Übergabe annehmen.' : 'Ihre Wohnung bleibt als Teilnehmerin dabei.';
     if (!await frage(context, 'Besitz übergeben?', '${w.bezeichnung} wird Besitzerin von „${v.titel}“, sobald sie annimmt. $rest', ja: 'Übergeben')) return;
     await _tun(() => widget.api.vxBesitzUebergeben(v.id, w.id, technik: _t), danach: 'Die Übergabe wartet auf die Annahme.');
   }
@@ -256,7 +256,7 @@ class _VxlanSeiteState extends State<VxlanSeite> {
         if (widget.eingebettet) {
           final rolle = e is KeineBerechtigung;
           return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Hinweis(rolle ? 'Dieser Bereich ist nur für Technik und Präsident. Wenn das nicht stimmt, melde dich bei der Technik.' : 'Die Verbindungen liessen sich nicht laden. ${fehlerSatz(e).satz}',
+            Hinweis(rolle ? 'Dieser Bereich ist nur für Technik und Präsident. Wenn das nicht stimmt, melden Sie sich bitte bei der Technik.' : 'Die Verbindungen liessen sich nicht laden. ${fehlerSatz(e).satz}',
                 art: rolle ? HinweisArt.warnung : HinweisArt.fehler),
             TextButton(onPressed: _laden, child: const Text('Nochmals versuchen')),
           ]);
@@ -312,7 +312,7 @@ class _VxlanSeiteState extends State<VxlanSeite> {
       if (_t)
         const SizedBox.shrink()
       else if (_einheiten.isEmpty)
-        const Text('Für dich ist keine Wohnung im Rosenweg erfasst, zu der eine Verbindung gehören könnte.')
+        const Text('Für Sie ist keine Wohnung im Rosenweg erfasst, zu der eine Verbindung gehören könnte.')
       else
         Align(alignment: Alignment.centerLeft, child: FilledButton.icon(onPressed: _formular, icon: const Icon(Icons.add), label: const Text('Verbindung anlegen'))),
     ];
@@ -325,11 +325,11 @@ class _VxlanSeiteState extends State<VxlanSeite> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(text), Wrap(spacing: 4, children: knoepfe)]),
         );
     return Abschnitt(
-      titel: _t ? 'Zustimmungen' : 'Wartet auf dich',
+      titel: _t ? 'Zustimmungen' : 'Wartet auf Sie',
       symbol: Icons.how_to_vote_outlined,
       kind: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         for (final u in _zu.uebergaben)
-          zeile('${u['besitzer_bezeichnung'] ?? 'Die Besitzerin'} möchte dir „${u['vxlan_name'] ?? 'VXLAN ${u['vni']}'}“ übergeben (an ${u['bezeichnung'] ?? 'deine Wohnung'}).', [
+          zeile('${u['besitzer_bezeichnung'] ?? 'Die Besitzerin'} möchte Ihnen „${u['vxlan_name'] ?? 'VXLAN ${u['vni']}'}“ übergeben (an ${u['bezeichnung'] ?? 'Ihre Wohnung'}).', [
             TextButton(
               onPressed: () => _besitzAnnehmen(u['vxlan_id'] as int, u['wohnung_id'] as int),
               child: const Text('Annehmen'),
@@ -349,8 +349,8 @@ class _VxlanSeiteState extends State<VxlanSeite> {
                       '${g['bezeichnung'] != null ? ' (${g['bezeichnung']})' : ''} im Adressbereich von ${g['fuer_bezeichnung'] ?? 'Technik'} – ${_freigabeText(g['freigabe'])}.'
                 else
                   '„${g['vxlan_name'] ?? 'VXLAN ${g['vni']}'}“ (${g['besitzer_bezeichnung'] ?? 'Besitzerin unbekannt'}) möchte die Adresse ${g['adresse']} '
-                      'aus dem Adressbereich von ${g['fuer_bezeichnung'] ?? 'deiner Wohnung'} als Gegenstelle nutzen.'
-                      '${g['freigabe'] == 'frei' ? (g['durch_technik'] == true ? '' : ' Du hast zugestimmt.') : ''}',
+                      'aus dem Adressbereich von ${g['fuer_bezeichnung'] ?? 'Ihrer Wohnung'} als Gegenstelle nutzen.'
+                      '${g['freigabe'] == 'frei' ? (g['durch_technik'] == true ? '' : ' Sie haben zugestimmt.') : ''}',
                 if (g['durch_technik'] == true && g['freigabe'] == 'frei')
                   'Von der Technik für die Wohnung zugestimmt${g['vermerk'] is Map && (g['vermerk'] as Map)['am'] != null ? ' am ${vxZeit((g['vermerk'] as Map)['am'])}' : ''}.',
                 if (g['besitz'] == 'wohnung' && g['zustimmung_wohnung_id'] == null) 'Zustimmen macht die Technik zur Besitzerin.',
@@ -365,8 +365,8 @@ class _VxlanSeiteState extends State<VxlanSeite> {
         const SizedBox(height: 4),
         Text(
             _t
-                ? 'Als Technik entscheidest du hier auch für eine Wohnung; sie sieht dazu einen Vermerk und kann die Zustimmung selbst zurückziehen.'
-                : 'Eine Gegenstelle mit einer Adresse deiner Wohnung lässt der Router erst zu, wenn du zustimmst.',
+                ? 'Als Technik entscheiden Sie hier auch für eine Wohnung; sie sieht dazu einen Vermerk und kann die Zustimmung selbst zurückziehen.'
+                : 'Eine Gegenstelle mit einer Adresse Ihrer Wohnung lässt der Router erst zu, wenn Sie zustimmen.',
             style: t.bodySmall),
       ]),
     );
@@ -477,7 +477,7 @@ class _VxlanSeiteState extends State<VxlanSeite> {
           if (v.istBesitzer) TextButton.icon(onPressed: () => _einladen(v), icon: const Icon(Icons.person_add_alt), label: const Text('Wohnung einladen')),
           for (final w in v.meineEingeladen)
             FilledButton.tonal(
-              onPressed: () => _tun(() => widget.api.vxAnnehmen(v.id, w.id, technik: _t), danach: 'Einladung angenommen. Unter „Bearbeiten“ wählst du die Netze, die verbunden werden.'),
+              onPressed: () => _tun(() => widget.api.vxAnnehmen(v.id, w.id, technik: _t), danach: 'Einladung angenommen. Unter „Bearbeiten“ wählen Sie die Netze, die verbunden werden.'),
               child: Text('Einladung für ${w.bezeichnung} annehmen'),
             ),
           for (final w in v.meineAustritt) TextButton(onPressed: () => _austreten(v, w), child: Text('${w.bezeichnung} austreten')),
@@ -664,7 +664,7 @@ class _VxlanFormularSeiteState extends State<VxlanFormularSeite> {
           final r = await widget.api.vxAendern(a.id, {if ((!_besitz || tk) && wo != null) 'wohnung_id': wo, ...felder}, technik: tk);
           router = r.router;
           uebernommen = r.uebernommen;
-          if (r.wartet) meldung = 'Dein Änderungsantrag ist bei der Besitzerin. Deine Netze sind gespeichert.';
+          if (r.wartet) meldung = 'Ihr Änderungsantrag ist bei der Besitzerin. Ihre Netze sind gespeichert.';
         }
         // Meldet der Router schon beim ersten Schritt einen Fehler, bleibt er stehen (wie im Web)
         // ohne Wohnung (Technik im eigenen Namen) gibt es keine Netze zu setzen
@@ -728,7 +728,7 @@ class _VxlanFormularSeiteState extends State<VxlanFormularSeite> {
                   child: ListView(padding: const EdgeInsets.all(16), children: [
                     Text(
                         'Rosenweg verbindet die gewählten Netze nur (Brücke auf dem Usernetz-Router). Adressen, Routing und Sicherheit im Netz gehören '
-                        '${widget.technik ? 'der Wohnung' : 'dir'}: Rosenweg stellt hier keinen Router und vergibt keine Adressen (kein Gateway, kein DHCP, kein NAT).${f.router != null ? ' Router: ${f.router}.' : ''}',
+                        '${widget.technik ? 'der Wohnung' : 'Ihnen'}: Rosenweg stellt hier keinen Router und vergibt keine Adressen (kein Gateway, kein DHCP, kein NAT).${f.router != null ? ' Router: ${f.router}.' : ''}',
                         style: t.bodySmall),
                     const SizedBox(height: 12),
                     if (f.hinweis != null) ...[Erklaerung(f.hinweis!), const SizedBox(height: 12)],
@@ -743,7 +743,7 @@ class _VxlanFormularSeiteState extends State<VxlanFormularSeite> {
                         subtitle: const Text('Die Wohnung wird eingeladen und hängt nach der Annahme ihre Netze an.'),
                       ),
                     if (!_besitz) ...[
-                      const Erklaerung('Die Einstellungen der Verbindung bestimmt die Besitzerin. Änderst du sie hier, geht ein Antrag an sie; deine Netze setzt du direkt.'),
+                      const Erklaerung('Die Einstellungen der Verbindung bestimmt die Besitzerin. Ändern Sie sie hier, geht ein Antrag an sie; Ihre Netze setzen Sie direkt.'),
                       const SizedBox(height: 12),
                     ],
                     TextField(

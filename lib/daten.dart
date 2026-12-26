@@ -12,7 +12,7 @@ int? _zahl(Object? v) => v is num ? v.toInt() : int.tryParse('${v ?? ''}');
 
 /// Hinweis zu den IPv6-Zeilen (gleicher Text wie im Web, isp-mein-zugang.html).
 const v6Hinweis = 'IPv6 richtet sich von selbst ein (SLAAC): Adresse, Gateway und DNS kommen automatisch. '
-    'Eintragen musst du die IPv6-Werte nur, wenn dein Gerät das nicht kann. Als Gateway geht jede der beiden Adressen.';
+    'Eintragen müssen Sie die IPv6-Werte nur, wenn Ihr Gerät das nicht kann. Als Gateway geht jede der beiden Adressen.';
 
 /// IPv6-Angaben eines Netzes als Zeilen (Name, Wert) fuers Einrichten von Hand: Netz, Praefixlaenge,
 /// Gateway (global und Link-Local), DNS. Der Server liefert sie in `statisch.ipv6`,
@@ -748,15 +748,15 @@ class WlanKarte {
   String? get vlanZeile => vlan == null ? null : 'VLAN $vlan${netz.isEmpty ? '' : ' · $netz'}';
 
   String get hinweis => switch (art) {
-        WlanArt.haus => 'Das Passwort gilt für alle Bewohner deines Hauses. Es öffnet das ganze Hausnetz: die Geräte im Haus sehen sich gegenseitig. '
-            'Lieber für dich allein? Unter „Netz“ kannst du ein eigenes Netz beantragen. Für Besuch bitte das Gast-WLAN nehmen.',
+        WlanArt.haus => 'Das Passwort gilt für alle Bewohner Ihres Hauses. Es öffnet das ganze Hausnetz: die Geräte im Haus sehen sich gegenseitig. '
+            'Lieber für Sie allein? Unter «Mehr» können Sie ein eigenes Netz beantragen. Für Besuch bitte das Gast-WLAN nehmen.',
         WlanArt.kooperation => 'Geteiltes Netz der Kooperation für Tiefgarage und allgemeine Geräte; alle Parkplatzbesitzer sehen es. '
             'Für Besuch bitte das Gast-WLAN nehmen.',
         WlanArt.eigenesNetz => antragsteller == false
             ? 'Ein eigenes Netz ist vom Hausnetz getrennt und nur für die Geräte seiner Nutzer da. '
-                'Dieses gehört ${mitnutzerVon ?? 'einer anderen Person'}, du nutzt es mit.'
-            : 'Ein eigenes Netz ist vom Hausnetz getrennt und nur für deine Geräte da. Du hast es mit einem '
-                'Antrag auf ein eigenes Netz bekommen. Das Passwort teilst du nur mit deinen Mitnutzern.',
+                'Dieses gehört ${mitnutzerVon ?? 'einer anderen Person'}, Sie nutzen es mit.'
+            : 'Ein eigenes Netz ist vom Hausnetz getrennt und nur für Ihre Geräte da. Sie haben es mit einem '
+                'Antrag auf ein eigenes Netz bekommen. Das Passwort teilen Sie nur mit Ihren Mitnutzern.',
       };
 }
 

@@ -54,8 +54,8 @@ class _AnschlussSeiteState extends State<AnschlussSeite> {
             const Abschnitt(
               titel: 'Anschluss',
               symbol: Icons.router_outlined,
-              kind: Text('Für dich ist kein Anschluss erfasst. Den gibt es für Bewohner ab dem Einzug. '
-                  'Fehlt er trotzdem, melde dich bei der Technik.'),
+              kind: Text('Für Sie ist kein Anschluss erfasst. Den gibt es für Bewohner ab dem Einzug. '
+                  'Fehlt er trotzdem, melden Sie sich bitte bei der Technik.'),
             ),
             const SizedBox(height: 8),
           ],

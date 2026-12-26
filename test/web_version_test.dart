@@ -153,7 +153,7 @@ void main() {
       await t.pumpAndSettle();
       expect(find.widgetWithText(NavigationDestination, 'Technik'), findsNothing);
       await reiter('Anschluss');
-      expect(find.textContaining('Für dich ist kein Anschluss erfasst'), findsOneWidget);
+      expect(find.textContaining('Für Sie ist kein Anschluss erfasst'), findsOneWidget);
     });
 
     testWidgets('ohne personenWahl kein Band (Geraete, Play)', (t) async {
@@ -187,7 +187,7 @@ void main() {
       expect(find.text('Alle Systeme laufen.'), findsOneWidget);
       expect(find.text('Switch-Tausch im Keller'), findsOneWidget);
       expect(find.text('Access Point Haus 13 wird aktualisiert'), findsOneWidget);
-      expect(find.textContaining('betrifft dein Haus nicht'), findsNothing);
+      expect(find.textContaining('betrifft Ihr Haus nicht'), findsNothing);
       expect(find.byKey(const Key('oeffentlich-anmelden')), findsOneWidget);
       expect(find.byKey(const Key('start-vorfuehrung')), findsOneWidget);
       for (final p in VorfuehrPerson.values) {

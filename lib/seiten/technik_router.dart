@@ -170,7 +170,7 @@ class _TkRouterSeiteState extends State<TkRouterSeite> {
       child: ListView(padding: const EdgeInsets.all(16), children: [
         const Erklaerung('Je offiziellem Client-VLAN (z. B. 9, 99, 139) gibt es einen Router: einen Router-CT auf Proxmox oder ein MikroTik-Gerät (RouterOS). '
             'Er ist Gateway und DHCP für alle eigenen Netze in diesem VLAN. '
-            'Hier hinterlegst du die Geräte von Hand. Die Netze selbst entstehen, wenn ein Antrag eingerichtet wird.'),
+            'Hier hinterlegen Sie die Geräte von Hand. Die Netze selbst entstehen, wenn ein Antrag eingerichtet wird.'),
         const SizedBox(height: 8),
         if (_legtAn) const Padding(padding: EdgeInsets.only(bottom: 8), child: LinearProgressIndicator()),
         Align(
@@ -411,7 +411,7 @@ class _RouterFormularState extends State<_RouterFormular> {
             key: const ValueKey('cvr-lxc'),
             controller: _lxc,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(labelText: 'LXC-ID (Proxmox CT) *', hintText: 'z. B. 290', helperText: 'Du legst die CT-ID fest.', border: _rahmen),
+            decoration: const InputDecoration(labelText: 'LXC-ID (Proxmox CT) *', hintText: 'z. B. 290', helperText: 'Sie legen die CT-ID fest.', border: _rahmen),
           ),
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(

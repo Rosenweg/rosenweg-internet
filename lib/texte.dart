@@ -222,12 +222,12 @@ class FehlerSatz {
 FehlerSatz fehlerSatz(Object e, {String? was}) {
   final vorn = was == null ? '' : '$was. ';
   if (e is KeineBerechtigung) {
-    return FehlerSatz('${vorn}Dafür fehlt dir die Berechtigung. Wenn das nicht stimmt, melde dich bei der Technik.', einzelheiten: e.text);
+    return FehlerSatz('${vorn}Dafür fehlt Ihnen die Berechtigung. Wenn das nicht stimmt, melden Sie sich bitte bei der Technik.', einzelheiten: e.text);
   }
   if (e is ApiFehler) {
     final roh = e.text;
     if (e.status >= 500) {
-      return FehlerSatz('${vorn}Der Server hat gerade ein Problem. Es liegt nicht an dir – bitte in ein paar Minuten nochmals versuchen.', einzelheiten: '$roh (${e.status})');
+      return FehlerSatz('${vorn}Der Server hat gerade ein Problem. Es liegt nicht an Ihnen – bitte in ein paar Minuten nochmals versuchen.', einzelheiten: '$roh (${e.status})');
     }
     if (_technisch(roh)) {
       return FehlerSatz('${vorn}Der Server hat die Angaben nicht angenommen. Bitte prüfen und nochmals versuchen.', einzelheiten: '$roh (${e.status})');

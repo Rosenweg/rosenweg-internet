@@ -99,7 +99,7 @@ class _WebRoutingSeiteState extends State<WebRoutingSeite> {
 
   Future<void> _routeLoeschen(WebRoute r) async {
     final ja = await frage(context, 'Route löschen?',
-        '„${r.hostname}“ ${r.status == 'approved' ? 'führt danach nicht mehr zu deinem Gerät.' : 'wird gelöscht.'}',
+        '„${r.hostname}“ ${r.status == 'approved' ? 'führt danach nicht mehr zu Ihrem Gerät.' : 'wird gelöscht.'}',
         ja: 'Löschen', gefaehrlich: true);
     if (!ja || !mounted) return;
     try {
@@ -131,7 +131,7 @@ class _WebRoutingSeiteState extends State<WebRoutingSeite> {
     return RefreshIndicator(
       onRefresh: _laden,
       child: ListView(padding: const EdgeInsets.all(16), children: [
-        const Erklaerung('Eigene Webadresse: Ein Name im Internet (z. B. cloud.beispiel.ch) zeigt auf ein Gerät in deinem Netz. '
+        const Erklaerung('Eigene Webadresse: Ein Name im Internet (z. B. cloud.beispiel.ch) zeigt auf ein Gerät in Ihrem Netz. '
             'Weiterleiten: Ein Name schickt den Browser zu einer anderen Adresse.'),
         const SizedBox(height: 16),
         DnsAnleitung(dns: _dns),
@@ -139,8 +139,8 @@ class _WebRoutingSeiteState extends State<WebRoutingSeite> {
         Abschnitt(
           titel: mitFach(Wort.webadresseAufGeraet, Wort.webadresseFach),
           symbol: Icons.dns_outlined,
-          erklaerung: 'Rosenweg holt den Inhalt von deinem Gerät oder Server und liefert ihn unter deinem Namen aus. '
-              'Die Verschlüsselung (https) und auf Wunsch die Anmeldung übernimmt Rosenweg; dein Gerät muss dafür nicht selbst aus dem Internet erreichbar sein. '
+          erklaerung: 'Rosenweg holt den Inhalt von Ihrem Gerät oder Server und liefert ihn unter Ihrem Namen aus. '
+              'Die Verschlüsselung (https) und auf Wunsch die Anmeldung übernimmt Rosenweg; Ihr Gerät muss dafür nicht selbst aus dem Internet erreichbar sein. '
               'Eine neue Webadresse geht erst, wenn das DNS stimmt und die Technik das Ziel bewilligt hat.',
           kind: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (routen.isEmpty) Text('Noch keine eigene Webadresse.', style: TextStyle(color: f.onSurfaceVariant)),
@@ -206,18 +206,18 @@ class DnsAnleitung extends StatelessWidget {
     final ziel = dns.cnameTarget;
     final a = dns.a, aaaa = dns.aaaa;
     return Abschnitt(
-      titel: 'DNS-Eintrag bei deinem Anbieter',
+      titel: 'DNS-Eintrag bei Ihrem Anbieter',
       symbol: Icons.menu_book_outlined,
       erklaerung: 'Das DNS ist das Adressbuch des Internets: Dort steht, wohin ein Name führt. '
-          'Den Eintrag machst du bei dem Anbieter, bei dem deine Domain liegt.',
+          'Den Eintrag machen Sie bei dem Anbieter, bei dem Ihre Domain liegt.',
       kind: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (ziel != null) ...[
           const Text('Empfohlen: CNAME auf'),
           SelectableText(ziel, style: _fest.merge(t.bodyLarge)),
           const SizedBox(height: 4),
           Text(
-              'Ein CNAME ist ein Verweis von deinem Namen auf unseren. Unsere öffentliche Adresse kann wechseln; '
-              'ein CNAME folgt ihr von selbst, feste Einträge musst du bei jedem Wechsel einzeln nachziehen.',
+              'Ein CNAME ist ein Verweis von Ihrem Namen auf unseren. Unsere öffentliche Adresse kann wechseln; '
+              'ein CNAME folgt ihr von selbst, feste Einträge müssen Sie bei jedem Wechsel einzeln nachziehen.',
               style: klein),
         ],
         Theme(
@@ -229,7 +229,7 @@ class DnsAnleitung extends StatelessWidget {
             expandedAlignment: Alignment.centerLeft,
             title: Text('Nur wenn kein CNAME möglich ist (z. B. an der Zonenwurzel)', style: t.bodyMedium),
             children: [
-              Text('Die Zonenwurzel ist die Domain selbst, ohne etwas davor (beispiel.ch statt cloud.beispiel.ch). Dort trägst du feste Adressen ein:', style: klein),
+              Text('Die Zonenwurzel ist die Domain selbst, ohne etwas davor (beispiel.ch statt cloud.beispiel.ch). Dort tragen Sie feste Adressen ein:', style: klein),
               const SizedBox(height: 4),
               if (a != null) SelectableText('A (IPv4-Adresse): $a', style: _fest.merge(t.bodyMedium)),
               if (aaaa != null)
@@ -503,7 +503,7 @@ class _WebRouteNeuSeiteState extends State<WebRouteNeuSeite> {
       appBar: AppBar(title: const Text('${Wort.webadresseAufGeraet} (${Wort.webadresseFach})')),
       body: RosenwegInhalt(
         child: ListView(padding: const EdgeInsets.all(16), children: [
-          Erklaerung('Die Webadresse geht nicht sofort: Zuerst muss dein Name im DNS auf Rosenweg zeigen'
+          Erklaerung('Die Webadresse geht nicht sofort: Zuerst muss Ihr Name im DNS auf Rosenweg zeigen'
               '${ziel != null ? ' (CNAME auf $ziel)' : ''}, dann bewilligt die Technik das Ziel.'),
           const SizedBox(height: 12),
           TextField(
@@ -542,9 +542,9 @@ class _WebRouteNeuSeiteState extends State<WebRouteNeuSeite> {
             autocorrect: false,
             keyboardType: TextInputType.url,
             decoration: InputDecoration(
-              labelText: 'Ziel: Adresse deines Geräts (Backend-URL)',
+              labelText: 'Ziel: Adresse Ihres Geräts (Backend-URL)',
               hintText: 'http://192.168.1.10:8080',
-              helperText: 'Wohin der Verkehr geht: die Adresse deines Geräts oder Servers mit Port, intern (http://10.x.x.x:Port) oder extern (https://…). '
+              helperText: 'Wohin der Verkehr geht: die Adresse Ihres Geräts oder Servers mit Port, intern (http://10.x.x.x:Port) oder extern (https://…). '
                   'Sie muss vom Eingangs-Server von Rosenweg aus erreichbar sein.',
               helperMaxLines: 5,
               errorText: _zielFehler,
@@ -648,7 +648,7 @@ class _UmleitungNeuSeiteState extends State<UmleitungNeuSeite> {
       body: RosenwegInhalt(
         child: ListView(padding: const EdgeInsets.all(16), children: [
           const Erklaerung('Der Browser bekommt die Antwort „bitte dort weiter“ und geht dann selbst zur Ziel-Adresse. In der Adresszeile steht danach das Ziel. '
-              'Die Weiterleitung geht, sobald dein Name im DNS auf Rosenweg zeigt.'),
+              'Die Weiterleitung geht, sobald Ihr Name im DNS auf Rosenweg zeigt.'),
           const SizedBox(height: 12),
           TextField(
             controller: _host,

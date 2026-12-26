@@ -161,7 +161,7 @@ class _HauptState extends State<Haupt> with WidgetsBindingObserver {
       if (!mounted) return;
       // Beim Auffrischen bleibt der letzte Stand gültig: kein Hinweis, nur ein neuer Versuch
       if (rechte.stand == null && _rechteFehler == 0) {
-        zeigeMeldung(context, 'Deine Berechtigungen liessen sich nicht laden (${fehlerText(e)}). Die App versucht es weiter.', fehler: true);
+        zeigeMeldung(context, 'Ihre Berechtigungen liessen sich nicht laden (${fehlerText(e)}). Die App versucht es weiter.', fehler: true);
       }
       final abstand = _rechteAbstaende[_rechteFehler < _rechteAbstaende.length ? _rechteFehler : _rechteAbstaende.length - 1];
       _rechteFehler++;

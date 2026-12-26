@@ -185,9 +185,9 @@ class _TkV6SeiteState extends State<TkV6Seite> {
       onRefresh: _laden,
       child: ListView(padding: const EdgeInsets.all(16), children: [
         Text(
-            'Wenn du bewilligst, bekommt der Router das nächste freie /60 aus dem Bereich des Hauses. '
+            'Wenn Sie bewilligen, bekommt der Router das nächste freie /60 aus dem Bereich des Hauses. '
             'Auf der UDM Rosenweg entsteht dazu die Route /60 › Next Hop. '
-            'Der Next Hop ist die globale WAN-Adresse des Routers. Prüfe sie vor dem Bewilligen. '
+            'Der Next Hop ist die globale WAN-Adresse des Routers. Prüfen Sie sie vor dem Bewilligen. '
             'Entziehen löscht die Route und gibt das /60 frei. '
             '«Direkt anlegen» vergibt ohne Antrag (eingetragenes Gerät oder Router am Anschluss).',
             style: leise),

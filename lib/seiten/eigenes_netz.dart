@@ -29,7 +29,7 @@ class EigeneNetzeTeil extends StatelessWidget {
     final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => NetzAntragSeite(api: api, alt: alt)));
     if (ok != true) return;
     await geaendert();
-    if (context.mounted) zeigeMeldung(context, alt == null ? 'Dein Antrag ist bei der Technik. Sie bewilligt ihn und richtet das Netz ein.' : 'Der Antrag ist geändert.');
+    if (context.mounted) zeigeMeldung(context, alt == null ? 'Ihr Antrag ist bei der Technik. Sie bewilligt ihn und richtet das Netz ein.' : 'Der Antrag ist geändert.');
   }
 
   @override
@@ -38,9 +38,9 @@ class EigeneNetzeTeil extends StatelessWidget {
     return Abschnitt(
       titel: 'Eigene Netze',
       symbol: Icons.hub_outlined,
-      erklaerung: 'Ein eigenes Netz ist vom Hausnetz getrennt und nur für deine Geräte da, z. B. für Smart-Home-Geräte oder ein Büro. '
-          'Du beantragst es hier, die Technik bewilligt es und richtet es ein. '
-          'Eine einzelne feste Adresse für ein Gerät brauchst du dafür nicht: dafür trägst du das Gerät in der Übersicht beim Anschluss ein.',
+      erklaerung: 'Ein eigenes Netz ist vom Hausnetz getrennt und nur für Ihre Geräte da, z. B. für Smart-Home-Geräte oder ein Büro. '
+          'Sie beantragen es hier, die Technik bewilligt es und richtet es ein. '
+          'Eine einzelne feste Adresse für ein Gerät brauchen Sie dafür nicht: Dafür tragen Sie das Gerät im Reiter «Anschluss» ein.',
       kind: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (antraege.isEmpty) Text('Noch kein eigenes Netz.', style: TextStyle(color: f.onSurfaceVariant)),
         for (final a in antraege) NetzKarte(antrag: a, api: api, dienste: dienste, geaendert: geaendert, aendern: () => _formular(context, a)),
@@ -70,7 +70,7 @@ class _NetzKarteState extends State<NetzKarte> {
   Future<void> _loeschen() async {
     final a = widget.antrag;
     final (titel, text, ja) = !a.eigentuemer
-        ? ('Netz nicht mehr mitnutzen?', 'Du nutzt „${a.titel}“ dann nicht mehr mit. Das Netz selbst bleibt bestehen.', 'Nicht mehr mitnutzen')
+        ? ('Netz nicht mehr mitnutzen?', 'Sie nutzen „${a.titel}“ dann nicht mehr mit. Das Netz selbst bleibt bestehen.', 'Nicht mehr mitnutzen')
         : a.laeuft
             ? ('Netz löschen?', '„${a.titel}“ wird abgebaut. Alle Geräte in diesem Netz verlieren die Verbindung, auch die der Mitnutzer.', 'Netz löschen')
             : ('Antrag zurückziehen?', '„${a.titel}“ wird gelöscht.', 'Zurückziehen');
@@ -124,7 +124,7 @@ class _NetzKarteState extends State<NetzKarte> {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Werte deines Netzes'),
+        title: const Text('Werte Ihres Netzes'),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('Die Geräte bekommen diese Werte von selbst (DHCP und SLAAC).'),
@@ -157,7 +157,7 @@ class _NetzKarteState extends State<NetzKarte> {
               Text(a.statusText, style: TextStyle(color: farbe, fontWeight: FontWeight.w600)),
             ]),
           ),
-          if (a.einstellungen != null) IconButton(tooltip: 'Werte deines Netzes', onPressed: _einstellungen, icon: const Icon(Icons.info_outline)),
+          if (a.einstellungen != null) IconButton(tooltip: 'Werte Ihres Netzes', onPressed: _einstellungen, icon: const Icon(Icons.info_outline)),
         ]),
         Text(
             [
@@ -165,7 +165,7 @@ class _NetzKarteState extends State<NetzKarte> {
               if (a.vlan != null) 'VLAN ${a.vlan}',
               ?a.subnetV4,
               ?a.wohnung,
-              if (!a.eigentuemer && a.mitnutzer) 'du nutzt es mit',
+              if (!a.eigentuemer && a.mitnutzer) 'Sie nutzen es mit',
             ].join(' · '),
             style: t.bodySmall),
         if (a.zweck.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4), child: Text(a.zweck)),
@@ -176,7 +176,7 @@ class _NetzKarteState extends State<NetzKarte> {
           Wrap(crossAxisAlignment: WrapCrossAlignment.center, children: [
             Text('Netz-Gruppe (VRF): ${a.vrfName ?? 'für sich allein'}', style: t.bodySmall),
             if (a.vrfWaehlbar) TextButton(onPressed: _vrf, child: const Text('Netz-Gruppe ändern')),
-            if (a.status == 'deployed' && !a.routerNeu) Text('(wirkt, sobald dein Haus auf den neuen Router umgestellt ist)', style: t.bodySmall?.copyWith(color: f.onSurfaceVariant)),
+            if (a.status == 'deployed' && !a.routerNeu) Text('(wirkt, sobald Ihr Haus auf den neuen Router umgestellt ist)', style: t.bodySmall?.copyWith(color: f.onSurfaceVariant)),
           ]),
         if (a.wlanSichtbar) ...[
           const Divider(),
@@ -197,7 +197,7 @@ class _NetzKarteState extends State<NetzKarte> {
                 kind: Center(
                   child: Column(children: [
                     QrBild(data: wlanQrText('Rosenweg', pw), groesse: 200, beschreibung: 'QR-Code zum Verbinden mit dem Netz ${a.titel}'),
-                    Text('Mit der Kamera scannen. Das Gerät landet mit diesem Passwort in deinem Netz.', style: t.bodySmall),
+                    Text('Mit der Kamera scannen. Das Gerät landet mit diesem Passwort in Ihrem Netz.', style: t.bodySmall),
                   ]),
                 ),
               ),
@@ -483,10 +483,10 @@ class _NetzAntragSeiteState extends State<NetzAntragSeite> {
               : RosenwegInhalt(
                   child: ListView(padding: const EdgeInsets.all(16), children: [
                     if (neu && e.isEmpty)
-                      const Erklaerung('Für dich ist keine Wohnung im Rosenweg erfasst, zu der ein Netz gehören könnte. Bitte bei der Verwaltung melden.')
+                      const Erklaerung('Für Sie ist keine Wohnung im Rosenweg erfasst, zu der ein Netz gehören könnte. Bitte bei der Verwaltung melden.')
                     else ...[
                       const Erklaerung('Die Technik bewilligt den Antrag und teilt die Nummer des Netzes zu (VLAN, nach Haus, z. B. 901–999 für Rosenweg 9). '
-                          'Bis dahin kannst du ihn ändern oder zurückziehen.'),
+                          'Bis dahin können Sie ihn ändern oder zurückziehen.'),
                       const SizedBox(height: 12),
                       if (neu) ...[
                         DropdownButtonFormField<int>(
@@ -512,13 +512,13 @@ class _NetzAntragSeiteState extends State<NetzAntragSeite> {
                             contentPadding: EdgeInsets.zero,
                             value: 'subnet',
                             title: Text('Fertiges Netz (empfohlen)'),
-                            subtitle: Text('Rosenweg stellt Router und Adressvergabe (DHCP). Du steckst nur Geräte ein.'),
+                            subtitle: Text('Rosenweg stellt Router und Adressvergabe (DHCP). Sie stecken nur Geräte ein.'),
                           ),
                           const RadioListTile<String>(
                             contentPadding: EdgeInsets.zero,
                             value: 'vlan',
                             title: Text('Nur das abgetrennte Netz (nur VLAN)'),
-                            subtitle: Text('Du bekommst nur das abgetrennte Netz. Router und Adressvergabe machst du selbst.'),
+                            subtitle: Text('Sie bekommen nur das abgetrennte Netz. Router und Adressvergabe machen Sie selbst.'),
                           ),
                           if (neu && _vxlans.isNotEmpty)
                             const RadioListTile<String>(
@@ -590,7 +590,7 @@ class _NetzAntragSeiteState extends State<NetzAntragSeite> {
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
                         title: const Text('Eigenes WLAN-Passwort für dieses Netz'),
-                        subtitle: const Text('Geräte, die sich im WLAN „Rosenweg“ mit diesem Passwort anmelden, landen in deinem Netz. Aus: nur per Kabel.'),
+                        subtitle: const Text('Geräte, die sich im WLAN „Rosenweg“ mit diesem Passwort anmelden, landen in Ihrem Netz. Aus: nur per Kabel.'),
                         value: _wlan,
                         onChanged: _arbeitet ? null : (v) => setState(() => _wlan = v),
                       ),

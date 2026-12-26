@@ -83,7 +83,7 @@ void main() {
     }
     expect(find.text('Lage in Rosenweg 9'), findsOneWidget);
     expect(find.text('Switch-Tausch im Keller'), findsOneWidget);
-    expect(find.text('Was möchtest du tun?'), findsOneWidget);
+    expect(find.text('Was möchten Sie tun?'), findsOneWidget);
     await anschluss(t);
     expect(find.text('Läuft'), findsOneWidget);
     expect(find.text('1000/1000 Mbit/s'), findsOneWidget);
@@ -217,7 +217,7 @@ void main() {
     expect(t.widget<SwitchListTile>(find.byType(SwitchListTile)).value, isFalse);
     await t.tap(find.byType(SwitchListTile));
     await t.pumpAndSettle();
-    expect(find.text('Gast-WLAN über deinen eigenen WLAN-Sender ausstrahlen?'), findsOneWidget);
+    expect(find.text('Gast-WLAN über Ihren eigenen WLAN-Sender ausstrahlen?'), findsOneWidget);
     expect(a.anfragen.any((r) => r.methode == 'PUT'), isFalse);
     await t.tap(find.text('Einschalten'));
     await t.pumpAndSettle();
@@ -309,12 +309,12 @@ void main() {
     expect(find.text('Läuft'), findsNWidgets(2)); // zwei eigene Netze
     expect(find.textContaining('VLAN 907 · 192.168.99.48/28'), findsOneWidget);
     expect(find.text('Mitnutzer: max@beispiel.example'), findsOneWidget);
-    expect(find.textContaining('du nutzt es mit'), findsOneWidget);
+    expect(find.textContaining('Sie nutzen es mit'), findsOneWidget);
     expect(find.text('Nicht mehr mitnutzen'), findsOneWidget); // Atelier: nur Mitnutzer
     expect(find.text('Netz löschen'), findsOneWidget); // Werkstatt läuft
     expect(find.text('Zurückziehen'), findsOneWidget); // Smart-Home ist offen
     expect(find.text('Ändern'), findsOneWidget); // nur der offene Antrag
-    await t.tap(find.byTooltip('Werte deines Netzes'));
+    await t.tap(find.byTooltip('Werte Ihres Netzes'));
     await t.pumpAndSettle();
     expect(find.text('192.168.99.50 – 192.168.99.62'), findsOneWidget);
     expect(find.text('255.255.255.240'), findsOneWidget);
@@ -367,7 +367,7 @@ void main() {
       'internet_zugriff': true, 'kind': 'vlan', 'with_wlan': false, 'mitnutzer_emails': <String>[], 'andere_vlans_zugriff': false,
     });
     expect(find.text('Buero'), findsOneWidget);
-    expect(find.textContaining('Dein Antrag ist bei der Technik'), findsOneWidget);
+    expect(find.textContaining('Ihr Antrag ist bei der Technik'), findsOneWidget);
   });
 
   testWidgets('Eigene Netze: WLAN-Passwort erst nach Zeigen, zufaellig als Vorgabe; Loeschen warnt je nach Rolle', (t) async {
@@ -429,7 +429,7 @@ void main() {
     expect(find.text('2a02:16a:1400:f930::/60'), findsOneWidget);
     expect(find.textContaining('kein NAT/NPTv6'), findsOneWidget);
     // WAN des Routers: Adresse, Netz, Gateway (global und Link-Local) und DNS des Hausnetzes.
-    expect(find.text('WAN deines Routers (Hausnetz)'), findsOneWidget);
+    expect(find.text('WAN Ihres Routers (Hausnetz)'), findsOneWidget);
     expect(find.text('2a02:16a:1400:15:962a:6fff:fe1c:3baf'), findsOneWidget);
     expect(find.text('IPv6-Gateway (Link-Local)'), findsOneWidget);
     expect(find.text('fe80::1:2ff:fe03:405'), findsOneWidget);
@@ -604,7 +604,7 @@ void main() {
     final body = a.anfragen.singleWhere((r) => r.methode == 'POST' && r.pfad == '/api/isp/vpn-accounts').koerper as Map;
     expect(body['public_key'], oeffentlich);
     expect(find.text('Angaben für die WireGuard-App'), findsOneWidget);
-    expect(find.textContaining('<privater Schlüssel deines Geräts>'), findsOneWidget);
+    expect(find.textContaining('<privater Schlüssel Ihres Geräts>'), findsOneWidget);
     expect(find.textContaining('%PRIVATKEY%'), findsNothing);
     expect(vpn.daten, isEmpty);
   });
@@ -645,7 +645,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Einige Dienste sind eingeschränkt.'), findsOneWidget);
     expect(find.text('Access Point Haus 13 wird aktualisiert'), findsOneWidget);
-    expect(find.textContaining('(UNIFI-UPDATE ERKANNT) · BETRIFFT DEIN HAUS NICHT'), findsOneWidget);
+    expect(find.textContaining('(UNIFI-UPDATE ERKANNT) · BETRIFFT IHR HAUS NICHT'), findsOneWidget);
     expect(find.text('Switch-Tausch im Keller'), findsOneWidget); // die des eigenen Hauses bleibt
   });
 
@@ -844,8 +844,8 @@ void main() {
     expect(find.text('Löschen'), findsOneWidget); // nur am eigenen VXLAN
     expect(find.text('Bearbeiten'), findsOneWidget); // Atelier-Link: Einladung noch offen
 
-    // Wartet auf dich: Gegenstelle im eigenen Block, Aenderungsantrag an mein VXLAN
-    expect(find.text('Wartet auf dich'), findsOneWidget);
+    // Wartet auf Sie: Gegenstelle im eigenen Block, Aenderungsantrag an mein VXLAN
+    expect(find.text('Wartet auf Sie'), findsOneWidget);
     await t.tap(find.text('Zustimmen'));
     await t.pumpAndSettle();
     final zu = a.anfragen.lastWhere((r) => r.methode == 'POST');

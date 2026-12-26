@@ -19,7 +19,7 @@ class V6Teil extends StatelessWidget {
     final ok = await showDialog<bool>(context: context, builder: (_) => V6Dialog(api: api, daten: daten));
     if (ok != true) return;
     await geaendert();
-    if (context.mounted) zeigeMeldung(context, 'Dein Antrag ist bei der Technik. Sie bewilligt ihn und teilt die Netze zu.');
+    if (context.mounted) zeigeMeldung(context, 'Ihr Antrag ist bei der Technik. Sie bewilligt ihn und teilt die Netze zu.');
   }
 
   Future<void> _zurueck(BuildContext context, V6Antrag a) async {
@@ -40,9 +40,9 @@ class V6Teil extends StatelessWidget {
     return Abschnitt(
       titel: mitFach(Wort.v6Router, Wort.v6RouterFach),
       symbol: Icons.router_outlined,
-      erklaerung: 'Betreibst du hinter deinem Anschluss einen eigenen Router, bekommt er eigene IPv6-Netze: 16 Stück, fest für ihn '
+      erklaerung: 'Betreiben Sie hinter Ihrem Anschluss einen eigenen Router, bekommt er eigene IPv6-Netze: 16 Stück, fest für ihn '
           '(Fachwort: ein /60, das sind 16 Netze zu /64). Die Technik bewilligt jeden Antrag. '
-          'Ohne eigenen Router brauchst du das nicht: Deine Geräte haben IPv6 schon vom Hausnetz.',
+          'Ohne eigenen Router brauchen Sie das nicht: Ihre Geräte haben IPv6 schon vom Hausnetz.',
       kind: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (daten.antraege.isEmpty) Text('Keine Anträge.', style: TextStyle(color: f.onSurfaceVariant)),
         for (final a in daten.antraege) _V6Karte(antrag: a, zurueck: () => _zurueck(context, a)),
@@ -83,7 +83,7 @@ class _V6Karte extends StatelessWidget {
         if (a.praefix != null) ...[
           const SizedBox(height: 4),
           Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 6, children: [
-            const Text('Deine Netze (Präfix):'),
+            const Text('Ihre Netze (Präfix):'),
             SelectableText(a.praefix!, style: fest.copyWith(fontWeight: FontWeight.w600)),
           ]),
           if (a.praefixe64.isNotEmpty)
@@ -103,13 +103,13 @@ class _V6Karte extends StatelessWidget {
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(border: Border.all(color: f.outlineVariant), borderRadius: BorderRadius.circular(8)),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('WAN deines Routers (Hausnetz)', style: t.labelLarge),
+                Text('WAN Ihres Routers (Hausnetz)', style: t.labelLarge),
                 for (final (name, wert) in a.wanZeilen) AngabeZeile(name, wert),
                 const SizedBox(height: 4),
                 Text(
                     [
-                      if (a.wan?['adresse'] != null) 'An die «Adresse des Routers» ist dein Präfix geroutet – sie muss so bleiben.',
-                      if (a.wan?['gateway'] != null) 'Per SLAAC kommen Gateway und DNS von selbst; eintragen musst du sie nur bei einem von Hand eingerichteten WAN.',
+                      if (a.wan?['adresse'] != null) 'An die «Adresse des Routers» ist Ihr Präfix geroutet – sie muss so bleiben.',
+                      if (a.wan?['gateway'] != null) 'Per SLAAC kommen Gateway und DNS von selbst; eintragen müssen Sie sie nur bei einem von Hand eingerichteten WAN.',
                     ].join(' '),
                     style: t.bodySmall),
               ]),
@@ -128,7 +128,7 @@ class _V6Karte extends StatelessWidget {
         else if (a.status == 'aktiv')
           Padding(
             padding: const EdgeInsets.only(top: 6),
-            child: Text('Brauchst du die Netze nicht mehr? Bitte der Technik melden.', style: t.bodySmall?.copyWith(color: f.onSurfaceVariant)),
+            child: Text('Brauchen Sie die Netze nicht mehr? Bitte der Technik melden.', style: t.bodySmall?.copyWith(color: f.onSurfaceVariant)),
           ),
       ]),
     );
@@ -179,8 +179,8 @@ class _V6DialogState extends State<V6Dialog> {
       title: const Text('IPv6-Netze beantragen'),
       content: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Der Router bekommt 16 Netze (ein /60) aus dem Bereich deines Hauses, fest für ihn. '
-              'Wähle den Router, den du beim Anschluss eingetragen hast.'),
+          const Text('Der Router bekommt 16 Netze (ein /60) aus dem Bereich Ihres Hauses, fest für ihn. '
+              'Wählen Sie den Router, den Sie beim Anschluss eingetragen haben.'),
           const SizedBox(height: 12),
           DropdownButtonFormField<V6Geraet>(
             initialValue: _geraet,

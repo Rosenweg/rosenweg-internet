@@ -79,12 +79,12 @@ class _GeraetWegSeiteState extends State<GeraetWegSeite> {
         anschluss: a,
         mac: geraet?.mac,
         bezeichnung: geraet?.vorschlag,
-        macHinweis: 'Das Gerät, das du gewählt hast.',
+        macHinweis: 'Das Gerät, das Sie gewählt haben.',
       ),
     );
     if (ok != true || !mounted) return;
     _eingetragen = true;
-    zeigeMeldung(context, 'Das Gerät ist eingetragen. Es bekommt immer dieselbe Adresse und darf an deine Netzwerkdose.');
+    zeigeMeldung(context, 'Das Gerät ist eingetragen. Es bekommt immer dieselbe Adresse und darf an Ihre Netzwerkdose.');
     await _laden();
   }
 
@@ -112,7 +112,7 @@ class _GeraetWegSeiteState extends State<GeraetWegSeite> {
     if (a == null) {
       return const Padding(
         padding: EdgeInsets.all(16),
-        child: Erklaerung('Für dich ist kein Anschluss im Rosenweg erfasst. Ein Gerät eintragen geht erst mit einem Anschluss.'),
+        child: Erklaerung('Für Sie ist kein Anschluss im Rosenweg erfasst. Ein Gerät eintragen geht erst mit einem Anschluss.'),
       );
     }
     final block = a.adressblock;
@@ -121,8 +121,8 @@ class _GeraetWegSeiteState extends State<GeraetWegSeite> {
     final schon = [for (final x in g?.geraete ?? const <GesehenesGeraet>[]) if (x.eingetragen) x];
     final voll = block != null && block.freie.isEmpty;
     return ListView(padding: const EdgeInsets.all(16), children: [
-      const Erklaerung('Ein eingetragenes Gerät bekommt immer dieselbe Adresse und darf an deine Netzwerkdose. '
-          'Stecke es an und schalte es ein, dann erscheint es hier.'),
+      const Erklaerung('Ein eingetragenes Gerät bekommt immer dieselbe Adresse und darf an Ihre Netzwerkdose. '
+          'Stecken Sie es an und schalten Sie es ein, dann erscheint es hier.'),
       const SizedBox(height: 12),
       if (alle.length > 1) ...[
         DropdownButtonFormField<int>(
@@ -143,12 +143,12 @@ class _GeraetWegSeiteState extends State<GeraetWegSeite> {
       ] else
         Padding(padding: const EdgeInsets.only(bottom: 8), child: Text('Anschluss ${a.name}', style: t.titleMedium)),
       if (block == null)
-        Erklaerung('${a.adressblockHinweis ?? 'Deine Wohnung hat noch keine festen Adressen'}. Geräte eintragen geht erst danach.')
+        Erklaerung('${a.adressblockHinweis ?? 'Ihre Wohnung hat noch keine festen Adressen'}. Geräte eintragen geht erst danach.')
       else if (voll)
-        const Erklaerung('Es ist keine Adresse mehr frei. Entferne im Reiter «Anschluss» ein Gerät, das du nicht mehr brauchst.')
+        const Erklaerung('Es ist keine Adresse mehr frei. Entfernen Sie im Reiter «Anschluss» ein Gerät, das Sie nicht mehr brauchen.')
       else ...[
         Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [
-          Text('Gerade an deiner Dose', style: t.titleSmall),
+          Text('Gerade an Ihrer Dose', style: t.titleSmall),
           TextButton.icon(
             onPressed: _sucht ? null : _suchen,
             icon: _sucht ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.refresh),
@@ -159,7 +159,7 @@ class _GeraetWegSeiteState extends State<GeraetWegSeite> {
         if (g != null && g.geraete == null)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
-            child: Text(g.text ?? 'Die Liste der Geräte an deiner Dose ist gerade nicht zu haben. Trage die MAC-Adresse von Hand ein.',
+            child: Text(g.text ?? 'Die Liste der Geräte an Ihrer Dose ist gerade nicht zu haben. Tragen Sie die MAC-Adresse bitte von Hand ein.',
                 key: const Key('weg-geraet-keine-liste'), style: TextStyle(color: f.onSurfaceVariant)),
           ),
         if (g != null && g.geraete != null && neue.isEmpty)
@@ -167,8 +167,8 @@ class _GeraetWegSeiteState extends State<GeraetWegSeite> {
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Text(
                 schon.isNotEmpty
-                    ? 'Alle Geräte, die gerade an deiner Dose hängen, sind schon eingetragen.'
-                    : (g.text ?? 'An deiner Dose ist gerade kein Gerät am Kabel zu sehen.'),
+                    ? 'Alle Geräte, die gerade an Ihrer Dose hängen, sind schon eingetragen.'
+                    : (g.text ?? 'An Ihrer Dose ist gerade kein Gerät am Kabel zu sehen.'),
                 style: TextStyle(color: f.onSurfaceVariant)),
           ),
         for (final x in neue)
@@ -190,9 +190,9 @@ class _GeraetWegSeiteState extends State<GeraetWegSeite> {
             subtitle: Text('${x.mac} · schon eingetragen'),
           ),
         const SizedBox(height: 12),
-        Text('Steht dein Gerät nicht in der Liste?', style: t.titleSmall),
+        Text('Steht Ihr Gerät nicht in der Liste?', style: t.titleSmall),
         const SizedBox(height: 4),
-        Text('Die Liste zeigt nur Geräte am Kabel an deiner Dose. Für ein Gerät im WLAN oder hinter einem eigenen Router trägst du die MAC-Adresse von Hand ein.',
+        Text('Die Liste zeigt nur Geräte am Kabel an Ihrer Dose. Für ein Gerät im WLAN oder hinter einem eigenen Router tragen Sie die MAC-Adresse von Hand ein.',
             style: t.bodySmall?.copyWith(color: f.onSurfaceVariant)),
         const SizedBox(height: 8),
         Align(

@@ -5,8 +5,8 @@
 // Regeln – gelten fuer jede Seite, Bewohner wie Technik:
 //
 //  1. Alltagswort zuerst, Fachwort klein dahinter: `mitFach('Netze verbinden', 'VXLAN')`
-//     ergibt «Netze verbinden (VXLAN)». Der Schalter Einfach/Experte (Welle C) blendet den
-//     Zusatz spaeter aus; bis dahin steht er immer da. Nie nur das Fachwort.
+//     ergibt im Modus «Experte» «Netze verbinden (VXLAN)», im Modus «Einfach» nur das Alltagswort.
+//     Die Technik-Seiten nehmen `mitFachImmer`. Nie nur das Fachwort.
 //  2. Ein Wort je Handlung, ueberall dasselbe ([Tun]). Nie mehr: Genehmigen, Bestaetigen,
 //     Freigeben (fuer Antraege), Zuruecknehmen, Loesen, Austragen. «Entfernen» nur fuer ein Geraet am
 //     Anschluss («Gerät eintragen» / «Gerät entfernen», Stefan 25.12.2026).
@@ -25,9 +25,14 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rosenweg_basis/rosenweg_basis.dart';
 
-/// «Alltagswort (Fachwort)». Einzige Stelle, an der der Zusatz entsteht – Welle C haengt hier
-/// den Schalter Einfach/Experte an.
-String mitFach(String alltag, String fach) => '$alltag ($fach)';
+import 'modus.dart';
+
+/// «Alltagswort (Fachwort)». Einzige Stelle, an der der Zusatz entsteht: im Modus «Einfach»
+/// (Vorgabe, `modus.dart`) bleibt das Fachwort weg, im Modus «Experte» steht es dahinter.
+String mitFach(String alltag, String fach) => experte.value ? '$alltag ($fach)' : alltag;
+
+/// Wie [mitFach], aber immer mit dem Fachwort: für die Seiten der Technik, die damit arbeitet.
+String mitFachImmer(String alltag, String fach) => '$alltag ($fach)';
 
 /// Handlungen: ein Wort je Handlung, fuer Bewohner und Technik gleich.
 abstract final class Tun {

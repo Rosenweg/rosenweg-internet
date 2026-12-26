@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:rosenweg_basis/rosenweg_basis.dart';
 
 import '../daten.dart';
-import 'uebersicht.dart';
+import 'start.dart';
 import 'vorfuehr_person.dart';
 
 /// Liest die oeffentlichen Routen der Haupt-API ohne Anmeldung (nur GET, kein Token, kein Cookie

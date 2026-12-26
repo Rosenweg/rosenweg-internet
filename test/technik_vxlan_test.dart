@@ -228,7 +228,7 @@ void main() {
     expect(find.text('Verbindung direkt anlegen'), findsNothing);
   });
 
-  testWidgets('Unter «Netz» handelt auch die Technik als Bewohner: nur eigene VXLANs, kein als_technik', (t) async {
+  testWidgets('Unter «Mehr» handelt auch die Technik als Bewohner: nur eigene VXLANs, kein als_technik', (t) async {
     t.view.physicalSize = const Size(412, 6400);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -237,9 +237,9 @@ void main() {
     await s.starten();
     await t.pumpWidget(RosenwegRahmen(sitzung: s, inhalt: (_) => Haupt(sitzung: s, dienste: Dienste(vpn: SpeicherVpnSpeicher()))));
     await t.pumpAndSettle();
-    await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Netz')));
+    await t.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Mehr')));
     await t.pumpAndSettle();
-    await tippen(t, find.text('Netze verbinden (VXLAN)'));
+    await tippen(t, find.byKey(const ValueKey('mehr-vxlan')));
     expect(a.anfragen.any((x) => x.pfad == '/api/isp/vxlans?nur=meine'), isTrue);
     expect(a.anfragen.any((x) => x.pfad == '/api/isp/vxlans/zustimmungen?nur=meine'), isTrue);
     expect(a.anfragen.any((x) => x.pfad == '/api/isp/vxlans' || x.pfad == '/api/isp/vxlans/zustimmungen'), isFalse);

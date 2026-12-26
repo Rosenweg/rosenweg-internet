@@ -31,16 +31,18 @@ Server. Der Bereich beginnt mit „Aufgaben“ (alle offenen Anträge, direkt en
 ordnet die Seiten in fünf Gruppen – am Desktop als Seitenleiste über die ganze Fensterbreite,
 am Handy als Menü (`lib/seiten/technik_navi.dart`, `technik_aufgaben.dart`). Beschrieben in der [Anleitung](docs/anleitung.md#für-die-technik).
 
+Reiter seit 0.39.0 (Welle C1): Start · Anschluss · WLAN · VPN & Mail · Mehr (· Technik). «Start» hat die Knöpfe «Was möchtest du tun?»; «Mehr» öffnet eigenes Netz, Portweiterleitung, IPv6, Webadresse, Mail-Domain und VXLAN je als eigene Seite. Schalter Einfach/Experte (`lib/modus.dart`): Vorgabe Einfach, Experte zeigt die Fachwörter.
+
 | Reiter | Inhalt | API |
 |---|---|---|
-| Übersicht | Lage im eigenen Haus (Wartungen, Störungen), Anschluss mit dem Namen der Erschliessung (Meine Geräte (feste Adressen): Gerät eintragen/entfernen; Gast-WLAN über den eigenen WLAN-Sender (VLAN 8, getaggt); Geräte-MAC), Störung melden, Speedtest | `GET /api/isp/stoerungen/meine`, `/api/isp/status-summary`, `/api/isp/subscribers/me`, `PUT …/me/:id/mac`, `POST`/`DELETE …/me/:id/reservierungen`, `PUT …/me/:id/gastnetz` |
+| Start, Anschluss | Start: Lage im eigenen Haus (Wartungen, Störungen), Störung melden, Speedtest. Anschluss: Karte mit dem Namen der Erschliessung (Meine Geräte (feste Adressen): Gerät eintragen/entfernen; Gast-WLAN über den eigenen WLAN-Sender (VLAN 8, getaggt); Geräte-MAC), Störung melden, Speedtest | `GET /api/isp/stoerungen/meine`, `/api/isp/status-summary`, `/api/isp/subscribers/me`, `PUT …/me/:id/mac`, `POST`/`DELETE …/me/:id/reservierungen`, `PUT …/me/:id/gastnetz` |
 | WLAN | Haus-WLAN: Passwort erst nach „Zeigen“, QR nur zum Scannen, nichts zum Teilen. Gast-WLAN: QR gross und teilbar | `GET /api/wifi` |
-| Netz | Eigene Netze: ansehen, beantragen, offene Anträge ändern oder zurückziehen, laufende löschen (als Mitnutzer nur sich selbst herausnehmen); WLAN-Passwort des eigenen Netzes zeigen und ändern | `GET`/`POST /api/isp/vlan-requests`, `PUT`/`DELETE …/:id`, `PUT …/:id/wlan-passwort` |
-| Netz | Von aussen erreichbar (Portweiterleitung): ansehen, beantragen (Vorgabe nur für Nachbarn im Rosenweg mit Häuserwahl; „auch aus dem Internet“ als eigener Schalter mit Warnung), löschen; die Technik bewilligt | `GET`/`POST /api/isp/portfreigaben/me`, `DELETE …/me/:id` |
-| Netz | IPv6 für den eigenen Router (/60, 16 Netze): ansehen (Präfix, Netze, Einrichtung), beantragen, offenen Antrag zurückziehen; die Technik bewilligt | `GET`/`POST /api/isp/ipv6-client/me`, `DELETE …/me/:id` |
-| Netz | Netz-Gruppe (VRF) je Netz; Netze verbinden (VXLAN): anlegen, ändern, Netze zuordnen, einladen/annehmen/austreten, Besitz übergeben, Zustimmungen, Änderungsanträge; Eigene Webadresse (Reverse-Proxy) und Webadresse weiterleiten (Umleitung), DNS prüfen | `/api/isp/usernetz-vrfs`, `/api/isp/vxlans…`, `/api/isp/reverse-proxy`, `/api/isp/redirects`, `/api/isp/dns-info` |
-| VPN | VPN-Konten (WireGuard, je Gerät eines); der Schlüssel entsteht auf dem Gerät, QR und Datei zum Import in die WireGuard-App | `/api/isp/vpn-accounts?nur=meine`, `…/options`, `POST` mit `public_key` |
-| Mail | Meine Mailboxen: ansehen, beantragen (gewöhnliche Adresse sofort, Funktionsadressen und ab der vierten nach Prüfung durch die Technik), Anfangspasswort einmal, neues Passwort, offenen Antrag zurückziehen; Link zur Spam-Quarantäne; Eigene Mail-Domain (Mail-Relay, MX prüfen) | `/api/isp/mailbox-requests?nur=meine`, `/api/isp/mail-relays` |
+| Mehr | Eigene Netze: ansehen, beantragen, offene Anträge ändern oder zurückziehen, laufende löschen (als Mitnutzer nur sich selbst herausnehmen); WLAN-Passwort des eigenen Netzes zeigen und ändern | `GET`/`POST /api/isp/vlan-requests`, `PUT`/`DELETE …/:id`, `PUT …/:id/wlan-passwort` |
+| Mehr | Von aussen erreichbar (Portweiterleitung): ansehen, beantragen (Vorgabe nur für Nachbarn im Rosenweg mit Häuserwahl; „auch aus dem Internet“ als eigener Schalter mit Warnung), löschen; die Technik bewilligt | `GET`/`POST /api/isp/portfreigaben/me`, `DELETE …/me/:id` |
+| Mehr | IPv6 für den eigenen Router (/60, 16 Netze): ansehen (Präfix, Netze, Einrichtung), beantragen, offenen Antrag zurückziehen; die Technik bewilligt | `GET`/`POST /api/isp/ipv6-client/me`, `DELETE …/me/:id` |
+| Mehr | Netz-Gruppe (VRF) je Netz; Netze verbinden (VXLAN): anlegen, ändern, Netze zuordnen, einladen/annehmen/austreten, Besitz übergeben, Zustimmungen, Änderungsanträge; Eigene Webadresse (Reverse-Proxy) und Webadresse weiterleiten (Umleitung), DNS prüfen | `/api/isp/usernetz-vrfs`, `/api/isp/vxlans…`, `/api/isp/reverse-proxy`, `/api/isp/redirects`, `/api/isp/dns-info` |
+| VPN & Mail | VPN-Konten (WireGuard, je Gerät eines); der Schlüssel entsteht auf dem Gerät, QR und Datei zum Import in die WireGuard-App | `/api/isp/vpn-accounts?nur=meine`, `…/options`, `POST` mit `public_key` |
+| VPN & Mail | Meine Mailboxen: ansehen, beantragen (gewöhnliche Adresse sofort, Funktionsadressen und ab der vierten nach Prüfung durch die Technik), Anfangspasswort einmal, neues Passwort, offenen Antrag zurückziehen; Link zur Spam-Quarantäne; Eigene Mail-Domain (Mail-Relay, MX prüfen) | `/api/isp/mailbox-requests?nur=meine`, `/api/isp/mail-relays` |
 
 Auf geteilten Telefonen gelten dieselben Bereiche und Rechte wie am eigenen Gerät; nur „Abmelden“ fehlt (das macht Rosenweg Gerät).
 
@@ -96,7 +98,7 @@ Was im Browser anders ist:
 | Ohne Anmeldung | Lage der Dienste und bekannte Wartungen (öffentliche Routen `status-summary`, `maintenance/public`), «Anmelden», «Vorführung ansehen» |
 | VPN-Schlüssel | entsteht im Browser, wird **nirgends gespeichert** (`EinmalVpnSpeicher`): QR-Code und Datei gibt es genau einmal gleich nach dem Anlegen, beim Verlassen fragt die Seite nach. Schlüssel vom Server (Rückfall) bleibt abrufbar wie bisher |
 | Bildschirmfotos | kein Schutz möglich (kann keine Web-Seite); WLAN-Passwörter bleiben hinter «Zeigen» |
-| Meldungen | kein Push, keine Abfrage im Hintergrund; bei offener Seite lädt die Übersicht jede Minute neu |
+| Meldungen | kein Push, keine Abfrage im Hintergrund; bei offener Seite lädt «Start» jede Minute neu |
 | Speedtest | anderer Hostname: die App fragt mit `cors=true`, LibreSpeed erlaubt dann das Lesen (`Access-Control-Allow-Origin`); keine Änderung am Server nötig |
 | Interne Adressen | Links auf interne Adressen (Proxmox, UniFi) gehen nur im Haus oder per VPN; steht dabei |
 | Vorführung | auf der Seite ohne Anmeldung, mit Wahl der Person (Bewohnerin, Technik, Präsident, ohne Wohnung); nur erfundene Daten |

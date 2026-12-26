@@ -210,11 +210,11 @@ class _TkNetzSeiteState extends State<TkNetzSeite> {
           ],
           spalten: [
             ListenSpalte(id: 'nr', titel: 'Nr.', text: (a) => '${a.id}', breite: 56, sortierbar: true),
-            ListenSpalte(id: 'name', titel: 'Name', text: (a) => a.titel, flex: 3, sortierbar: true),
+            ListenSpalte(id: 'name', titel: 'Name', text: (a) => a.titel, flex: 2, sortierbar: true),
             ListenSpalte(id: 'wer', titel: 'Von', text: (a) => a.antragsteller ?? '', flex: 4, sortierbar: true),
             ListenSpalte(id: 'wohnung', titel: Wort.wohnung, text: (a) => a.wohnung ?? '', flex: 2, sortierbar: true),
             ListenSpalte(id: 'vlan', titel: 'VLAN-ID', text: (a) => a.vlan?.toString() ?? '', breite: 64, sortierbar: true),
-            ListenSpalte(id: 'subnet', titel: 'Subnet', text: (a) => a.subnetV4 ?? '', flex: 3),
+            ListenSpalte(id: 'subnet', titel: 'Subnet', text: (a) => a.subnetV4 ?? '', flex: 4),
             ListenSpalte(id: 'stand', titel: 'Stand', breite: 96, sortierbar: true, text: (a) => Stand.von(a.status, kurz: true), zelle: (_, a) => Align(alignment: Alignment.centerLeft, child: StatusSchild(Stand.von(a.status, kurz: true), art: _standArt(a.status)))),
           ],
           karte: (context, a) => _karte(a, t, f),
@@ -244,7 +244,7 @@ class _TkNetzSeiteState extends State<TkNetzSeite> {
             if (a.mitWlan) const StatusSchild('WLAN', art: StatusArt.gut),
             if (a.routerId != null) ...[
               Tooltip(message: 'Client-VLAN ${a.routerClientVlan ?? '?'}, ${a.routerGeraet}', child: StatusSchild('Router: ${a.routerBezeichnung}', art: StatusArt.info)),
-              if (a.vxlan) StatusSchild(a.vxlanText ?? 'VXLAN', art: StatusArt.info) else if (a.subnet) StatusSchild(mitFach('${Wort.netzeRedenKurz} ${a.vrfName ?? 'eigene'}', Wort.netzeRedenFach), art: StatusArt.grau),
+              if (a.vxlan) StatusSchild(a.vxlanText ?? 'VXLAN', art: StatusArt.info) else if (a.subnet) StatusSchild(mitFachImmer('${Wort.netzeRedenKurz} ${a.vrfName ?? 'eigene'}', Wort.netzeRedenFach), art: StatusArt.grau),
             ] else if (a.laeuft)
               const StatusSchild('kein Router', art: StatusArt.warn),
           ]),
@@ -253,12 +253,11 @@ class _TkNetzSeiteState extends State<TkNetzSeite> {
           for (final z in a.angaben) Text(z, style: t.bodySmall),
           if (a.notizen != null) Text('Notizen Technik: ${a.notizen}', style: t.bodySmall),
           if (a.hatWlanPasswort)
-            Row(children: [
-              Expanded(
-                child: pw == null
-                    ? Text('WLAN-Passwort: hinterlegt', style: t.bodySmall)
-                    : Geheim(schutz: widget.dienste.schutz, kind: SelectableText(pw, key: ValueKey('netz-pw-${a.id}'), style: _fest)),
-              ),
+            // Wrap statt Row: am Handy rutscht der Knopf unter den Text statt über den Rand
+            Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, children: [
+              pw == null
+                  ? Text('WLAN-Passwort: hinterlegt', style: t.bodySmall)
+                  : Geheim(schutz: widget.dienste.schutz, kind: SelectableText(pw, key: ValueKey('netz-pw-${a.id}'), style: _fest)),
               if (pw == null)
                 Tooltip(message: 'Wird protokolliert', child: TextButton(onPressed: () => _passwortZeigen(a), child: const Text('Anzeigen (wird protokolliert)')))
               else ...[

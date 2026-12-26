@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:rosenweg_basis/rosenweg_basis.dart';
+import 'package:rosenweg_internet/modus.dart';
 import 'package:rosenweg_internet/texte.dart';
 
 void main() {
@@ -20,7 +21,12 @@ void main() {
     expect(Stand.von(null), '');
   });
 
-  test('mitFach: Alltagswort zuerst, Fachwort dahinter', () {
+  test('mitFach: Alltagswort zuerst; das Fachwort dahinter nur in der Experten-Ansicht', () {
+    addTearDown(() => experte.value = false);
+    expect(experte.value, isFalse, reason: 'Vorgabe ist «Einfach»');
+    expect(mitFach(Wort.netzeVerbindenKurz, Wort.netzeVerbindenFach), 'Netze verbinden');
+    expect(mitFachImmer(Wort.netzeVerbindenKurz, Wort.netzeVerbindenFach), 'Netze verbinden (VXLAN)');
+    experte.value = true;
     expect(mitFach(Wort.netzeVerbindenKurz, Wort.netzeVerbindenFach), 'Netze verbinden (VXLAN)');
   });
 

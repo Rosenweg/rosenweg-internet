@@ -285,10 +285,13 @@ class _VxlanSeiteState extends State<VxlanSeite> {
     final t = Theme.of(context).textTheme;
     return [
       if (_t) ...[
-        Row(children: [
-          Expanded(child: Text(mitFach('Verbindungen', Wort.netzeVerbindenFach), style: t.titleMedium)),
-          IconButton(tooltip: 'Neu laden', onPressed: _laden, icon: const Icon(Icons.refresh)),
-          FilledButton.icon(onPressed: _formular, icon: const Icon(Icons.add), label: const Text('Verbindung direkt anlegen')),
+        // Wrap: am Handy rutschen die Knöpfe unter den Titel statt über den Rand
+        Wrap(alignment: WrapAlignment.spaceBetween, crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, runSpacing: 4, children: [
+          Text(mitFachImmer('Verbindungen', Wort.netzeVerbindenFach), style: t.titleMedium),
+          Row(mainAxisSize: MainAxisSize.min, children: [
+            IconButton(tooltip: 'Neu laden', onPressed: _laden, icon: const Icon(Icons.refresh)),
+            FilledButton.icon(onPressed: _formular, icon: const Icon(Icons.add), label: const Text('Verbindung direkt anlegen')),
+          ]),
         ]),
         const SizedBox(height: 4),
         Text(

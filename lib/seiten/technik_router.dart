@@ -103,7 +103,7 @@ class _TkRouterSeiteState extends State<TkRouterSeite> {
     final formular = GlobalKey<_RouterFormularState>();
     final ok = await zeigeFormularDialog(
       context,
-      titel: mitFach(r == null ? 'Router für eigene Netze anlegen' : 'Router für eigene Netze bearbeiten', 'Usernetz-Router'),
+      titel: mitFachImmer(r == null ? 'Router für eigene Netze anlegen' : 'Router für eigene Netze bearbeiten', 'Usernetz-Router'),
       onSpeichern: () async {
         final s = formular.currentState!;
         final f = s.pruefen();

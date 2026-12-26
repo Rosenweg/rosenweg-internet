@@ -78,7 +78,7 @@ class TkAnschlussListe extends StatelessWidget {
         ],
         spalten: [
           ListenSpalte(id: 'nr', titel: 'Nr.', text: (s) => '${s.id ?? ''}', breite: 56, sortierbar: true),
-          ListenSpalte(id: 'wohnung', titel: Wort.wohnung, text: (s) => s.wohnung ?? '?', flex: 3, sortierbar: true),
+          ListenSpalte(id: 'wohnung', titel: Wort.wohnung, text: (s) => s.wohnung ?? '?', flex: 5, sortierbar: true),
           ListenSpalte(id: 'stweg', titel: 'STWEG', text: (s) => s.stweg ?? '', flex: 2, sortierbar: true),
           ListenSpalte(id: 'ort', titel: 'Switch/Port', text: (s) => s.switchName == null ? '' : s.ort, flex: 3, sortierbar: true),
           ListenSpalte(id: 'vlan', titel: 'VLAN', text: (s) => s.vlan?.toString() ?? '', breite: 56, sortierbar: true),
@@ -473,7 +473,7 @@ class _AnschlussDialogState extends State<_AnschlussDialog> {
                   SwitchListTile(
                     key: const ValueKey('tk-gastnetz'),
                     contentPadding: EdgeInsets.zero,
-                    title: Text(mitFach('Gast-WLAN an der Dose für einen eigenen WLAN-Sender', Wort.gastUeberEigenenSenderFach), style: t.bodyMedium),
+                    title: Text(mitFachImmer('Gast-WLAN an der Dose für einen eigenen WLAN-Sender', Wort.gastUeberEigenenSenderFach), style: t.bodyMedium),
                     value: _gastnetz,
                     onChanged: _arbeitet ? null : (v) => setState(() => _gastnetz = v),
                   ),

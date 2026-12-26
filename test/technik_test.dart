@@ -133,7 +133,7 @@ void main() {
 
   testWidgets('Bewohner: kein Reiter «Technik», keine Technik-Anfrage', (t) async {
     final a = await zeigen(t, technik: false);
-    expect(find.text('Übersicht'), findsWidgets);
+    expect(find.text('Start'), findsWidgets);
     expect(reiterTechnik, findsNothing);
     expect(find.text('Technik'), findsNothing);
     expect(technikAnfragen(a), isEmpty);

@@ -26,9 +26,9 @@ enum TkAufgabeArt {
 
   /// So heisst die Art in der Liste – die Woerter der Wortliste.
   String get titel => switch (this) {
-        erschliessung => mitFach(Wort.anschluss, 'Erschliessung'),
+        erschliessung => mitFachImmer(Wort.anschluss, 'Erschliessung'),
         netz => Wort.eigenesNetz,
-        portweiterleitung => mitFach(Wort.vonAussenKurz, Wort.vonAussenFach),
+        portweiterleitung => mitFachImmer(Wort.vonAussenKurz, Wort.vonAussenFach),
         ipv6 => 'IPv6 für eigenen Router',
         allgemein => Wort.allgemeinerAnschluss,
         mailbox => 'Mailbox',

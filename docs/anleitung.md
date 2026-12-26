@@ -65,11 +65,35 @@ Die App ist für Bewohner: für alle, die in einer Wohnung im Rosenweg wohnen, a
 Eigentümer einer vermieteten Wohnung und Verwalter sehen kein Haus-WLAN, keinen Anschluss und
 kein VPN.
 
-Die Bereiche Übersicht, WLAN, Netz, VPN und Mail zeigen nur, was zu dir gehört. Das gilt auch für
+Die Reiter Start, Anschluss, WLAN, VPN & Mail und Mehr zeigen nur, was zu dir gehört. Das gilt auch für
 Technik und Präsident. Sie haben dazu den Bereich «Technik», siehe
 [Für die Technik](#für-die-technik).
 
-## Übersicht
+## Die fünf Reiter
+
+Unten am Handy, links am Computer:
+
+- **Start** – Lage im Haus, «Was möchtest du tun?», Störung melden, Geschwindigkeit messen.
+- **Anschluss** – die Netzwerkdose deiner Wohnung mit deinen Geräten.
+- **WLAN** – Haus-WLAN, Gast-WLAN, WLAN deiner eigenen Netze.
+- **VPN & Mail** – VPN-Konten und Mailboxen auf einer Seite.
+- **Mehr** – eigenes Netz, von aussen erreichbar, IPv6 für den eigenen Router, eigene Webadresse,
+  eigene Mail-Domain, Netze verbinden. Das braucht nur, wer eigene Netze, Server oder Router
+  betreibt. Jeder Eintrag zeigt, wie viel es dort schon gibt und ob etwas auf die Technik wartet.
+
+### Einfach oder Experte
+
+Die App zeigt zuerst die einfache Ansicht: Alltagswörter, keine Fachwörter. Mit dem Schalter
+**«Experten-Ansicht»** (oben im Reiter «Mehr» und in den Einstellungen) stehen die Fachwörter
+dahinter, zum Beispiel «Netze verbinden (VXLAN)». Es fehlt in keiner der beiden Ansichten etwas.
+Die Wahl gilt für dieses Gerät. Auf einem geteilten Telefon beginnt die nächste Person wieder mit
+der einfachen Ansicht. Diese Anleitung nennt die Fachwörter in Klammern.
+
+## Start
+
+**Was möchtest du tun?** Sechs Knöpfe für die häufigen Anliegen: Gerät anschliessen,
+WLAN-Passwort zeigen, von unterwegs ins Heimnetz, Mailadresse, Gerät von aussen erreichbar
+machen, eigenes WLAN oder eigenes Netz. Jeder führt an die richtige Stelle.
 
 **Lage.** Hier stehen Wartungen und Störungen, die dein Haus betreffen. Schau zuerst hier nach,
 wenn etwas nicht geht. Legt die Technik eine Wartung oder Störung an, bekommst du eine Meldung
@@ -77,7 +101,17 @@ wenn etwas nicht geht. Legt die Technik eine Wartung oder Störung an, bekommst 
 wenn die App zu ist. Ist die Wartung vorbei, verschwindet die Meldung. Ausfälle von Geräten, die
 das System selbst erkennt, stehen nur in der Liste.
 
-**Anschluss.** Das ist die Netzwerkdose deiner Wohnung. Der Anschluss trägt den Namen deiner
+**Störung melden.** Der Knopf öffnet Rosenweg Reparatur mit der Kategorie «Netzwerk». Dein
+Anschluss und die letzte Messung stehen schon im Text. Du schreibst nur dazu, was nicht geht.
+Läuft gerade eine Wartung, fragt die App vorher nach.
+
+**Geschwindigkeit.** «Messen» misst bis zum Server im Rosenweg (Ping, Download, Upload). Im WLAN
+bremst oft die Funkstrecke, nicht der Anschluss. Miss zum Vergleich auch am Kabel. Die
+Geschwindigkeit ins Internet misst die Seite von Init7 («Ins Internet messen»).
+
+## Anschluss
+
+Das ist die Netzwerkdose deiner Wohnung. Der Anschluss trägt den Namen deiner
 Erschliessung, zum Beispiel «Anschluss RW9-3.OG». Du siehst Zustand, Geschwindigkeit und
 Anschlusspunkt.
 
@@ -105,15 +139,7 @@ eine Bemerkung schreiben. Den Hinweis zu den Kosten musst du bestätigen. Die Te
 Anschluss an oder lehnt mit Grund ab. Solange der Antrag auf die Technik wartet, kannst du ihn
 zurückziehen. Beantragen können alle, die bei der Wohnung als aktiver Kontakt eingetragen sind.
 
-**Störung melden.** Der Knopf öffnet Rosenweg Reparatur mit der Kategorie «Netzwerk». Dein
-Anschluss und die letzte Messung stehen schon im Text. Du schreibst nur dazu, was nicht geht.
-Läuft gerade eine Wartung, fragt die App vorher nach.
-
-**Geschwindigkeit.** «Messen» misst bis zum Server im Rosenweg (Ping, Download, Upload). Im WLAN
-bremst oft die Funkstrecke, nicht der Anschluss. Miss zum Vergleich auch am Kabel. Die
-Geschwindigkeit ins Internet misst die Seite von Init7 («Ins Internet messen»).
-
-**Gerät an einem allgemeinen Anschluss** (ganz unten). Das ist für ein eigenes Gerät an einer
+**Gerät an einem allgemeinen Anschluss.** Das ist für ein eigenes Gerät an einer
 Dose, die nicht zu deiner Wohnung gehört. Zum Beispiel ein WLAN-Sender im Keller.
 
 1. Tippe auf «Gerät eintragen».
@@ -134,9 +160,11 @@ Adresse wird dann frei. Der Abschnitt erscheint nur, wenn du einen Anschluss has
 - **Gast-WLAN.** Für Besuch. Offen, ohne Passwort. Den QR-Code kannst du zeigen oder mit
   «QR-Code teilen» als Bild schicken.
 - **Eigenes Netz.** Hast du ein eigenes Netz mit WLAN oder nutzt du eines mit, erscheint es hier
-  als weitere Karte. Ein eigenes Netz beantragst du im Bereich «Netz».
+  als weitere Karte. Ein eigenes Netz beantragst du im Reiter «Mehr».
 
-## Netz
+## Mehr
+
+Jeder Eintrag öffnet eine eigene Seite.
 
 ### Eigenes Netz
 
@@ -169,7 +197,7 @@ Verbindungen beim Ändern kurz unterbrochen.
 ### Gerät von aussen erreichbar machen (Portweiterleitung)
 
 Damit ist ein Gerät von aussen erreichbar, zum Beispiel ein Netzwerkspeicher. Das Gerät muss
-zuerst eingetragen sein (Übersicht, beim Anschluss, «Meine Geräte») oder in deinem
+zuerst eingetragen sein (Reiter «Anschluss», «Meine Geräte») oder in deinem
 eigenen Netz stehen.
 
 1. Wähle das Gerät. Trage den Port am Gerät, das Protokoll und einen Namen ein.
@@ -190,7 +218,7 @@ Das brauchst du nur, wenn du hinter dem Anschluss deiner Wohnung einen eigenen R
 Der Router bekommt 16 eigene IPv6-Netze. Ohne eigenen Router haben deine Geräte IPv6 schon vom
 Hausnetz.
 
-1. Trage zuerst den Router ein (Übersicht, beim Anschluss, «Gerät eintragen», mit
+1. Trage zuerst den Router ein (Reiter «Anschluss», «Gerät eintragen», mit
    der MAC-Adresse seines WAN-Anschlusses). Der Router am Anschluss selbst steht schon zur Wahl.
 2. Beantrage IPv6 und wähle den Router. Der Router muss seine IPv6-Adresse im Hausnetz selbst
    beziehen (SLAAC), und zwar eine feste (EUI-64, keine Privacy-Adresse).
@@ -226,7 +254,7 @@ Wohnung besitzt die Verbindung und kann andere einladen.
 
 ## VPN
 
-Mit dem VPN bist du unterwegs im Netz deines Hauses. Du brauchst die WireGuard-App. Ein VPN-Konto
+Im Reiter «VPN & Mail», oben (am Computer links). Mit dem VPN bist du unterwegs im Netz deines Hauses. Du brauchst die WireGuard-App. Ein VPN-Konto
 gilt für ein Gerät. Lege für jedes Gerät ein eigenes an.
 
 1. Tippe auf «Neues VPN-Konto». Trage den Namen des Geräts ein. Tippe auf «VPN-Konto anlegen».
@@ -251,7 +279,7 @@ aber nicht anzeigen. Wer auszieht, dessen VPN-Konten werden gesperrt.
 
 ## Mail
 
-Hier stehen deine Mailboxen bei Rosenweg.
+Im Reiter «VPN & Mail», unter dem VPN (am Computer rechts). Hier stehen deine Mailboxen bei Rosenweg.
 
 - **Mailbox beantragen.** Eine gewöhnliche Adresse wird sofort eingerichtet. Die App zeigt das
   Passwort **einmal**. Speichere es in deinem Passwortmanager. Lösche danach das Anfangspasswort
@@ -307,7 +335,7 @@ gibt es nicht. Erst nach der Anmeldung siehst du Anschluss, WLAN, VPN und Mail.
   Hast du den Schlüssel verpasst, lösche das VPN-Konto und lege ein neues an. Nur beim Weg
   «Schlüssel vom Server (Rückfall)» kannst du die Konfiguration später wieder abrufen.
 - **Kein Push.** Der Browser schickt dir keine Meldungen, wenn die Seite zu ist. Ist die Seite
-  offen, lädt die Übersicht jede Minute neu.
+  offen, lädt «Start» jede Minute neu.
 - **Kein Schutz vor Bildschirmfotos.** Das kann keine Web-Seite. WLAN-Passwörter bleiben darum
   hinter «Zeigen».
 - **Manche Links der Technik** gehen nur im Haus oder über das VPN. Das steht jeweils dabei.

@@ -482,7 +482,7 @@ class _TkNocSeiteState extends State<TkNocSeite> {
       ),
       (
         breit: false,
-        kind: NocKachel(key: const ValueKey('noc-relays'), titel: mitFach('Mail-Domains', Wort.mailDomainFach), kinder: [
+        kind: NocKachel(key: const ValueKey('noc-relays'), titel: mitFachImmer('Mail-Domains', Wort.mailDomainFach), kinder: [
           Text(d == null ? '—' : '${d.relaysAktiv}', style: _gross),
           Text('${d?.relaysManaged ?? '?'} vom Rosenweg verwaltet · ${d?.relaysSmarthost ?? '?'} über Smarthost', style: _klein),
         ]),
